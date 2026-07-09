@@ -128,22 +128,44 @@ enum PipelineDiagnostics {
         record(inspectEngine2Input(quantisedImage: quantisedImage, palette: palette))
 
         // Stage 7: Engine 2 segmentation
+        let segmentation: SmartSegmentationResult?
         do {
             let quantisationResult = ColourQuantisationResult(
                 quantisedImage: quantisedImage,
                 palette: palette,
                 colourCount: palette.count
             )
-            let segmentation = try ConnectedComponentSmartSegmentationEngine().process(
+            let result = try ConnectedComponentSmartSegmentationEngine().process(
                 SmartSegmentationInput(quantisationResult: quantisationResult)
             )
-            record(inspectEngine2Output(segmentation))
+            record(inspectEngine2Output(result))
+            segmentation = result
         } catch {
             record(StageReport(
                 stage: "7. Engine 2 segmentation",
                 details: ["Error: \(error.localizedDescription)"],
                 passed: false
             ))
+            segmentation = nil
+        }
+
+        // Stage 8: Engine 3 colouring optimisation
+        if let segmentation {
+            do {
+                let optimisation = try ColouringOptimiserEngine().process(
+                    ColouringOptimisationInput(
+                        segmentationResult: segmentation,
+                        parameters: .preset(for: .classic)
+                    )
+                )
+                record(inspectEngine3Output(optimisation, source: segmentation))
+            } catch {
+                record(StageReport(
+                    stage: "8. Engine 3 optimisation",
+                    details: ["Error: \(error.localizedDescription)"],
+                    passed: false
+                ))
+            }
         }
 
         return FullReport(stages: stages, firstFailure: firstFailure)
@@ -384,6 +406,32 @@ enum PipelineDiagnostics {
                 "palette entries: \(palette.count)",
                 "distinct palette colours: \(distinctPalette)",
                 "palette[0]: rgb(\(palette[0].red),\(palette[0].green),\(palette[0].blue))",
+            ],
+            passed: passed
+        )
+    }
+
+    private static func inspectEngine3Output(
+        _ result: ColouringOptimisationResult,
+        source: SmartSegmentationResult
+    ) -> StageReport {
+        let report = result.optimisationReport
+        let passed = result.regionCount > 0
+            && result.regionCount <= source.regionCount
+            && report.regionsBefore == source.regionCount
+            && report.regionsAfter == result.regionCount
+            && source.labelMap.labels.count == source.labelMap.width * source.labelMap.height
+
+        return StageReport(
+            stage: "8. Engine 3 optimisation",
+            details: [
+                "regions before: \(report.regionsBefore)",
+                "regions after: \(report.regionsAfter)",
+                "passes completed: \(report.passesCompleted)",
+                "merges applied: \(report.numberOfMergesApplied)",
+                "stop reason: \(report.stopReason)",
+                "percentage reduction: \(String(format: "%.1f", report.percentageReduction))%",
+                "source Engine 2 region count unchanged: \(source.regionCount)",
             ],
             passed: passed
         )

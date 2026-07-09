@@ -22,13 +22,14 @@ struct GeneratorWorkspace: View {
                     isShowingImporter = true
                 }
 
-                if viewModel.isQuantising || viewModel.isSegmenting {
+                if viewModel.isQuantising || viewModel.isSegmenting || viewModel.isOptimising {
                     ProgressView()
                         .controlSize(.small)
                 }
             }
 
             colourCountControls
+            difficultyControls
 
             ArtworkPreviewPair(
                 original: viewModel.artwork?.cgImage,
@@ -36,7 +37,15 @@ struct GeneratorWorkspace: View {
                 segmented: viewModel.regionPreviewImage,
                 isQuantising: viewModel.isQuantising,
                 isSegmenting: viewModel.isSegmenting,
-                regionCount: viewModel.segmentationResult?.regionCount
+                isOptimising: viewModel.isOptimising,
+                regionsBefore: viewModel.optimisationResult?.optimisationReport.regionsBefore
+                    ?? viewModel.segmentationResult?.regionCount,
+                regionsAfter: viewModel.optimisationResult?.regionCount,
+                passesCompleted: viewModel.optimisationResult?.optimisationReport.passesCompleted,
+                mergesApplied: viewModel.optimisationResult?.optimisationReport.numberOfMergesApplied,
+                stopReason: viewModel.optimisationResult.map {
+                    $0.optimisationReport.stopReason.description
+                }
             )
         }
         .padding(Theme.Spacing.lg)
@@ -81,6 +90,16 @@ struct GeneratorWorkspace: View {
         } message: {
             Text(viewModel.segmentationErrorMessage ?? "")
         }
+        .alert(
+            "Optimisation Failed",
+            isPresented: optimisationErrorIsPresented
+        ) {
+            Button("OK", role: .cancel) {
+                viewModel.dismissOptimisationError()
+            }
+        } message: {
+            Text(viewModel.optimisationErrorMessage ?? "")
+        }
     }
 
     private var header: some View {
@@ -88,7 +107,7 @@ struct GeneratorWorkspace: View {
             Text("Huely Studio")
                 .font(Typography.heroTitle)
 
-            Text("Engines 1–2 — Colour Quantisation & Smart Segmentation")
+            Text("Engines 1–3 — Quantisation, Segmentation & Colouring Optimisation")
                 .font(Typography.heroSubtitle)
                 .foregroundStyle(Theme.Colors.subtleText)
         }
@@ -114,6 +133,26 @@ struct GeneratorWorkspace: View {
             .disabled(viewModel.artwork == nil)
         }
         .frame(maxWidth: 360, alignment: .leading)
+    }
+
+    private var difficultyControls: some View {
+        VStack(alignment: .leading, spacing: Theme.Spacing.xs) {
+            Text("Difficulty")
+                .font(Typography.body)
+
+            Picker("Difficulty", selection: $viewModel.difficulty) {
+                ForEach(Difficulty.allCases) { difficulty in
+                    Text(difficulty.displayName).tag(difficulty)
+                }
+            }
+            .pickerStyle(.segmented)
+            .disabled(viewModel.artwork == nil)
+            .frame(maxWidth: 360, alignment: .leading)
+
+            Text(viewModel.difficulty.detail)
+                .font(Typography.caption)
+                .foregroundStyle(Theme.Colors.subtleText)
+        }
     }
 
     private var importErrorIsPresented: Binding<Bool> {
@@ -144,6 +183,17 @@ struct GeneratorWorkspace: View {
             set: { isPresented in
                 if !isPresented {
                     viewModel.dismissSegmentationError()
+                }
+            }
+        )
+    }
+
+    private var optimisationErrorIsPresented: Binding<Bool> {
+        Binding(
+            get: { viewModel.optimisationErrorMessage != nil },
+            set: { isPresented in
+                if !isPresented {
+                    viewModel.dismissOptimisationError()
                 }
             }
         )

@@ -10,7 +10,7 @@ import Foundation
 
 #if DEBUG
 
-/// Stage 1–6 verification for Engine 3.
+/// Stage 1–8A verification for Engine 3 and pipeline integration.
 nonisolated enum ColouringOptimisationVerification {
     static func run() throws {
         try verifyDifficultyPresetOrdering()
@@ -47,6 +47,25 @@ nonisolated enum ColouringOptimisationVerification {
         try verifyRegionGraphBuilderAfterMerge()
         try verifyRegionGraphBuilderDoesNotMutateSource()
         try verifyRegionGraphBuilderPalettePreservation()
+        // Stage 7 — multi-pass orchestrator
+        try verifyMultiPassExecution()
+        try verifyPassOutputFeedsNextPass()
+        try verifyConvergenceStopsNaturally()
+        try verifyStopNoMergeCandidates()
+        try verifyStopNoCandidateAboveMinimumScore()
+        try verifyStopNoMergesApplied()
+        try verifyStopMaximumPassesReached()
+        try verifyOptimiserDeterminism()
+        try verifyRegionCountNeverIncreases()
+        try verifyEngine2ImmutabilityAcrossOptimisation()
+        try verifyOptimisationReportConsistency()
+        try verifyOptimisationCompletesWithinPassLimits()
+        // Stage 8A — pipeline integration
+        try verifyFullGenerationPipeline()
+        try verifyPreviewUsesOptimisedSegmentation()
+        try verifyPipelineOptimiserDeterminism()
+        try verifyPipelineEngine2Immutability()
+        try verifyPipelineOptimisationReporting()
     }
 
     private static func verifyDifficultyPresetOrdering() throws {
@@ -1615,6 +1634,650 @@ nonisolated enum ColouringOptimisationVerification {
         }
     }
 
+    // MARK: - Stage 7: Multi-Pass Colouring Optimiser Engine
+
+    private static func verifyMultiPassExecution() throws {
+        let segmentation = try makeChainSegmentation()
+        let parameters = makeParameters(
+            basedOn: .classic,
+            maximumPasses: 5,
+            maximumMergesPerPass: 1,
+            minimumMergeScore: 0.40
+        )
+
+        let result = try ColouringOptimiserEngine().process(
+            ColouringOptimisationInput(
+                segmentationResult: segmentation,
+                parameters: parameters
+            )
+        )
+
+        guard result.optimisationReport.passesCompleted >= 2,
+              result.optimisationReport.passSummaries.count == result.optimisationReport.passesCompleted,
+              result.optimisationReport.numberOfMergesApplied >= 2
+        else {
+            throw VerificationError.multiPassDidNotExecuteMultiplePasses(
+                passes: result.optimisationReport.passesCompleted,
+                merges: result.optimisationReport.numberOfMergesApplied
+            )
+        }
+    }
+
+    private static func verifyPassOutputFeedsNextPass() throws {
+        let segmentation = try makeChainSegmentation()
+        let parameters = makeParameters(
+            basedOn: .classic,
+            maximumPasses: 4,
+            maximumMergesPerPass: 1,
+            minimumMergeScore: 0.40
+        )
+
+        let result = try ColouringOptimiserEngine().process(
+            ColouringOptimisationInput(
+                segmentationResult: segmentation,
+                parameters: parameters
+            )
+        )
+
+        let summaries = result.optimisationReport.passSummaries
+        guard summaries.count >= 2 else {
+            throw VerificationError.passChainingFailed
+        }
+
+        for index in 1..<summaries.count {
+            let previous = summaries[index - 1]
+            let current = summaries[index]
+            guard current.regionsBefore == previous.regionsAfter,
+                  current.passIndex == previous.passIndex + 1
+            else {
+                throw VerificationError.passChainingFailed
+            }
+        }
+    }
+
+    private static func verifyConvergenceStopsNaturally() throws {
+        let segmentation = try makeChainSegmentation()
+        let parameters = makeParameters(
+            basedOn: .classic,
+            maximumPasses: 20,
+            maximumMergesPerPass: 10,
+            minimumMergeScore: 0.40
+        )
+
+        let result = try ColouringOptimiserEngine().process(
+            ColouringOptimisationInput(
+                segmentationResult: segmentation,
+                parameters: parameters
+            )
+        )
+
+        guard result.optimisationReport.passesCompleted < parameters.maximumPasses,
+              result.optimisationReport.stopReason != .maximumPassesReached
+        else {
+            throw VerificationError.didNotConvergeNaturally(
+                passes: result.optimisationReport.passesCompleted,
+                reason: result.optimisationReport.stopReason
+            )
+        }
+    }
+
+    private static func verifyStopNoMergeCandidates() throws {
+        let labelMap = RegionLabelMap(
+            labels: [UInt32](repeating: 1, count: 16),
+            width: 4,
+            height: 4
+        )
+        let segmentation = try makeSourceSegmentation(
+            labelMap: labelMap,
+            regions: [makeFixtureRegion(id: 1, paletteIndex: 1, pixelCount: 16)],
+            palette: sameColourPalette
+        )
+
+        let result = try ColouringOptimiserEngine().process(
+            ColouringOptimisationInput(
+                segmentationResult: segmentation,
+                parameters: makeParameters(basedOn: .classic, maximumPasses: 5)
+            )
+        )
+
+        guard result.optimisationReport.stopReason == .noMergeCandidates,
+              result.optimisationReport.passesCompleted == 0,
+              result.optimisationReport.numberOfMergesApplied == 0,
+              result.regionCount == 1
+        else {
+            throw VerificationError.stopReasonMismatch(
+                expected: .noMergeCandidates,
+                actual: result.optimisationReport.stopReason
+            )
+        }
+    }
+
+    private static func verifyStopNoCandidateAboveMinimumScore() throws {
+        let labelMap = RegionLabelMap(
+            labels: [
+                1, 1, 2, 2,
+                1, 1, 2, 2,
+                1, 1, 2, 2,
+                1, 1, 2, 2,
+            ],
+            width: 4,
+            height: 4
+        )
+        let segmentation = try makeSourceSegmentation(
+            labelMap: labelMap,
+            regions: [
+                makeFixtureRegion(id: 1, paletteIndex: 1, pixelCount: 8),
+                makeFixtureRegion(id: 2, paletteIndex: 2, pixelCount: 8),
+            ],
+            palette: distinctColourPalette
+        )
+
+        let parameters = makeParameters(
+            basedOn: .masterpiece,
+            maximumPasses: 5,
+            minimumMergeScore: 0.95
+        )
+
+        let result = try ColouringOptimiserEngine().process(
+            ColouringOptimisationInput(
+                segmentationResult: segmentation,
+                parameters: parameters
+            )
+        )
+
+        guard result.optimisationReport.stopReason == .noCandidateAboveMinimumScore,
+              result.optimisationReport.passesCompleted == 0,
+              result.optimisationReport.numberOfMergesApplied == 0,
+              result.regionCount == 2
+        else {
+            throw VerificationError.stopReasonMismatch(
+                expected: .noCandidateAboveMinimumScore,
+                actual: result.optimisationReport.stopReason
+            )
+        }
+    }
+
+    private static func verifyStopNoMergesApplied() throws {
+        // `maximumMergesPerPass: 0` yields accepted candidates but zero applied merges.
+        let segmentation = try makeChainSegmentation()
+        let parameters = makeParameters(
+            basedOn: .classic,
+            maximumPasses: 3,
+            maximumMergesPerPass: 0,
+            minimumMergeScore: 0.40
+        )
+
+        let result = try ColouringOptimiserEngine().process(
+            ColouringOptimisationInput(
+                segmentationResult: segmentation,
+                parameters: parameters
+            )
+        )
+
+        guard result.optimisationReport.stopReason == .noMergesApplied,
+              result.optimisationReport.passesCompleted == 1,
+              result.optimisationReport.numberOfMergesApplied == 0
+        else {
+            throw VerificationError.stopReasonMismatch(
+                expected: .noMergesApplied,
+                actual: result.optimisationReport.stopReason
+            )
+        }
+    }
+
+    private static func verifyStopMaximumPassesReached() throws {
+        let segmentation = try makeChainSegmentation()
+        let parameters = makeParameters(
+            basedOn: .classic,
+            maximumPasses: 2,
+            maximumMergesPerPass: 1,
+            minimumMergeScore: 0.40
+        )
+
+        let result = try ColouringOptimiserEngine().process(
+            ColouringOptimisationInput(
+                segmentationResult: segmentation,
+                parameters: parameters
+            )
+        )
+
+        guard result.optimisationReport.stopReason == .maximumPassesReached,
+              result.optimisationReport.passesCompleted == 2,
+              result.optimisationReport.passSummaries.count == 2,
+              result.optimisationReport.numberOfMergesApplied == 2
+        else {
+            throw VerificationError.stopReasonMismatch(
+                expected: .maximumPassesReached,
+                actual: result.optimisationReport.stopReason
+            )
+        }
+    }
+
+    private static func verifyOptimiserDeterminism() throws {
+        let segmentation = try makeChainSegmentation()
+        let parameters = makeParameters(
+            basedOn: .classic,
+            maximumPasses: 5,
+            maximumMergesPerPass: 2,
+            minimumMergeScore: 0.40
+        )
+        let input = ColouringOptimisationInput(
+            segmentationResult: segmentation,
+            parameters: parameters
+        )
+        let engine = ColouringOptimiserEngine()
+
+        let first = try engine.process(input)
+        let second = try engine.process(input)
+
+        guard first.labelMap.labels == second.labelMap.labels,
+              first.regionCount == second.regionCount,
+              first.regions.map(\.id) == second.regions.map(\.id),
+              first.optimisationReport.mergesApplied == second.optimisationReport.mergesApplied,
+              first.optimisationReport.passesCompleted == second.optimisationReport.passesCompleted,
+              first.optimisationReport.stopReason == second.optimisationReport.stopReason,
+              first.optimisationReport.passSummaries == second.optimisationReport.passSummaries,
+              first.qualityReport == second.qualityReport
+        else {
+            throw VerificationError.nonDeterministicOptimiser
+        }
+    }
+
+    private static func verifyRegionCountNeverIncreases() throws {
+        let segmentation = try makeChainSegmentation()
+        let parameters = makeParameters(
+            basedOn: .classic,
+            maximumPasses: 8,
+            maximumMergesPerPass: 2,
+            minimumMergeScore: 0.40
+        )
+
+        let result = try ColouringOptimiserEngine().process(
+            ColouringOptimisationInput(
+                segmentationResult: segmentation,
+                parameters: parameters
+            )
+        )
+
+        let report = result.optimisationReport
+        guard result.regionCount <= report.regionsBefore,
+              report.regionsAfter == result.regionCount
+        else {
+            throw VerificationError.regionCountIncreased(
+                before: report.regionsBefore,
+                after: result.regionCount
+            )
+        }
+
+        for summary in report.passSummaries {
+            guard summary.regionsAfter <= summary.regionsBefore else {
+                throw VerificationError.regionCountIncreased(
+                    before: summary.regionsBefore,
+                    after: summary.regionsAfter
+                )
+            }
+            let expectedReduction = summary.regionsBefore - summary.regionsAfter
+            guard summary.mergesApplied == expectedReduction else {
+                throw VerificationError.regionCountMergeMismatch(
+                    merges: summary.mergesApplied,
+                    reduction: expectedReduction
+                )
+            }
+        }
+
+        guard report.numberOfMergesApplied == (report.regionsBefore - report.regionsAfter) else {
+            throw VerificationError.regionCountMergeMismatch(
+                merges: report.numberOfMergesApplied,
+                reduction: report.regionsBefore - report.regionsAfter
+            )
+        }
+    }
+
+    private static func verifyEngine2ImmutabilityAcrossOptimisation() throws {
+        let segmentation = try makeChainSegmentation()
+        let originalLabels = segmentation.labelMap.labels
+        let originalRegionIDs = segmentation.regions.map(\.id)
+        let originalRegionCount = segmentation.regionCount
+        let originalPalette = segmentation.palette
+        let originalEdges = segmentation.adjacencyGraph.edges
+
+        let parameters = makeParameters(
+            basedOn: .classic,
+            maximumPasses: 5,
+            maximumMergesPerPass: 2,
+            minimumMergeScore: 0.40
+        )
+
+        _ = try ColouringOptimiserEngine().process(
+            ColouringOptimisationInput(
+                segmentationResult: segmentation,
+                parameters: parameters
+            )
+        )
+
+        guard segmentation.labelMap.labels == originalLabels,
+              segmentation.regions.map(\.id) == originalRegionIDs,
+              segmentation.regionCount == originalRegionCount,
+              segmentation.palette == originalPalette,
+              segmentation.adjacencyGraph.edges == originalEdges
+        else {
+            throw VerificationError.engine2MutatedByOptimiser
+        }
+    }
+
+    private static func verifyOptimisationReportConsistency() throws {
+        let segmentation = try makeChainSegmentation()
+        let parameters = makeParameters(
+            basedOn: .classic,
+            maximumPasses: 5,
+            maximumMergesPerPass: 2,
+            minimumMergeScore: 0.40
+        )
+
+        let result = try ColouringOptimiserEngine().process(
+            ColouringOptimisationInput(
+                segmentationResult: segmentation,
+                parameters: parameters
+            )
+        )
+
+        let report = result.optimisationReport
+        let summaryMerges = report.passSummaries.reduce(0) { $0 + $1.mergesApplied }
+
+        guard report.passesCompleted == report.passSummaries.count,
+              report.numberOfMergesApplied == summaryMerges,
+              report.numberOfMergesApplied == report.mergesApplied.count,
+              report.regionsBefore == segmentation.regionCount,
+              report.regionsAfter == result.regionCount,
+              result.qualityReport.regionCount == result.regionCount,
+              result.qualityReport.numberOfMergesApplied == report.numberOfMergesApplied
+        else {
+            throw VerificationError.optimisationReportInconsistent
+        }
+
+        let expectedReduction = Double(report.regionsBefore - report.regionsAfter)
+            / Double(report.regionsBefore) * 100.0
+        guard abs(report.percentageReduction - expectedReduction) < 0.0001 else {
+            throw VerificationError.optimisationReportInconsistent
+        }
+
+        for (index, summary) in report.passSummaries.enumerated() {
+            guard summary.passIndex == index + 1 else {
+                throw VerificationError.optimisationReportInconsistent
+            }
+        }
+    }
+
+    private static func verifyOptimisationCompletesWithinPassLimits() throws {
+        let segmentation = try makeChainSegmentation()
+        let parameters = makeParameters(
+            basedOn: .classic,
+            maximumPasses: 5,
+            maximumMergesPerPass: 10,
+            minimumMergeScore: 0.40
+        )
+
+        let result = try ColouringOptimiserEngine().process(
+            ColouringOptimisationInput(
+                segmentationResult: segmentation,
+                parameters: parameters
+            )
+        )
+
+        guard result.optimisationReport.passesCompleted <= parameters.maximumPasses,
+              result.optimisationReport.passSummaries.count <= parameters.maximumPasses
+        else {
+            throw VerificationError.exceededPassLimit(
+                completed: result.optimisationReport.passesCompleted,
+                limit: parameters.maximumPasses
+            )
+        }
+    }
+
+    // MARK: - Stage 8A: Pipeline Integration
+
+    private static func verifyFullGenerationPipeline() throws {
+        let image = try makeTwoColourFixtureImage(width: 16, height: 8)
+        let quantisation = try KMeansColourQuantisationEngine().process(
+            ColourQuantisationInput(image: image, colourCount: 8)
+        )
+        let segmentation = try ConnectedComponentSmartSegmentationEngine().process(
+            SmartSegmentationInput(quantisationResult: quantisation)
+        )
+        let sourceLabels = segmentation.labelMap.labels
+
+        let optimisation = try ColouringOptimiserEngine().process(
+            ColouringOptimisationInput(
+                segmentationResult: segmentation,
+                parameters: .preset(for: .classic)
+            )
+        )
+        let preview = try RegionPreviewRenderer.render(labelMap: optimisation.labelMap)
+
+        guard segmentation.regionCount > 0,
+              optimisation.regionCount > 0,
+              optimisation.regionCount <= segmentation.regionCount,
+              preview.width == optimisation.labelMap.width,
+              preview.height == optimisation.labelMap.height,
+              segmentation.labelMap.labels == sourceLabels
+        else {
+            throw VerificationError.pipelineIntegrationFailed
+        }
+    }
+
+    private static func verifyPreviewUsesOptimisedSegmentation() throws {
+        let segmentation = try makeChainSegmentation()
+        let parameters = makeParameters(
+            basedOn: .classic,
+            maximumPasses: 5,
+            maximumMergesPerPass: 2,
+            minimumMergeScore: 0.40
+        )
+
+        let optimisation = try ColouringOptimiserEngine().process(
+            ColouringOptimisationInput(
+                segmentationResult: segmentation,
+                parameters: parameters
+            )
+        )
+
+        let optimisedPreview = try RegionPreviewRenderer.render(labelMap: optimisation.labelMap)
+        let rawPreview = try RegionPreviewRenderer.render(labelMap: segmentation.labelMap)
+
+        guard optimisedPreview.width == optimisation.labelMap.width,
+              optimisedPreview.height == optimisation.labelMap.height,
+              optimisation.regionCount < segmentation.regionCount
+        else {
+            throw VerificationError.previewNotFromOptimisedSegmentation
+        }
+
+        // When merges reduce region count, the optimised label map must differ from Engine 2.
+        guard optimisation.labelMap.labels != segmentation.labelMap.labels else {
+            throw VerificationError.previewNotFromOptimisedSegmentation
+        }
+
+        // Sanity: both previews are valid images of the same dimensions.
+        guard rawPreview.width == optimisedPreview.width,
+              rawPreview.height == optimisedPreview.height
+        else {
+            throw VerificationError.previewNotFromOptimisedSegmentation
+        }
+    }
+
+    private static func verifyPipelineOptimiserDeterminism() throws {
+        let image = try makeTwoColourFixtureImage(width: 16, height: 8)
+        let quantisation = try KMeansColourQuantisationEngine().process(
+            ColourQuantisationInput(image: image, colourCount: 8)
+        )
+        let segmentation = try ConnectedComponentSmartSegmentationEngine().process(
+            SmartSegmentationInput(quantisationResult: quantisation)
+        )
+        let input = ColouringOptimisationInput(
+            segmentationResult: segmentation,
+            parameters: .preset(for: .classic)
+        )
+        let engine = ColouringOptimiserEngine()
+
+        let first = try engine.process(input)
+        let second = try engine.process(input)
+
+        guard first.labelMap.labels == second.labelMap.labels,
+              first.regionCount == second.regionCount,
+              first.optimisationReport.mergesApplied == second.optimisationReport.mergesApplied,
+              first.optimisationReport.stopReason == second.optimisationReport.stopReason
+        else {
+            throw VerificationError.nonDeterministicPipelineOptimiser
+        }
+    }
+
+    private static func verifyPipelineEngine2Immutability() throws {
+        let image = try makeTwoColourFixtureImage(width: 16, height: 8)
+        let quantisation = try KMeansColourQuantisationEngine().process(
+            ColourQuantisationInput(image: image, colourCount: 8)
+        )
+        let segmentation = try ConnectedComponentSmartSegmentationEngine().process(
+            SmartSegmentationInput(quantisationResult: quantisation)
+        )
+
+        let originalLabels = segmentation.labelMap.labels
+        let originalRegionCount = segmentation.regionCount
+        let originalRegionIDs = segmentation.regions.map(\.id)
+
+        _ = try ColouringOptimiserEngine().process(
+            ColouringOptimisationInput(
+                segmentationResult: segmentation,
+                parameters: .preset(for: .classic)
+            )
+        )
+
+        guard segmentation.labelMap.labels == originalLabels,
+              segmentation.regionCount == originalRegionCount,
+              segmentation.regions.map(\.id) == originalRegionIDs
+        else {
+            throw VerificationError.pipelineEngine2Mutated
+        }
+    }
+
+    private static func verifyPipelineOptimisationReporting() throws {
+        let segmentation = try makeChainSegmentation()
+        let parameters = makeParameters(
+            basedOn: .classic,
+            maximumPasses: 5,
+            maximumMergesPerPass: 2,
+            minimumMergeScore: 0.40
+        )
+
+        let optimisation = try ColouringOptimiserEngine().process(
+            ColouringOptimisationInput(
+                segmentationResult: segmentation,
+                parameters: parameters
+            )
+        )
+        let report = optimisation.optimisationReport
+
+        guard report.regionsBefore == segmentation.regionCount,
+              report.regionsAfter == optimisation.regionCount,
+              report.passesCompleted >= 1,
+              report.numberOfMergesApplied == report.mergesApplied.count,
+              report.numberOfMergesApplied == (report.regionsBefore - report.regionsAfter)
+        else {
+            throw VerificationError.pipelineReportIncomplete
+        }
+
+        // Stop reason must be one of the known cases (description non-empty).
+        guard !report.stopReason.description.isEmpty else {
+            throw VerificationError.pipelineReportIncomplete
+        }
+    }
+
+    /// Left half one colour, right half another — yields multiple Engine 2 regions.
+    private static func makeTwoColourFixtureImage(width: Int, height: Int) throws -> CGImage {
+        var data = [UInt8](repeating: 255, count: width * height * 4)
+        let midX = width / 2
+
+        for y in 0..<height {
+            for x in 0..<width {
+                let offset = (y * width + x) * 4
+                if x < midX {
+                    data[offset] = 40
+                    data[offset + 1] = 80
+                    data[offset + 2] = 220
+                } else {
+                    data[offset] = 220
+                    data[offset + 1] = 60
+                    data[offset + 2] = 50
+                }
+            }
+        }
+
+        let colorSpace = CGColorSpaceCreateDeviceRGB()
+        let bitmapInfo = CGBitmapInfo.byteOrder32Little.rawValue
+            | CGImageAlphaInfo.premultipliedFirst.rawValue
+
+        guard let provider = CGDataProvider(data: Data(data) as CFData),
+              let image = CGImage(
+                width: width,
+                height: height,
+                bitsPerComponent: 8,
+                bitsPerPixel: 32,
+                bytesPerRow: width * 4,
+                space: colorSpace,
+                bitmapInfo: CGBitmapInfo(rawValue: bitmapInfo),
+                provider: provider,
+                decode: nil,
+                shouldInterpolate: false,
+                intent: .defaultIntent
+              )
+        else {
+            throw VerificationError.fixtureImageCreation
+        }
+
+        return image
+    }
+
+    /// Four same-colour regions in a row — multiple passes when merges-per-pass is 1.
+    private static func makeChainSegmentation() throws -> SmartSegmentationResult {
+        let labelMap = RegionLabelMap(
+            labels: [
+                1, 2, 3, 4,
+                1, 2, 3, 4,
+            ],
+            width: 4,
+            height: 2
+        )
+
+        return try makeSourceSegmentation(
+            labelMap: labelMap,
+            regions: [
+                makeFixtureRegion(id: 1, paletteIndex: 1, pixelCount: 2),
+                makeFixtureRegion(id: 2, paletteIndex: 1, pixelCount: 2),
+                makeFixtureRegion(id: 3, paletteIndex: 1, pixelCount: 2),
+                makeFixtureRegion(id: 4, paletteIndex: 1, pixelCount: 2),
+            ],
+            palette: sameColourPalette
+        )
+    }
+
+    private static func makeParameters(
+        basedOn base: ColouringOptimisationParameters,
+        maximumPasses: Int? = nil,
+        maximumMergesPerPass: Int? = nil,
+        minimumMergeScore: Double? = nil,
+        minimumPaintablePixels: Int? = nil
+    ) -> ColouringOptimisationParameters {
+        ColouringOptimisationParameters(
+            minimumPaintablePixels: minimumPaintablePixels ?? base.minimumPaintablePixels,
+            maximumThinnessRatio: base.maximumThinnessRatio,
+            minimumCompactness: base.minimumCompactness,
+            minimumSharedBoundaryPixels: base.minimumSharedBoundaryPixels,
+            maximumPaletteDistance: base.maximumPaletteDistance,
+            minimumMergeScore: minimumMergeScore ?? base.minimumMergeScore,
+            maximumMergesPerPass: maximumMergesPerPass ?? base.maximumMergesPerPass,
+            maximumPasses: maximumPasses ?? base.maximumPasses,
+            ruleWeights: base.ruleWeights
+        )
+    }
+
     private static func makeSourceSegmentation(
         labelMap: RegionLabelMap,
         regions: [PaintableRegion],
@@ -1659,7 +2322,7 @@ nonisolated enum ColouringOptimisationVerification {
         PaletteColour(index: 2, red: 40, green: 60, blue: 220),
     ]
 
-    /// Two colours within Classic `maximumPaletteDistance` (20).
+    /// Two colours within Classic `maximumPaletteDistance` (60).
     private static let nearColourPalette: [PaletteColour] = [
         PaletteColour(index: 1, red: 200, green: 80, blue: 90),
         PaletteColour(index: 2, red: 210, green: 85, blue: 95),
@@ -1814,6 +2477,21 @@ nonisolated enum ColouringOptimisationVerification {
         case regionGraphParityMismatch
         case regionGraphSourceMutated
         case regionGraphPaletteNotPreserved
+        case multiPassDidNotExecuteMultiplePasses(passes: Int, merges: Int)
+        case passChainingFailed
+        case didNotConvergeNaturally(passes: Int, reason: OptimisationStopReason)
+        case stopReasonMismatch(expected: OptimisationStopReason, actual: OptimisationStopReason)
+        case nonDeterministicOptimiser
+        case regionCountIncreased(before: Int, after: Int)
+        case regionCountMergeMismatch(merges: Int, reduction: Int)
+        case engine2MutatedByOptimiser
+        case optimisationReportInconsistent
+        case exceededPassLimit(completed: Int, limit: Int)
+        case pipelineIntegrationFailed
+        case previewNotFromOptimisedSegmentation
+        case nonDeterministicPipelineOptimiser
+        case pipelineEngine2Mutated
+        case pipelineReportIncomplete
 
         var description: String {
             switch self {
@@ -1921,6 +2599,36 @@ nonisolated enum ColouringOptimisationVerification {
                 "RegionGraphBuilder mutated its source SmartSegmentationResult or label map."
             case .regionGraphPaletteNotPreserved:
                 "RegionGraphBuilder did not preserve surviving region palette assignments."
+            case .multiPassDidNotExecuteMultiplePasses(let passes, let merges):
+                "Expected multiple optimisation passes; completed=\(passes), merges=\(merges)."
+            case .passChainingFailed:
+                "Pass summaries do not show each pass consuming the previous pass output."
+            case .didNotConvergeNaturally(let passes, let reason):
+                "Optimisation should stop before maximumPasses; completed=\(passes), reason=\(reason)."
+            case .stopReasonMismatch(let expected, let actual):
+                "Expected stop reason \(expected), found \(actual)."
+            case .nonDeterministicOptimiser:
+                "ColouringOptimiserEngine produced different results for identical input."
+            case .regionCountIncreased(let before, let after):
+                "Region count increased from \(before) to \(after) during optimisation."
+            case .regionCountMergeMismatch(let merges, let reduction):
+                "Merge count \(merges) does not match region reduction \(reduction)."
+            case .engine2MutatedByOptimiser:
+                "ColouringOptimiserEngine mutated the original Engine 2 SmartSegmentationResult."
+            case .optimisationReportInconsistent:
+                "OptimisationReport fields are inconsistent with pass summaries or final result."
+            case .exceededPassLimit(let completed, let limit):
+                "Optimisation completed \(completed) passes, exceeding limit \(limit)."
+            case .pipelineIntegrationFailed:
+                "Engine 1 → Engine 2 → Optimiser → Renderer pipeline failed verification."
+            case .previewNotFromOptimisedSegmentation:
+                "Region preview was not generated from the optimised segmentation label map."
+            case .nonDeterministicPipelineOptimiser:
+                "Full pipeline optimisation produced different results for identical input."
+            case .pipelineEngine2Mutated:
+                "Pipeline integration mutated the Engine 2 SmartSegmentationResult."
+            case .pipelineReportIncomplete:
+                "Pipeline optimisation report was missing required before/after/pass/merge/stop fields."
             }
         }
     }

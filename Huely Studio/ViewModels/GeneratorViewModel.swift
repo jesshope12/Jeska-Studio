@@ -9,21 +9,33 @@ import CoreGraphics
 import Foundation
 import Observation
 
-/// Manages artwork import, colour quantisation, and smart segmentation preview.
+/// Manages artwork import, colour quantisation, smart segmentation, and optimisation preview.
 @Observable
 @MainActor
 final class GeneratorViewModel {
     private(set) var artwork: ImportedImage?
     private(set) var quantisationResult: ColourQuantisationResult?
+    /// Immutable Engine 2 output (pre-optimisation).
     private(set) var segmentationResult: SmartSegmentationResult?
+    /// Engine 3 output used for preview rendering.
+    private(set) var optimisationResult: ColouringOptimisationResult?
     private(set) var regionPreviewImage: CGImage?
     private(set) var importErrorMessage: String?
     private(set) var quantisationErrorMessage: String?
     private(set) var segmentationErrorMessage: String?
+    private(set) var optimisationErrorMessage: String?
     private(set) var isQuantising = false
     private(set) var isSegmenting = false
+    private(set) var isOptimising = false
 
     var colourCount = 16 {
+        didSet {
+            scheduleQuantisation()
+        }
+    }
+
+    /// Controls Engine 3 merge aggressiveness via difficulty presets.
+    var difficulty: Difficulty = .classic {
         didSet {
             scheduleQuantisation()
         }
@@ -32,6 +44,7 @@ final class GeneratorViewModel {
     private let imageImportService = ImageImportService()
     private let colourQuantisationEngine = KMeansColourQuantisationEngine()
     private let smartSegmentationEngine = ConnectedComponentSmartSegmentationEngine()
+    private let colouringOptimiserEngine = ColouringOptimiserEngine()
     private var quantisationTask: Task<Void, Never>?
 
     init() {
@@ -44,6 +57,7 @@ final class GeneratorViewModel {
         importErrorMessage = nil
         quantisationErrorMessage = nil
         segmentationErrorMessage = nil
+        optimisationErrorMessage = nil
 
         do {
             artwork = try imageImportService.importImage(from: url)
@@ -71,29 +85,40 @@ final class GeneratorViewModel {
         segmentationErrorMessage = nil
     }
 
+    func dismissOptimisationError() {
+        optimisationErrorMessage = nil
+    }
+
     private func scheduleQuantisation() {
         quantisationTask?.cancel()
 
         guard let artwork else {
             quantisationResult = nil
             segmentationResult = nil
+            optimisationResult = nil
             regionPreviewImage = nil
             isQuantising = false
             isSegmenting = false
+            isOptimising = false
             return
         }
 
         let colourCount = colourCount
+        let difficulty = difficulty
         let image = artwork.cgImage
         let quantisationEngine = colourQuantisationEngine
         let segmentationEngine = smartSegmentationEngine
+        let optimiserEngine = colouringOptimiserEngine
 
         quantisationTask = Task {
             isQuantising = true
             isSegmenting = false
+            isOptimising = false
             quantisationErrorMessage = nil
             segmentationErrorMessage = nil
+            optimisationErrorMessage = nil
             segmentationResult = nil
+            optimisationResult = nil
             regionPreviewImage = nil
 
             do {
@@ -117,13 +142,28 @@ final class GeneratorViewModel {
 
                 guard !Task.isCancelled else { return }
 
-                let previewImage = try await Task.detached(priority: .userInitiated) {
-                    try RegionPreviewRenderer.render(labelMap: segmentation.labelMap)
+                // Keep Engine 2 output for debugging; preview uses optimised result.
+                segmentationResult = segmentation
+                isSegmenting = false
+                isOptimising = true
+
+                let optimisationInput = ColouringOptimisationInput(
+                    segmentationResult: segmentation,
+                    parameters: .preset(for: difficulty)
+                )
+                let optimisation = try await Task.detached(priority: .userInitiated) {
+                    try optimiserEngine.process(optimisationInput)
                 }.value
 
                 guard !Task.isCancelled else { return }
 
-                segmentationResult = segmentation
+                let previewImage = try await Task.detached(priority: .userInitiated) {
+                    try RegionPreviewRenderer.render(labelMap: optimisation.labelMap)
+                }.value
+
+                guard !Task.isCancelled else { return }
+
+                optimisationResult = optimisation
                 regionPreviewImage = previewImage
             } catch is CancellationError {
                 return
@@ -132,15 +172,21 @@ final class GeneratorViewModel {
 
                 if quantisationResult == nil {
                     quantisationErrorMessage = error.localizedDescription
-                } else {
+                } else if segmentationResult == nil {
                     segmentationErrorMessage = error.localizedDescription
                     segmentationResult = nil
+                    optimisationResult = nil
+                    regionPreviewImage = nil
+                } else {
+                    optimisationErrorMessage = error.localizedDescription
+                    optimisationResult = nil
                     regionPreviewImage = nil
                 }
             }
 
             isQuantising = false
             isSegmenting = false
+            isOptimising = false
         }
     }
 
