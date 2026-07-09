@@ -7,7 +7,7 @@
 
 import Foundation
 
-enum SmartSegmentationError: LocalizedError {
+nonisolated enum SmartSegmentationError: LocalizedError {
     case emptyPalette
     case pixelExtractionFailed
     case dimensionMismatch
@@ -28,5 +28,5 @@ enum SmartSegmentationError: LocalizedError {
 }
 
 /// Engine 2 — identifies and describes connected paintable regions.
-protocol SmartSegmentationEngine: GeneratorEngine
+nonisolated protocol SmartSegmentationEngine: GeneratorEngine
 where Input == SmartSegmentationInput, Output == SmartSegmentationResult {}

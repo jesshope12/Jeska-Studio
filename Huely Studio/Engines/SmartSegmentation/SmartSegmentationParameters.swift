@@ -8,7 +8,7 @@
 import Foundation
 
 /// How neighbouring pixels are considered connected during labelling.
-enum PixelConnectivity: Sendable {
+nonisolated enum PixelConnectivity: Sendable {
     /// Edge-adjacent pixels only (up, down, left, right).
     case four
     /// Edge- and corner-adjacent pixels (includes diagonals).
@@ -19,7 +19,7 @@ enum PixelConnectivity: Sendable {
 ///
 /// Engine 2 does not make artistic or colouring decisions. Parameters here
 /// affect only how connectivity is evaluated, not which regions are kept or merged.
-struct SmartSegmentationParameters: Sendable {
+nonisolated struct SmartSegmentationParameters: Sendable {
     let connectivity: PixelConnectivity
 
     init(connectivity: PixelConnectivity = .four) {

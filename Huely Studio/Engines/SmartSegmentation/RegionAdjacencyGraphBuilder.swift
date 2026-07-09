@@ -8,7 +8,7 @@
 import Foundation
 
 /// Builds adjacency edges and neighbour lists from a region label map.
-enum RegionAdjacencyGraphBuilder {
+nonisolated enum RegionAdjacencyGraphBuilder {
     static func build(
         labelMap: RegionLabelMap,
         regions: [PaintableRegion]

@@ -12,7 +12,7 @@ import Foundation
 /// Structural verification for Engine 2.
 ///
 /// Runs synthetic fixtures in debug builds to confirm labelling and graph output.
-enum SmartSegmentationVerification {
+nonisolated enum SmartSegmentationVerification {
     static func run() throws {
         try verifyTwoRegionSplit()
         try verifyAdjacencyGraph()
@@ -104,7 +104,7 @@ enum SmartSegmentationVerification {
         }
     }
 
-    enum VerificationError: Error, CustomStringConvertible {
+    nonisolated enum VerificationError: Error, CustomStringConvertible {
         case unexpectedRegionCount(expected: Int, actual: Int)
         case unexpectedPixelCount
         case unexpectedEdgeCount(expected: Int, actual: Int)

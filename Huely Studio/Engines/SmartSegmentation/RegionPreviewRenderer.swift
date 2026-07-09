@@ -9,7 +9,7 @@ import CoreGraphics
 import Foundation
 
 /// Renders a false-colour preview image from a region label map.
-enum RegionPreviewRenderer {
+nonisolated enum RegionPreviewRenderer {
     static func render(labelMap: RegionLabelMap) throws -> CGImage {
         guard labelMap.labels.count == labelMap.width * labelMap.height else {
             throw SmartSegmentationError.dimensionMismatch

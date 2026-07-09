@@ -7,7 +7,7 @@
 
 import Foundation
 
-enum ColouringOptimisationError: LocalizedError {
+nonisolated enum ColouringOptimisationError: LocalizedError {
     case emptyRegionMap
     case invalidParameters
     case dimensionMismatch
@@ -29,5 +29,5 @@ enum ColouringOptimisationError: LocalizedError {
 /// The objective is to maximise colouring quality. Region count is only
 /// one contributing factor. Engine 3 does not detect regions; it consumes
 /// the structural output of Engine 2 and produces an optimised region map.
-protocol ColouringOptimising: GeneratorEngine
+nonisolated protocol ColouringOptimising: GeneratorEngine
 where Input == ColouringOptimisationInput, Output == ColouringOptimisationResult {}

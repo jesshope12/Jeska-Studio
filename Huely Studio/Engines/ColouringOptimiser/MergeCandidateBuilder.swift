@@ -11,7 +11,7 @@ import Foundation
 ///
 /// Uses the Region Adjacency Graph from Engine 2. Does not score, merge,
 /// or mutate any segmentation data.
-enum MergeCandidateBuilder {
+nonisolated enum MergeCandidateBuilder {
     static func build(
         adjacencyGraph: RegionAdjacencyGraph,
         enrichedRegions: [EnrichedRegion],

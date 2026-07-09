@@ -9,7 +9,7 @@ import CoreGraphics
 import Foundation
 
 /// Output from Engine 1: Colour Quantisation.
-struct ColourQuantisationResult: Sendable {
+nonisolated struct ColourQuantisationResult: Sendable {
     let quantisedImage: CGImage
     let palette: [PaletteColour]
     let colourCount: Int

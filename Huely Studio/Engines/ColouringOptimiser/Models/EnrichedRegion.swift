@@ -10,7 +10,7 @@ import Foundation
 /// Shape and quality metrics derived from a region's label-map footprint.
 ///
 /// Populated in Stage 2. Included in Stage 1 so downstream types are stable.
-struct RegionShapeMetrics: Sendable, Equatable {
+nonisolated struct RegionShapeMetrics: Sendable, Equatable {
     let perimeter: Int
     let thinnessRatio: Double
     let compactness: Double
@@ -18,7 +18,7 @@ struct RegionShapeMetrics: Sendable, Equatable {
 }
 
 /// A paintable region enriched with shape metrics for merge evaluation.
-struct EnrichedRegion: Sendable, Identifiable, Equatable {
+nonisolated struct EnrichedRegion: Sendable, Identifiable, Equatable {
     let region: PaintableRegion
     let shapeMetrics: RegionShapeMetrics
 

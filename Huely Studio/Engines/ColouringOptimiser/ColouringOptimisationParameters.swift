@@ -12,7 +12,7 @@ import Foundation
 /// Each weight is normalised to the range 0.0–1.0. The scoring engine
 /// combines weighted rule values to decide whether a merge improves
 /// the colouring experience.
-struct MergeRuleWeights: Sendable, Equatable {
+nonisolated struct MergeRuleWeights: Sendable, Equatable {
     let sizeBenefit: Double
     let sharedEdgeStrength: Double
     let colourCompatibility: Double
@@ -26,7 +26,7 @@ struct MergeRuleWeights: Sendable, Equatable {
 /// The objective is to maximise colouring quality. Region count is only
 /// one contributing factor. All rules are expressed as parameters rather
 /// than hard-coded values, enabling Relax, Classic, and Masterpiece presets.
-struct ColouringOptimisationParameters: Sendable, Equatable {
+nonisolated struct ColouringOptimisationParameters: Sendable, Equatable {
     let minimumPaintablePixels: Int
     let maximumThinnessRatio: Double
     let minimumCompactness: Double

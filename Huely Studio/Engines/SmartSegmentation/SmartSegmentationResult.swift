@@ -9,7 +9,7 @@ import CoreGraphics
 import Foundation
 
 /// Output from Engine 2: Smart Segmentation.
-struct SmartSegmentationResult: Sendable {
+nonisolated struct SmartSegmentationResult: Sendable {
     let labelMap: RegionLabelMap
     let regions: [PaintableRegion]
     let regionCount: Int

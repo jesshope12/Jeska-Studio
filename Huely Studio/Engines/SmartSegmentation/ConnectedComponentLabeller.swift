@@ -9,8 +9,8 @@ import CoreGraphics
 import Foundation
 
 /// Labels connected components that share a palette index.
-enum ConnectedComponentLabeller {
-    struct LabellingResult: Sendable {
+nonisolated enum ConnectedComponentLabeller {
+    nonisolated struct LabellingResult: Sendable {
         let labelMap: RegionLabelMap
         let regions: [PaintableRegion]
         let regionCount: Int
@@ -203,7 +203,7 @@ enum ConnectedComponentLabeller {
 
 // MARK: - Union-Find
 
-private struct UnionFind {
+private nonisolated struct UnionFind {
     private var parent: [Int]
     private var rank: [Int]
 
@@ -240,7 +240,7 @@ private struct UnionFind {
     }
 }
 
-private struct ComponentAccumulator {
+private nonisolated struct ComponentAccumulator {
     let paletteIndex: Int
     var pixelIndices: [Int]
 }

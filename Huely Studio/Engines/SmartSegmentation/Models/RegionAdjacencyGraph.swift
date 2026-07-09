@@ -8,7 +8,7 @@
 import Foundation
 
 /// An undirected adjacency between two neighbouring regions.
-struct RegionAdjacencyEdge: Sendable, Hashable {
+nonisolated struct RegionAdjacencyEdge: Sendable, Hashable {
     let regionA: UInt32
     let regionB: UInt32
     let sharedBoundaryLength: Int
@@ -26,6 +26,6 @@ struct RegionAdjacencyEdge: Sendable, Hashable {
 }
 
 /// Graph of region boundaries for downstream optimisation.
-struct RegionAdjacencyGraph: Sendable {
+nonisolated struct RegionAdjacencyGraph: Sendable {
     let edges: [RegionAdjacencyEdge]
 }

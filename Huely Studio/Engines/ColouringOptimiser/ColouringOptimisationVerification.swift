@@ -10,8 +10,8 @@ import Foundation
 
 #if DEBUG
 
-/// Stage 1–4 verification for Engine 3.
-enum ColouringOptimisationVerification {
+/// Stage 1–6 verification for Engine 3.
+nonisolated enum ColouringOptimisationVerification {
     static func run() throws {
         try verifyDifficultyPresetOrdering()
         try verifyInputConstruction()
@@ -30,8 +30,23 @@ enum ColouringOptimisationVerification {
         try verifyTinySameColourNeighbourAccepted()
         try verifyLargeDistinctColourRegionsRejected()
         try verifyThinSliverShapeImprovement()
+        try verifyElongatedAspectRatioShapeImprovement()
         try verifyMasterpieceRejectsRelaxAcceptedMerge()
+        try verifyScoreAllAssignsEveryCandidate()
+        try verifySharedEdgeStrengthOrdering()
+        try verifyNearColourCompatibilityWithinThreshold()
         try verifyScoringDeterminism()
+        try verifySingleMergeLabelMapRewrite()
+        try verifyMergeDoesNotMutateSourceLabelMap()
+        try verifyDeterministicMergeOrdering()
+        try verifyConflictingMergesSkipped()
+        try verifyMergeAuditTrail()
+        try verifyRegionCountReduction()
+        try verifyUnaffectedRegionsPreserved()
+        try verifyRegionGraphBuilderIdentityRebuild()
+        try verifyRegionGraphBuilderAfterMerge()
+        try verifyRegionGraphBuilderDoesNotMutateSource()
+        try verifyRegionGraphBuilderPalettePreservation()
     }
 
     private static func verifyDifficultyPresetOrdering() throws {
@@ -610,7 +625,8 @@ enum ColouringOptimisationVerification {
                 pixelCount: 40,
                 perimeter: 80,
                 thinnessRatio: 160,
-                compactness: 0.03
+                compactness: 0.03,
+                aspectRatio: 20
             ),
             regionB: makeScoredRegion(
                 id: 2,
@@ -632,6 +648,44 @@ enum ColouringOptimisationVerification {
         guard score.shapeImprovement > 0.8 else {
             throw VerificationError.sliverShapeImprovementTooLow(
                 expectedAbove: 0.8,
+                actual: score.shapeImprovement
+            )
+        }
+    }
+
+    private static func verifyElongatedAspectRatioShapeImprovement() throws {
+        // Compact metrics but extreme aspect ratio should still raise shape need.
+        let candidate = MergeCandidate(
+            regionA: makeScoredRegion(
+                id: 1,
+                paletteIndex: 1,
+                pixelCount: 80,
+                perimeter: 40,
+                thinnessRatio: 20,
+                compactness: 0.50,
+                aspectRatio: 8
+            ),
+            regionB: makeScoredRegion(
+                id: 2,
+                paletteIndex: 1,
+                pixelCount: 600,
+                perimeter: 100,
+                thinnessRatio: 16,
+                compactness: 0.70,
+                aspectRatio: 1
+            ),
+            sharedBoundaryLength: 10
+        )
+
+        let score = MergeScoringEngine.score(
+            candidate: candidate,
+            palette: sameColourPalette,
+            parameters: .classic
+        )
+
+        guard score.shapeImprovement >= 0.95 else {
+            throw VerificationError.aspectRatioShapeImprovementTooLow(
+                expectedAtLeast: 0.95,
                 actual: score.shapeImprovement
             )
         }
@@ -721,6 +775,881 @@ enum ColouringOptimisationVerification {
         }
     }
 
+    private static func verifyScoreAllAssignsEveryCandidate() throws {
+        let candidates = [
+            MergeCandidate(
+                regionA: makeScoredRegion(
+                    id: 1,
+                    paletteIndex: 1,
+                    pixelCount: 12,
+                    perimeter: 12,
+                    thinnessRatio: 12,
+                    compactness: 0.35
+                ),
+                regionB: makeScoredRegion(
+                    id: 2,
+                    paletteIndex: 1,
+                    pixelCount: 800,
+                    perimeter: 120,
+                    thinnessRatio: 18,
+                    compactness: 0.70
+                ),
+                sharedBoundaryLength: 8
+            ),
+            MergeCandidate(
+                regionA: makeScoredRegion(
+                    id: 3,
+                    paletteIndex: 1,
+                    pixelCount: 2_000,
+                    perimeter: 180,
+                    thinnessRatio: 16,
+                    compactness: 0.75
+                ),
+                regionB: makeScoredRegion(
+                    id: 4,
+                    paletteIndex: 2,
+                    pixelCount: 2_200,
+                    perimeter: 190,
+                    thinnessRatio: 16,
+                    compactness: 0.74
+                ),
+                sharedBoundaryLength: 20
+            ),
+            MergeCandidate(
+                regionA: makeScoredRegion(
+                    id: 5,
+                    paletteIndex: 1,
+                    pixelCount: 40,
+                    perimeter: 80,
+                    thinnessRatio: 160,
+                    compactness: 0.03,
+                    aspectRatio: 20
+                ),
+                regionB: makeScoredRegion(
+                    id: 6,
+                    paletteIndex: 1,
+                    pixelCount: 900,
+                    perimeter: 130,
+                    thinnessRatio: 18,
+                    compactness: 0.72
+                ),
+                sharedBoundaryLength: 40
+            ),
+        ]
+
+        let scores = MergeScoringEngine.scoreAll(
+            candidates: candidates,
+            palette: distinctColourPalette,
+            parameters: .classic
+        )
+
+        guard scores.count == candidates.count else {
+            throw VerificationError.scoreAllCountMismatch(
+                expected: candidates.count,
+                actual: scores.count
+            )
+        }
+
+        // Accepted/rejected outcomes must still be assigned for every candidate.
+        guard scores[0].accepted,
+              !scores[1].accepted,
+              scores[2].accepted
+        else {
+            throw VerificationError.scoreAllOutcomesUnexpected
+        }
+    }
+
+    private static func verifySharedEdgeStrengthOrdering() throws {
+        let weak = MergeCandidate(
+            regionA: makeScoredRegion(
+                id: 1,
+                paletteIndex: 1,
+                pixelCount: 50,
+                perimeter: 40,
+                thinnessRatio: 32,
+                compactness: 0.40
+            ),
+            regionB: makeScoredRegion(
+                id: 2,
+                paletteIndex: 1,
+                pixelCount: 400,
+                perimeter: 90,
+                thinnessRatio: 20,
+                compactness: 0.65
+            ),
+            sharedBoundaryLength: 4
+        )
+
+        let strong = MergeCandidate(
+            regionA: weak.regionA,
+            regionB: weak.regionB,
+            sharedBoundaryLength: 36
+        )
+
+        let weakScore = MergeScoringEngine.score(
+            candidate: weak,
+            palette: sameColourPalette,
+            parameters: .classic
+        )
+        let strongScore = MergeScoringEngine.score(
+            candidate: strong,
+            palette: sameColourPalette,
+            parameters: .classic
+        )
+
+        guard strongScore.sharedEdgeStrength > weakScore.sharedEdgeStrength,
+              strongScore.totalScore > weakScore.totalScore
+        else {
+            throw VerificationError.sharedEdgeOrdering
+        }
+    }
+
+    private static func verifyNearColourCompatibilityWithinThreshold() throws {
+        let candidate = MergeCandidate(
+            regionA: makeScoredRegion(
+                id: 1,
+                paletteIndex: 1,
+                pixelCount: 20,
+                perimeter: 16,
+                thinnessRatio: 12.8,
+                compactness: 0.40
+            ),
+            regionB: makeScoredRegion(
+                id: 2,
+                paletteIndex: 2,
+                pixelCount: 500,
+                perimeter: 100,
+                thinnessRatio: 20,
+                compactness: 0.65
+            ),
+            sharedBoundaryLength: 10
+        )
+
+        let nearScore = MergeScoringEngine.score(
+            candidate: candidate,
+            palette: nearColourPalette,
+            parameters: .classic
+        )
+        let farScore = MergeScoringEngine.score(
+            candidate: candidate,
+            palette: distinctColourPalette,
+            parameters: .classic
+        )
+
+        guard nearScore.colourCompatibility > 0,
+              nearScore.colourCompatibility < 1,
+              farScore.colourCompatibility == 0,
+              !farScore.accepted
+        else {
+            throw VerificationError.nearColourCompatibilityUnexpected(
+                near: nearScore.colourCompatibility,
+                far: farScore.colourCompatibility
+            )
+        }
+    }
+
+    // MARK: - Stage 5: Merge Executor
+
+    private static func verifySingleMergeLabelMapRewrite() throws {
+        // 2x2: left column region 1, right column region 2.
+        let sourceLabels: [UInt32] = [1, 2, 1, 2]
+        let labelMap = RegionLabelMap(labels: sourceLabels, width: 2, height: 2)
+        let regions = [
+            makeFixtureRegion(id: 1, paletteIndex: 1, pixelCount: 2),
+            makeFixtureRegion(id: 2, paletteIndex: 1, pixelCount: 2),
+        ]
+        let enriched = [
+            makeScoredRegion(
+                id: 1,
+                paletteIndex: 1,
+                pixelCount: 2,
+                perimeter: 2,
+                thinnessRatio: 2,
+                compactness: 0.5
+            ),
+            makeScoredRegion(
+                id: 2,
+                paletteIndex: 1,
+                pixelCount: 2,
+                perimeter: 2,
+                thinnessRatio: 2,
+                compactness: 0.5
+            ),
+        ]
+        let candidates = [
+            MergeCandidate(regionA: enriched[0], regionB: enriched[1], sharedBoundaryLength: 2),
+        ]
+
+        let result = try MergeExecutor.executePass(
+            labelMap: labelMap,
+            regions: regions,
+            candidates: candidates,
+            palette: sameColourPalette,
+            quantisedImage: try makeFixtureImage(width: 2, height: 2),
+            parameters: .classic
+        )
+
+        guard result.decisions.count == 1 else {
+            throw VerificationError.mergeDecisionCount(expected: 1, actual: result.decisions.count)
+        }
+
+        // Equal size → lower ID survives.
+        guard result.decisions[0].survivingRegionID == 1,
+              result.decisions[0].absorbedRegionID == 2
+        else {
+            throw VerificationError.mergeSurvivorMismatch
+        }
+
+        guard result.segmentationResult.labelMap.labels == [1, 1, 1, 1] else {
+            throw VerificationError.labelMapIncorrect(
+                expected: [1, 1, 1, 1],
+                actual: result.segmentationResult.labelMap.labels
+            )
+        }
+
+        guard result.segmentationResult.regionCount == 1 else {
+            throw VerificationError.regionCountAfterMerge(
+                expected: 1,
+                actual: result.segmentationResult.regionCount
+            )
+        }
+    }
+
+    private static func verifyMergeDoesNotMutateSourceLabelMap() throws {
+        let sourceLabels: [UInt32] = [1, 2, 1, 2]
+        let labelMap = RegionLabelMap(labels: sourceLabels, width: 2, height: 2)
+        let regions = [
+            makeFixtureRegion(id: 1, paletteIndex: 1, pixelCount: 2),
+            makeFixtureRegion(id: 2, paletteIndex: 1, pixelCount: 2),
+        ]
+        let enriched = [
+            makeScoredRegion(
+                id: 1,
+                paletteIndex: 1,
+                pixelCount: 2,
+                perimeter: 2,
+                thinnessRatio: 2,
+                compactness: 0.5
+            ),
+            makeScoredRegion(
+                id: 2,
+                paletteIndex: 1,
+                pixelCount: 2,
+                perimeter: 2,
+                thinnessRatio: 2,
+                compactness: 0.5
+            ),
+        ]
+
+        _ = try MergeExecutor.executePass(
+            labelMap: labelMap,
+            regions: regions,
+            candidates: [
+                MergeCandidate(regionA: enriched[0], regionB: enriched[1], sharedBoundaryLength: 2),
+            ],
+            palette: sameColourPalette,
+            quantisedImage: try makeFixtureImage(width: 2, height: 2),
+            parameters: .classic
+        )
+
+        guard labelMap.labels == sourceLabels else {
+            throw VerificationError.sourceLabelMapMutated
+        }
+    }
+
+    private static func verifyDeterministicMergeOrdering() throws {
+        // Three same-colour columns. Tiny region 2 should merge into 1 before
+        // the weaker 1–3 pair is considered (and then conflict-skip 1–3 if needed).
+        let labelMap = RegionLabelMap(
+            labels: [
+                1, 2, 3,
+                1, 2, 3,
+            ],
+            width: 3,
+            height: 2
+        )
+
+        let regions = [
+            makeFixtureRegion(id: 1, paletteIndex: 1, pixelCount: 2),
+            makeFixtureRegion(id: 2, paletteIndex: 1, pixelCount: 2),
+            makeFixtureRegion(id: 3, paletteIndex: 1, pixelCount: 2),
+        ]
+
+        let enriched = [
+            makeScoredRegion(
+                id: 1,
+                paletteIndex: 1,
+                pixelCount: 400,
+                perimeter: 40,
+                thinnessRatio: 4,
+                compactness: 0.7
+            ),
+            makeScoredRegion(
+                id: 2,
+                paletteIndex: 1,
+                pixelCount: 8,
+                perimeter: 12,
+                thinnessRatio: 18,
+                compactness: 0.3
+            ),
+            makeScoredRegion(
+                id: 3,
+                paletteIndex: 1,
+                pixelCount: 350,
+                perimeter: 38,
+                thinnessRatio: 4,
+                compactness: 0.68
+            ),
+        ]
+
+        // Candidate pixel counts above are for scoring; label map still has 2 px each.
+        // Rebuild regions to match scoring fixtures for executor survivor choice.
+        let scoringRegions = [
+            makeFixtureRegion(id: 1, paletteIndex: 1, pixelCount: 400),
+            makeFixtureRegion(id: 2, paletteIndex: 1, pixelCount: 8),
+            makeFixtureRegion(id: 3, paletteIndex: 1, pixelCount: 350),
+        ]
+
+        let candidates = [
+            MergeCandidate(regionA: enriched[0], regionB: enriched[2], sharedBoundaryLength: 2),
+            MergeCandidate(regionA: enriched[0], regionB: enriched[1], sharedBoundaryLength: 8),
+            MergeCandidate(regionA: enriched[1], regionB: enriched[2], sharedBoundaryLength: 2),
+        ]
+
+        let ordered = MergeExecutor.scoreAndOrder(
+            candidates: candidates,
+            palette: sameColourPalette,
+            parameters: .classic
+        )
+
+        guard ordered.count == 3 else {
+            throw VerificationError.mergeOrderingCount
+        }
+
+        // Highest size-benefit pair (tiny 2 into large 1) should rank first.
+        let firstPair = Set([ordered[0].candidate.regionA.id, ordered[0].candidate.regionB.id])
+        guard firstPair == Set([UInt32(1), UInt32(2)]) else {
+            throw VerificationError.mergeOrderingIncorrect
+        }
+
+        let first = try MergeExecutor.executePass(
+            labelMap: labelMap,
+            regions: scoringRegions,
+            candidates: candidates,
+            palette: sameColourPalette,
+            quantisedImage: try makeFixtureImage(width: 3, height: 2),
+            parameters: .classic
+        )
+        let second = try MergeExecutor.executePass(
+            labelMap: labelMap,
+            regions: scoringRegions,
+            candidates: candidates,
+            palette: sameColourPalette,
+            quantisedImage: try makeFixtureImage(width: 3, height: 2),
+            parameters: .classic
+        )
+
+        guard first.decisions == second.decisions,
+              first.segmentationResult.labelMap.labels == second.segmentationResult.labelMap.labels
+        else {
+            throw VerificationError.nonDeterministicMerges
+        }
+
+        // Silence unused warning for structural regions fixture.
+        _ = regions
+    }
+
+    private static func verifyConflictingMergesSkipped() throws {
+        // Region 2 is the hub adjacent to both 1 and 3. After either 1←2 or
+        // 3←2 applies, the other candidate that still references region 2 must
+        // be skipped because 2 was absorbed.
+        let labelMap = RegionLabelMap(
+            labels: [
+                1, 2, 3,
+                1, 2, 3,
+            ],
+            width: 3,
+            height: 2
+        )
+
+        let tiny = makeScoredRegion(
+            id: 2,
+            paletteIndex: 1,
+            pixelCount: 5,
+            perimeter: 10,
+            thinnessRatio: 20,
+            compactness: 0.25
+        )
+        let left = makeScoredRegion(
+            id: 1,
+            paletteIndex: 1,
+            pixelCount: 500,
+            perimeter: 50,
+            thinnessRatio: 5,
+            compactness: 0.7
+        )
+        let right = makeScoredRegion(
+            id: 3,
+            paletteIndex: 1,
+            pixelCount: 480,
+            perimeter: 48,
+            thinnessRatio: 5,
+            compactness: 0.68
+        )
+
+        let candidates = [
+            MergeCandidate(regionA: left, regionB: tiny, sharedBoundaryLength: 8),
+            MergeCandidate(regionA: tiny, regionB: right, sharedBoundaryLength: 8),
+        ]
+
+        let regions = [
+            makeFixtureRegion(id: 1, paletteIndex: 1, pixelCount: 500),
+            makeFixtureRegion(id: 2, paletteIndex: 1, pixelCount: 5),
+            makeFixtureRegion(id: 3, paletteIndex: 1, pixelCount: 480),
+        ]
+
+        let result = try MergeExecutor.executePass(
+            labelMap: labelMap,
+            regions: regions,
+            candidates: candidates,
+            palette: sameColourPalette,
+            quantisedImage: try makeFixtureImage(width: 3, height: 2),
+            parameters: .classic
+        )
+
+        guard result.decisions.count == 1 else {
+            throw VerificationError.conflictHandlingFailed(
+                expectedDecisions: 1,
+                actual: result.decisions.count
+            )
+        }
+
+        let decision = result.decisions[0]
+        guard decision.absorbedRegionID == 2,
+              decision.survivingRegionID == 1 || decision.survivingRegionID == 3
+        else {
+            throw VerificationError.mergeSurvivorMismatch
+        }
+
+        // Absorbed hub must be gone; the non-surviving neighbour must remain.
+        let labels = result.segmentationResult.labelMap.labels
+        guard !labels.contains(2) else {
+            throw VerificationError.labelMapIncorrect(
+                expected: [decision.survivingRegionID],
+                actual: labels
+            )
+        }
+
+        let otherNeighbour: UInt32 = decision.survivingRegionID == 1 ? 3 : 1
+        guard labels.contains(otherNeighbour) else {
+            throw VerificationError.unaffectedRegionLost
+        }
+    }
+
+    private static func verifyMergeAuditTrail() throws {
+        let labelMap = RegionLabelMap(labels: [1, 2, 1, 2], width: 2, height: 2)
+        let regions = [
+            makeFixtureRegion(id: 1, paletteIndex: 1, pixelCount: 10),
+            makeFixtureRegion(id: 2, paletteIndex: 1, pixelCount: 2),
+        ]
+        let enriched = [
+            makeScoredRegion(
+                id: 1,
+                paletteIndex: 1,
+                pixelCount: 10,
+                perimeter: 8,
+                thinnessRatio: 6.4,
+                compactness: 0.6
+            ),
+            makeScoredRegion(
+                id: 2,
+                paletteIndex: 1,
+                pixelCount: 2,
+                perimeter: 4,
+                thinnessRatio: 8,
+                compactness: 0.4
+            ),
+        ]
+
+        let result = try MergeExecutor.executePass(
+            labelMap: labelMap,
+            regions: regions,
+            candidates: [
+                MergeCandidate(regionA: enriched[0], regionB: enriched[1], sharedBoundaryLength: 2),
+            ],
+            palette: sameColourPalette,
+            quantisedImage: try makeFixtureImage(width: 2, height: 2),
+            parameters: .classic
+        )
+
+        let report = result.optimisationReport
+        guard report.numberOfMergesApplied == 1,
+              report.mergesApplied.count == 1,
+              report.regionsBefore == 2,
+              report.regionsAfter == 1,
+              report.passesCompleted == 1,
+              report.mergesApplied[0].mergeScore > 0
+        else {
+            throw VerificationError.auditTrailIncomplete
+        }
+    }
+
+    private static func verifyRegionCountReduction() throws {
+        // Four regions in a row; merge tiny noise into neighbours.
+        let labelMap = RegionLabelMap(
+            labels: [
+                1, 2, 3, 4,
+                1, 2, 3, 4,
+            ],
+            width: 4,
+            height: 2
+        )
+
+        let regions = [
+            makeFixtureRegion(id: 1, paletteIndex: 1, pixelCount: 300),
+            makeFixtureRegion(id: 2, paletteIndex: 1, pixelCount: 4),
+            makeFixtureRegion(id: 3, paletteIndex: 1, pixelCount: 5),
+            makeFixtureRegion(id: 4, paletteIndex: 1, pixelCount: 280),
+        ]
+
+        let enriched = regions.map { region in
+            makeScoredRegion(
+                id: region.id,
+                paletteIndex: region.paletteIndex,
+                pixelCount: region.pixelCount,
+                perimeter: max(region.pixelCount / 2, 4),
+                thinnessRatio: region.pixelCount < 10 ? 40 : 8,
+                compactness: region.pixelCount < 10 ? 0.2 : 0.7
+            )
+        }
+
+        let candidates = [
+            MergeCandidate(regionA: enriched[0], regionB: enriched[1], sharedBoundaryLength: 6),
+            MergeCandidate(regionA: enriched[1], regionB: enriched[2], sharedBoundaryLength: 2),
+            MergeCandidate(regionA: enriched[2], regionB: enriched[3], sharedBoundaryLength: 6),
+        ]
+
+        let result = try MergeExecutor.executePass(
+            labelMap: labelMap,
+            regions: regions,
+            candidates: candidates,
+            palette: sameColourPalette,
+            quantisedImage: try makeFixtureImage(width: 4, height: 2),
+            parameters: .classic
+        )
+
+        guard result.optimisationReport.regionsBefore == 4,
+              result.segmentationResult.regionCount < 4,
+              result.optimisationReport.regionsAfter == result.segmentationResult.regionCount,
+              result.optimisationReport.numberOfMergesApplied ==
+                (4 - result.segmentationResult.regionCount)
+        else {
+            throw VerificationError.regionCountNotReduced(
+                before: 4,
+                after: result.segmentationResult.regionCount,
+                merges: result.optimisationReport.numberOfMergesApplied
+            )
+        }
+    }
+
+    private static func verifyUnaffectedRegionsPreserved() throws {
+        // Regions 1 and 2 merge; region 3 is separate and must be untouched.
+        let labelMap = RegionLabelMap(
+            labels: [
+                1, 2, 3,
+                1, 2, 3,
+            ],
+            width: 3,
+            height: 2
+        )
+
+        let regions = [
+            makeFixtureRegion(id: 1, paletteIndex: 1, pixelCount: 200),
+            makeFixtureRegion(id: 2, paletteIndex: 1, pixelCount: 4),
+            makeFixtureRegion(id: 3, paletteIndex: 2, pixelCount: 200),
+        ]
+
+        let enriched = [
+            makeScoredRegion(
+                id: 1,
+                paletteIndex: 1,
+                pixelCount: 200,
+                perimeter: 30,
+                thinnessRatio: 4.5,
+                compactness: 0.7
+            ),
+            makeScoredRegion(
+                id: 2,
+                paletteIndex: 1,
+                pixelCount: 4,
+                perimeter: 8,
+                thinnessRatio: 16,
+                compactness: 0.3
+            ),
+            makeScoredRegion(
+                id: 3,
+                paletteIndex: 2,
+                pixelCount: 200,
+                perimeter: 30,
+                thinnessRatio: 4.5,
+                compactness: 0.7
+            ),
+        ]
+
+        // Only offer the same-colour 1–2 merge.
+        let result = try MergeExecutor.executePass(
+            labelMap: labelMap,
+            regions: regions,
+            candidates: [
+                MergeCandidate(regionA: enriched[0], regionB: enriched[1], sharedBoundaryLength: 4),
+            ],
+            palette: distinctColourPalette,
+            quantisedImage: try makeFixtureImage(width: 3, height: 2),
+            parameters: .classic
+        )
+
+        let labels = result.segmentationResult.labelMap.labels
+        guard labels[2] == 3, labels[5] == 3 else {
+            throw VerificationError.unaffectedRegionLost
+        }
+
+        guard result.segmentationResult.regions.contains(where: { $0.id == 3 }) else {
+            throw VerificationError.unaffectedRegionLost
+        }
+    }
+
+    // MARK: - Stage 6: Region Graph Builder
+
+    private static func verifyRegionGraphBuilderIdentityRebuild() throws {
+        let labelMap = RegionLabelMap(
+            labels: [
+                1, 1, 2, 2,
+                1, 1, 2, 2,
+                3, 3, 3, 3,
+            ],
+            width: 4,
+            height: 3
+        )
+
+        let source = try makeSourceSegmentation(
+            labelMap: labelMap,
+            regions: [
+                makeFixtureRegion(id: 1, paletteIndex: 1, pixelCount: 4),
+                makeFixtureRegion(id: 2, paletteIndex: 2, pixelCount: 4),
+                makeFixtureRegion(id: 3, paletteIndex: 1, pixelCount: 4),
+            ],
+            palette: distinctColourPalette
+        )
+
+        let rebuilt = try RegionGraphBuilder.rebuild(from: labelMap, sourceResult: source)
+
+        guard rebuilt.regionCount == 3,
+              rebuilt.regions.count == 3,
+              rebuilt.statistics.totalRegions == 3
+        else {
+            throw VerificationError.regionGraphCountMismatch(
+                expected: 3,
+                actual: rebuilt.regionCount
+            )
+        }
+
+        guard rebuilt.regions.map(\.id) == [1, 2, 3] else {
+            throw VerificationError.regionGraphRegionIDsIncorrect
+        }
+
+        for region in rebuilt.regions {
+            guard region.pixelCount == 4 else {
+                throw VerificationError.regionGraphPixelCountMismatch
+            }
+        }
+
+        // Horizontal adjacencies: 1–2 (length 2), 1–3 (length 2), 2–3 (length 2).
+        guard rebuilt.adjacencyGraph.edges.count == 3 else {
+            throw VerificationError.regionGraphAdjacencyMismatch(
+                expected: 3,
+                actual: rebuilt.adjacencyGraph.edges.count
+            )
+        }
+
+        guard rebuilt.statistics.smallestRegionPixels == 4,
+              rebuilt.statistics.largestRegionPixels == 4,
+              rebuilt.statistics.regionsPerPaletteIndex[1] == 2,
+              rebuilt.statistics.regionsPerPaletteIndex[2] == 1
+        else {
+            throw VerificationError.regionGraphStatisticsMismatch
+        }
+    }
+
+    private static func verifyRegionGraphBuilderAfterMerge() throws {
+        let sourceLabels: [UInt32] = [1, 2, 1, 2]
+        let sourceMap = RegionLabelMap(labels: sourceLabels, width: 2, height: 2)
+        let regions = [
+            makeFixtureRegion(id: 1, paletteIndex: 1, pixelCount: 2),
+            makeFixtureRegion(id: 2, paletteIndex: 1, pixelCount: 2),
+        ]
+        let source = try makeSourceSegmentation(
+            labelMap: sourceMap,
+            regions: regions,
+            palette: sameColourPalette
+        )
+
+        let enriched = [
+            makeScoredRegion(
+                id: 1,
+                paletteIndex: 1,
+                pixelCount: 2,
+                perimeter: 2,
+                thinnessRatio: 2,
+                compactness: 0.5
+            ),
+            makeScoredRegion(
+                id: 2,
+                paletteIndex: 1,
+                pixelCount: 2,
+                perimeter: 2,
+                thinnessRatio: 2,
+                compactness: 0.5
+            ),
+        ]
+
+        let pass = try MergeExecutor.executePass(
+            labelMap: sourceMap,
+            regions: regions,
+            candidates: [
+                MergeCandidate(regionA: enriched[0], regionB: enriched[1], sharedBoundaryLength: 2),
+            ],
+            palette: sameColourPalette,
+            quantisedImage: source.quantisedImage,
+            parameters: .classic
+        )
+
+        // Rebuild independently from the same updated label map and compare.
+        let independent = try RegionGraphBuilder.rebuild(
+            from: pass.segmentationResult.labelMap,
+            sourceResult: source
+        )
+
+        guard independent.regionCount == pass.segmentationResult.regionCount,
+              independent.regions.map(\.id) == pass.segmentationResult.regions.map(\.id),
+              independent.regions.map(\.pixelCount) == pass.segmentationResult.regions.map(\.pixelCount),
+              independent.regions.map(\.paletteIndex) == pass.segmentationResult.regions.map(\.paletteIndex),
+              independent.adjacencyGraph.edges == pass.segmentationResult.adjacencyGraph.edges,
+              independent.statistics.totalRegions == pass.segmentationResult.statistics.totalRegions,
+              independent.statistics.smallestRegionPixels
+                == pass.segmentationResult.statistics.smallestRegionPixels,
+              independent.statistics.largestRegionPixels
+                == pass.segmentationResult.statistics.largestRegionPixels,
+              independent.statistics.regionsPerPaletteIndex
+                == pass.segmentationResult.statistics.regionsPerPaletteIndex
+        else {
+            throw VerificationError.regionGraphParityMismatch
+        }
+    }
+
+    private static func verifyRegionGraphBuilderDoesNotMutateSource() throws {
+        let labelMap = RegionLabelMap(labels: [1, 2, 1, 2], width: 2, height: 2)
+        let sourceLabels = labelMap.labels
+        let regions = [
+            makeFixtureRegion(id: 1, paletteIndex: 1, pixelCount: 2),
+            makeFixtureRegion(id: 2, paletteIndex: 2, pixelCount: 2),
+        ]
+        let source = try makeSourceSegmentation(
+            labelMap: labelMap,
+            regions: regions,
+            palette: distinctColourPalette
+        )
+        let sourceRegionIDs = source.regions.map(\.id)
+        let sourcePalette = source.palette
+
+        var mergedLabels = labelMap.labels
+        MergeExecutor.applyMerge(absorbing: 2, into: 1, labels: &mergedLabels)
+        let updated = RegionLabelMap(labels: mergedLabels, width: 2, height: 2)
+
+        _ = try RegionGraphBuilder.rebuild(from: updated, sourceResult: source)
+
+        guard labelMap.labels == sourceLabels,
+              source.regions.map(\.id) == sourceRegionIDs,
+              source.palette == sourcePalette
+        else {
+            throw VerificationError.regionGraphSourceMutated
+        }
+    }
+
+    private static func verifyRegionGraphBuilderPalettePreservation() throws {
+        let labelMap = RegionLabelMap(
+            labels: [
+                1, 1, 2,
+                1, 1, 2,
+            ],
+            width: 3,
+            height: 2
+        )
+
+        let source = try makeSourceSegmentation(
+            labelMap: labelMap,
+            regions: [
+                makeFixtureRegion(id: 1, paletteIndex: 1, pixelCount: 4),
+                makeFixtureRegion(id: 2, paletteIndex: 2, pixelCount: 2),
+            ],
+            palette: distinctColourPalette
+        )
+
+        // Absorb region 2 into 1; surviving region 1 must keep palette index 1.
+        var mergedLabels = labelMap.labels
+        MergeExecutor.applyMerge(absorbing: 2, into: 1, labels: &mergedLabels)
+        let updated = RegionLabelMap(labels: mergedLabels, width: 3, height: 2)
+
+        let rebuilt = try RegionGraphBuilder.rebuild(from: updated, sourceResult: source)
+
+        guard rebuilt.regionCount == 1,
+              let only = rebuilt.regions.first,
+              only.id == 1,
+              only.paletteIndex == 1,
+              only.pixelCount == 6
+        else {
+            throw VerificationError.regionGraphPaletteNotPreserved
+        }
+
+        guard rebuilt.palette == source.palette else {
+            throw VerificationError.regionGraphPaletteNotPreserved
+        }
+    }
+
+    private static func makeSourceSegmentation(
+        labelMap: RegionLabelMap,
+        regions: [PaintableRegion],
+        palette: [PaletteColour]
+    ) throws -> SmartSegmentationResult {
+        let (adjacencyGraph, regionsWithNeighbours) = RegionAdjacencyGraphBuilder.build(
+            labelMap: labelMap,
+            regions: regions
+        )
+
+        var regionsPerPaletteIndex: [Int: Int] = [:]
+        var smallest = Int.max
+        var largest = 0
+        for region in regionsWithNeighbours {
+            regionsPerPaletteIndex[region.paletteIndex, default: 0] += 1
+            smallest = min(smallest, region.pixelCount)
+            largest = max(largest, region.pixelCount)
+        }
+
+        return SmartSegmentationResult(
+            labelMap: labelMap,
+            regions: regionsWithNeighbours,
+            regionCount: regionsWithNeighbours.count,
+            adjacencyGraph: adjacencyGraph,
+            palette: palette,
+            quantisedImage: try makeFixtureImage(width: labelMap.width, height: labelMap.height),
+            statistics: SegmentationStatistics(
+                totalRegions: regionsWithNeighbours.count,
+                regionsPerPaletteIndex: regionsPerPaletteIndex,
+                smallestRegionPixels: regionsWithNeighbours.isEmpty ? 0 : smallest,
+                largestRegionPixels: regionsWithNeighbours.isEmpty ? 0 : largest
+            )
+        )
+    }
+
     private static let sameColourPalette: [PaletteColour] = [
         PaletteColour(index: 1, red: 200, green: 80, blue: 90),
     ]
@@ -730,13 +1659,20 @@ enum ColouringOptimisationVerification {
         PaletteColour(index: 2, red: 40, green: 60, blue: 220),
     ]
 
+    /// Two colours within Classic `maximumPaletteDistance` (20).
+    private static let nearColourPalette: [PaletteColour] = [
+        PaletteColour(index: 1, red: 200, green: 80, blue: 90),
+        PaletteColour(index: 2, red: 210, green: 85, blue: 95),
+    ]
+
     private static func makeScoredRegion(
         id: UInt32,
         paletteIndex: Int,
         pixelCount: Int,
         perimeter: Int,
         thinnessRatio: Double,
-        compactness: Double
+        compactness: Double,
+        aspectRatio: Double = 1.0
     ) -> EnrichedRegion {
         EnrichedRegion(
             region: makeFixtureRegion(id: id, paletteIndex: paletteIndex, pixelCount: pixelCount),
@@ -744,7 +1680,7 @@ enum ColouringOptimisationVerification {
                 perimeter: perimeter,
                 thinnessRatio: thinnessRatio,
                 compactness: compactness,
-                boundingBoxAspectRatio: 1.0
+                boundingBoxAspectRatio: aspectRatio
             )
         )
     }
@@ -825,7 +1761,7 @@ enum ColouringOptimisationVerification {
         return image
     }
 
-    enum VerificationError: Error, CustomStringConvertible {
+    nonisolated enum VerificationError: Error, CustomStringConvertible {
         case mergeScoreOrdering
         case paintablePixelOrdering
         case passCountOrdering
@@ -849,10 +1785,35 @@ enum ColouringOptimisationVerification {
         case tinySameColourNotAccepted(score: MergeScore)
         case largeDistinctNotRejected(score: MergeScore)
         case sliverShapeImprovementTooLow(expectedAbove: Double, actual: Double)
+        case aspectRatioShapeImprovementTooLow(expectedAtLeast: Double, actual: Double)
         case relaxDidNotAcceptBorderlineMerge(score: MergeScore)
         case masterpieceDidNotRejectBorderlineMerge(score: MergeScore)
         case masterpieceScoreNotStricter
         case nonDeterministicScoring
+        case scoreAllCountMismatch(expected: Int, actual: Int)
+        case scoreAllOutcomesUnexpected
+        case sharedEdgeOrdering
+        case nearColourCompatibilityUnexpected(near: Double, far: Double)
+        case mergeDecisionCount(expected: Int, actual: Int)
+        case mergeSurvivorMismatch
+        case labelMapIncorrect(expected: [UInt32], actual: [UInt32])
+        case regionCountAfterMerge(expected: Int, actual: Int)
+        case sourceLabelMapMutated
+        case mergeOrderingCount
+        case mergeOrderingIncorrect
+        case nonDeterministicMerges
+        case conflictHandlingFailed(expectedDecisions: Int, actual: Int)
+        case auditTrailIncomplete
+        case regionCountNotReduced(before: Int, after: Int, merges: Int)
+        case unaffectedRegionLost
+        case regionGraphCountMismatch(expected: Int, actual: Int)
+        case regionGraphRegionIDsIncorrect
+        case regionGraphPixelCountMismatch
+        case regionGraphAdjacencyMismatch(expected: Int, actual: Int)
+        case regionGraphStatisticsMismatch
+        case regionGraphParityMismatch
+        case regionGraphSourceMutated
+        case regionGraphPaletteNotPreserved
 
         var description: String {
             switch self {
@@ -902,6 +1863,8 @@ enum ColouringOptimisationVerification {
                 "Large distinct-colour regions should be rejected; score=\(score.totalScore), accepted=\(score.accepted)."
             case .sliverShapeImprovementTooLow(let expectedAbove, let actual):
                 "Expected shapeImprovement above \(expectedAbove), found \(actual)."
+            case .aspectRatioShapeImprovementTooLow(let expectedAtLeast, let actual):
+                "Expected shapeImprovement at least \(expectedAtLeast) from aspect ratio, found \(actual)."
             case .relaxDidNotAcceptBorderlineMerge(let score):
                 "Relax should accept the borderline same-colour merge; score=\(score.totalScore)."
             case .masterpieceDidNotRejectBorderlineMerge(let score):
@@ -910,6 +1873,54 @@ enum ColouringOptimisationVerification {
                 "Masterpiece totalScore should be lower than Relax for the same borderline fixture."
             case .nonDeterministicScoring:
                 "MergeScoringEngine produced different results for identical input."
+            case .scoreAllCountMismatch(let expected, let actual):
+                "scoreAll should return \(expected) scores, found \(actual)."
+            case .scoreAllOutcomesUnexpected:
+                "scoreAll accept/reject outcomes did not match the fixture expectations."
+            case .sharedEdgeOrdering:
+                "Stronger shared boundaries should produce higher sharedEdgeStrength and totalScore."
+            case .nearColourCompatibilityUnexpected(let near, let far):
+                "Near colours should score between 0 and 1 (\(near)); far colours should score 0 (\(far))."
+            case .mergeDecisionCount(let expected, let actual):
+                "Expected \(expected) merge decisions, found \(actual)."
+            case .mergeSurvivorMismatch:
+                "Merge survivor/absorbed region IDs did not match the expected deterministic rule."
+            case .labelMapIncorrect(let expected, let actual):
+                "Label map after merge expected \(expected), found \(actual)."
+            case .regionCountAfterMerge(let expected, let actual):
+                "Expected \(expected) regions after merge, found \(actual)."
+            case .sourceLabelMapMutated:
+                "MergeExecutor mutated the source RegionLabelMap instead of working from a copy."
+            case .mergeOrderingCount:
+                "scoreAndOrder did not return one entry per candidate."
+            case .mergeOrderingIncorrect:
+                "Highest-scoring merge candidate was not ordered first."
+            case .nonDeterministicMerges:
+                "MergeExecutor produced different decisions or label maps for identical input."
+            case .conflictHandlingFailed(let expectedDecisions, let actual):
+                "Expected \(expectedDecisions) non-conflicting merges, found \(actual)."
+            case .auditTrailIncomplete:
+                "OptimisationReport did not record a complete merge audit trail."
+            case .regionCountNotReduced(let before, let after, let merges):
+                "Expected region count to fall from \(before); after=\(after), merges=\(merges)."
+            case .unaffectedRegionLost:
+                "A region that was not part of any applied merge was modified or removed."
+            case .regionGraphCountMismatch(let expected, let actual):
+                "RegionGraphBuilder expected \(expected) regions, found \(actual)."
+            case .regionGraphRegionIDsIncorrect:
+                "RegionGraphBuilder region IDs were not the expected sorted surviving set."
+            case .regionGraphPixelCountMismatch:
+                "RegionGraphBuilder pixel counts did not match the label map footprint."
+            case .regionGraphAdjacencyMismatch(let expected, let actual):
+                "RegionGraphBuilder expected \(expected) adjacency edges, found \(actual)."
+            case .regionGraphStatisticsMismatch:
+                "RegionGraphBuilder statistics did not match the rebuilt regions."
+            case .regionGraphParityMismatch:
+                "RegionGraphBuilder output did not match MergeExecutor's rebuilt SmartSegmentationResult."
+            case .regionGraphSourceMutated:
+                "RegionGraphBuilder mutated its source SmartSegmentationResult or label map."
+            case .regionGraphPaletteNotPreserved:
+                "RegionGraphBuilder did not preserve surviving region palette assignments."
             }
         }
     }

@@ -9,7 +9,7 @@ import CoreGraphics
 import Foundation
 
 /// A validated image imported into the generator workspace.
-struct ImportedImage: Identifiable, Equatable, Sendable {
+nonisolated struct ImportedImage: Identifiable, Equatable, Sendable {
     let id: UUID
     let cgImage: CGImage
     let sourceURL: URL?

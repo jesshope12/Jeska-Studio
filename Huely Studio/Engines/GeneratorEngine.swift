@@ -11,9 +11,9 @@ import Foundation
 ///
 /// Each engine accepts typed input, produces typed output, and can be composed
 /// independently. Region detection and numbering will be added as separate engines.
-protocol GeneratorEngine: Sendable {
+nonisolated protocol GeneratorEngine: Sendable {
     associatedtype Input: Sendable
     associatedtype Output: Sendable
 
-    func process(_ input: Input) throws -> Output
+    nonisolated func process(_ input: Input) throws -> Output
 }

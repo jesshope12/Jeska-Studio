@@ -13,7 +13,7 @@ import Foundation
 ///
 /// Manual editing exists only to refine automatically generated artwork.
 /// The generator remains the heart of the application.
-enum StudioWorkflowStage: Int, CaseIterable, Sendable {
+nonisolated enum StudioWorkflowStage: Int, CaseIterable, Sendable {
     case importArtwork
     case createPaintByNumber
     case preview

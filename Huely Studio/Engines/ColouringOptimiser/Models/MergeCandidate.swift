@@ -8,7 +8,7 @@
 import Foundation
 
 /// A scored evaluation of a potential region merge.
-struct MergeScore: Sendable, Equatable {
+nonisolated struct MergeScore: Sendable, Equatable {
     let sizeBenefit: Double
     let sharedEdgeStrength: Double
     let colourCompatibility: Double
@@ -20,7 +20,7 @@ struct MergeScore: Sendable, Equatable {
 }
 
 /// An adjacent region pair eligible for merge evaluation.
-struct MergeCandidate: Sendable, Equatable {
+nonisolated struct MergeCandidate: Sendable, Equatable {
     let regionA: EnrichedRegion
     let regionB: EnrichedRegion
     let sharedBoundaryLength: Int

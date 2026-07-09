@@ -9,7 +9,7 @@ import CoreGraphics
 import Foundation
 
 /// Engine 1 implementation — k-means colour quantisation backed by vImage I/O.
-struct KMeansColourQuantisationEngine: ColourQuantisationEngine {
+nonisolated struct KMeansColourQuantisationEngine: ColourQuantisationEngine {
     func process(_ input: ColourQuantisationInput) throws -> ColourQuantisationResult {
         guard (ColourQuantisationInput.minimumColourCount...ColourQuantisationInput.maximumColourCount)
             .contains(input.colourCount)

@@ -10,7 +10,7 @@ import Foundation
 /// Factual summary of a segmentation result.
 ///
 /// Contains only structural measurements. No quality judgements are made here.
-struct SegmentationStatistics: Sendable {
+nonisolated struct SegmentationStatistics: Sendable {
     let totalRegions: Int
     let regionsPerPaletteIndex: [Int: Int]
     let smallestRegionPixels: Int

@@ -11,7 +11,7 @@ import Foundation
 /// Maps each quantised pixel to a palette index.
 ///
 /// `0` means the pixel is unassigned (reserved for transparent background).
-enum PixelClassifier {
+nonisolated enum PixelClassifier {
     typealias PaletteIndexMap = [UInt8]
 
     static func classify(
@@ -37,7 +37,7 @@ enum PixelClassifier {
 
 // MARK: - Palette Lookup
 
-private struct PaletteLookup: Sendable {
+private nonisolated struct PaletteLookup: Sendable {
     private let entries: [(index: UInt8, red: Int, green: Int, blue: Int)]
 
     init(palette: [PaletteColour]) {

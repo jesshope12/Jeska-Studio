@@ -12,7 +12,7 @@ import Foundation
 ///
 /// Engine 2 output is never modified. Metrics are derived read-only from the
 /// existing label map and region metadata.
-enum RegionMetricsEnricher {
+nonisolated enum RegionMetricsEnricher {
     static func enrich(
         labelMap: RegionLabelMap,
         regions: [PaintableRegion]
@@ -107,7 +107,7 @@ enum RegionMetricsEnricher {
     }
 }
 
-private struct RegionAccumulator {
+private nonisolated struct RegionAccumulator {
     var pixelCount = 0
     var boundaryPixelCount = 0
     var minX = Int.max

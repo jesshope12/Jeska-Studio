@@ -11,7 +11,7 @@ import Foundation
 ///
 /// This report will become the basis for future automated quality assessment
 /// of Huely artwork. Scores are normalised to the range 0.0–1.0.
-struct QualityReport: Sendable, Equatable {
+nonisolated struct QualityReport: Sendable, Equatable {
     let overallQualityScore: Double
     let paintabilityScore: Double
     let visualFidelityScore: Double

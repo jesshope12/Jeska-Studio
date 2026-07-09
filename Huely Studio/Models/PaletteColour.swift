@@ -8,7 +8,7 @@
 import Foundation
 
 /// A single colour in the paint-by-number palette produced by quantisation.
-struct PaletteColour: Identifiable, Sendable, Equatable {
+nonisolated struct PaletteColour: Identifiable, Sendable, Equatable {
     let index: Int
     let red: UInt8
     let green: UInt8

@@ -11,7 +11,7 @@ import Foundation
 ///
 /// Each level produces a different region count and palette complexity
 /// from the same line art and coloured artwork pair.
-enum Difficulty: String, CaseIterable, Identifiable, Sendable {
+nonisolated enum Difficulty: String, CaseIterable, Identifiable, Sendable {
     case relax
     case classic
     case masterpiece

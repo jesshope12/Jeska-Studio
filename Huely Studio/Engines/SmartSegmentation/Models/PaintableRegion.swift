@@ -9,7 +9,7 @@ import CoreGraphics
 import Foundation
 
 /// Structural metadata for a single connected paintable region.
-struct PaintableRegion: Sendable, Identifiable, Equatable {
+nonisolated struct PaintableRegion: Sendable, Identifiable, Equatable {
     let id: UInt32
     let paletteIndex: Int
     let pixelCount: Int

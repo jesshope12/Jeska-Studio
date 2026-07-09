@@ -9,7 +9,7 @@ import CoreGraphics
 import Foundation
 
 /// Input for Engine 2: Smart Segmentation.
-struct SmartSegmentationInput: Sendable {
+nonisolated struct SmartSegmentationInput: Sendable {
     let quantisedImage: CGImage
     let palette: [PaletteColour]
     let colourCount: Int

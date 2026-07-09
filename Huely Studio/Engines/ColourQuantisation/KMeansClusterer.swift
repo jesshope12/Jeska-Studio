@@ -9,7 +9,7 @@ import Foundation
 import simd
 
 /// K-means clustering for RGB pixel samples.
-enum KMeansClusterer {
+nonisolated enum KMeansClusterer {
     typealias RGBPixel = PixelBuffer.RGBPixel
 
     private static let maximumTrainingSamples = 25_000
@@ -128,6 +128,6 @@ enum KMeansClusterer {
     }
 }
 
-private extension PixelBuffer.RGBPixel {
+private nonisolated extension PixelBuffer.RGBPixel {
     static var zero: PixelBuffer.RGBPixel { .init(0, 0, 0) }
 }

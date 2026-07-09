@@ -9,7 +9,7 @@ import CoreGraphics
 import Foundation
 
 /// Reads and writes RGB pixel buffers using Core Graphics and vImage.
-enum PixelBuffer {
+nonisolated enum PixelBuffer {
     typealias RGBPixel = SIMD3<Float>
 
     /// The standard 8-bit BGRA bitmap layout used for all internal processing.

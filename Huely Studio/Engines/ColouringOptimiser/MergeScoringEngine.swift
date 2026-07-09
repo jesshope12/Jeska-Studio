@@ -11,7 +11,7 @@ import Foundation
 ///
 /// Evaluates configurable colouring-quality rules only. Does not merge
 /// regions, mutate the label map, or alter Engine 2 metadata.
-enum MergeScoringEngine {
+nonisolated enum MergeScoringEngine {
     /// Scores a single merge candidate.
     static func score(
         candidate: MergeCandidate,
@@ -195,7 +195,11 @@ enum MergeScoringEngine {
             compactnessNeed = 0
         }
 
-        return max(thinnessNeed, compactnessNeed)
+        // Elongated bounding boxes (high aspect ratio) are awkward to colour.
+        // A square scores 0; ratios approaching 8:1 score near 1.
+        let aspectNeed = clamp01((metrics.boundingBoxAspectRatio - 1) / 7)
+
+        return max(thinnessNeed, compactnessNeed, aspectNeed)
     }
 
     /// Raw visual impact (0 = safe, 1 = harmful). Same-colour merges are low impact.

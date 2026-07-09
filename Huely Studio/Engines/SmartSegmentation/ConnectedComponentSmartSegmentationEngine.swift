@@ -8,7 +8,7 @@
 import Foundation
 
 /// Engine 2 implementation — palette-aligned connected component labelling.
-struct ConnectedComponentSmartSegmentationEngine: SmartSegmentationEngine {
+nonisolated struct ConnectedComponentSmartSegmentationEngine: SmartSegmentationEngine {
     func process(_ input: SmartSegmentationInput) throws -> SmartSegmentationResult {
         let (paletteIndexMap, width, height) = try PixelClassifier.classify(
             quantisedImage: input.quantisedImage,

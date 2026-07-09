@@ -11,7 +11,7 @@ import Foundation
 ///
 /// `0` is reserved for unassigned pixels (e.g. transparent background).
 /// Region IDs are 1-based values up to `regionCount`.
-struct RegionLabelMap: Sendable {
+nonisolated struct RegionLabelMap: Sendable {
     let labels: [UInt32]
     let width: Int
     let height: Int

@@ -7,7 +7,7 @@
 
 import Foundation
 
-enum ColourQuantisationError: LocalizedError {
+nonisolated enum ColourQuantisationError: LocalizedError {
     case invalidColourCount
     case pixelExtractionFailed
     case imageCreationFailed
@@ -25,5 +25,5 @@ enum ColourQuantisationError: LocalizedError {
 }
 
 /// Engine 1 — reduces a full-colour illustration to a fixed palette.
-protocol ColourQuantisationEngine: GeneratorEngine
+nonisolated protocol ColourQuantisationEngine: GeneratorEngine
 where Input == ColourQuantisationInput, Output == ColourQuantisationResult {}

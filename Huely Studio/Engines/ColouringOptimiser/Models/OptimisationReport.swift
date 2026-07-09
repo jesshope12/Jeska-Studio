@@ -8,14 +8,14 @@
 import Foundation
 
 /// Records a single region merge applied during optimisation.
-struct MergeDecision: Sendable, Equatable {
+nonisolated struct MergeDecision: Sendable, Equatable {
     let absorbedRegionID: UInt32
     let survivingRegionID: UInt32
     let mergeScore: Double
 }
 
 /// Summary of optimisation actions performed by Engine 3.
-struct OptimisationReport: Sendable, Equatable {
+nonisolated struct OptimisationReport: Sendable, Equatable {
     let mergesApplied: [MergeDecision]
     let passesCompleted: Int
     let regionsBefore: Int

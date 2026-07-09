@@ -9,7 +9,7 @@ import CoreGraphics
 import Foundation
 
 /// Output from Engine 3: Colouring Optimiser.
-struct ColouringOptimisationResult: Sendable {
+nonisolated struct ColouringOptimisationResult: Sendable {
     let labelMap: RegionLabelMap
     let regions: [PaintableRegion]
     let regionCount: Int
