@@ -23,6 +23,9 @@ struct ArtworkPreviewPair: View {
     let exportVersion: String?
     let engineVersion: String?
 
+    /// When non-nil, the paint-by-number column becomes an interactive Region Inspector target.
+    var regionInspector: RegionInspectorContext?
+
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Spacing.lg) {
             HStack(alignment: .top, spacing: Theme.Spacing.lg) {
@@ -34,6 +37,13 @@ struct ArtworkPreviewPair: View {
                 )
 
                 paintByNumberColumn
+            }
+
+            if let regionInspector, RegionInspector.isEnabled {
+                RegionInspectorPanel(
+                    snapshot: regionInspector.snapshot,
+                    options: regionInspector.options
+                )
             }
 
             if !palette.isEmpty || generationSummary != nil {
@@ -56,7 +66,15 @@ struct ArtworkPreviewPair: View {
                 .font(Typography.sectionTitle)
 
             Group {
-                if let paintByNumber {
+                if let regionInspector, RegionInspector.isEnabled, paintByNumber != nil {
+                    InteractivePaintByNumberPreview(
+                        stockImage: paintByNumber,
+                        exportResult: regionInspector.exportResult,
+                        selectedRegionID: regionInspector.selectedRegionID,
+                        options: regionInspector.options
+                    )
+                    .frame(maxHeight: 320)
+                } else if let paintByNumber {
                     Image(decorative: paintByNumber, scale: 1, orientation: .up)
                         .resizable()
                         .aspectRatio(contentMode: .fit)
@@ -225,6 +243,28 @@ struct ArtworkPreviewPair: View {
             .clipShape(RoundedRectangle(cornerRadius: Theme.CornerRadius.panel))
         }
         .frame(maxWidth: .infinity)
+    }
+}
+
+/// Bindings and data for the development-only Region Inspector.
+struct RegionInspectorContext {
+    let exportResult: ExportResult?
+    let optimisationReport: OptimisationReport?
+    var selectedRegionID: Binding<UInt32?>
+    var options: Binding<RegionInspectorDisplayOptions>
+
+    var snapshot: RegionInspectorSnapshot? {
+        guard let selectedRegionID = selectedRegionID.wrappedValue,
+              let exportResult
+        else {
+            return nil
+        }
+
+        return RegionInspectorSnapshotBuilder.snapshot(
+            regionID: selectedRegionID,
+            paletteAssignment: exportResult.paletteAssignment,
+            optimisationReport: optimisationReport
+        )
     }
 }
 

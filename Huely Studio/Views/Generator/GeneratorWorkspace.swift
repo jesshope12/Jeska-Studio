@@ -12,6 +12,8 @@ import UniformTypeIdentifiers
 struct GeneratorWorkspace: View {
     @State private var viewModel = GeneratorViewModel()
     @State private var isShowingImporter = false
+    @State private var selectedRegionID: UInt32?
+    @State private var regionInspectorOptions = RegionInspectorDisplayOptions.default
 
     var body: some View {
         ScrollView {
@@ -60,7 +62,15 @@ struct GeneratorWorkspace: View {
                     passesCompleted: viewModel.optimisationResult?.optimisationReport.passesCompleted,
                     generationDuration: viewModel.lastGenerationDuration,
                     exportVersion: viewModel.exportResult?.package.exportVersion,
-                    engineVersion: viewModel.exportResult?.package.engineVersion
+                    engineVersion: viewModel.exportResult?.package.engineVersion,
+                    regionInspector: RegionInspector.isEnabled
+                        ? RegionInspectorContext(
+                            exportResult: viewModel.exportResult,
+                            optimisationReport: viewModel.optimisationResult?.optimisationReport,
+                            selectedRegionID: $selectedRegionID,
+                            options: $regionInspectorOptions
+                        )
+                        : nil
                 )
             }
             .padding(Theme.Spacing.lg)
@@ -68,6 +78,9 @@ struct GeneratorWorkspace: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Theme.Colors.workspaceBackground)
+        .onChange(of: viewModel.exportResult?.package.timestamp) { _, _ in
+            selectedRegionID = nil
+        }
         .fileImporter(
             isPresented: $isShowingImporter,
             allowedContentTypes: ImageImportService.supportedContentTypes,

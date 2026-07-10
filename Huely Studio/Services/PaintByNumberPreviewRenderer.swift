@@ -53,6 +53,273 @@ nonisolated enum PaintByNumberPreviewRenderer {
         return try drawNumbers(on: outlineImage, regions: package.regions)
     }
 
+    /// Paints a contrasting outline for `selectedRegionID` onto an existing preview.
+    ///
+    /// Used by the Region Inspector so selection updates avoid a full re-render
+    /// when display toggles still match the stock generation preview.
+    static func overlaySelection(
+        on image: CGImage,
+        labelMap: RegionLabelMap,
+        selectedRegionID: UInt32,
+        selectedBoundingBox: CGRect?
+    ) throws -> CGImage {
+        guard image.width == labelMap.width,
+              image.height == labelMap.height,
+              labelMap.labels.count == labelMap.width * labelMap.height
+        else {
+            throw PreviewError.dimensionMismatch
+        }
+
+        return try overlaySelectionOutline(
+            on: image,
+            labels: labelMap.labels,
+            width: labelMap.width,
+            height: labelMap.height,
+            selectedRegionID: selectedRegionID,
+            selectedBoundingBox: selectedBoundingBox
+        )
+    }
+
+    /// Inspector-aware preview render. Stock generation uses `render(package:labelMap:)`.
+    static func render(
+        package: HuelyExportPackage,
+        labelMap: RegionLabelMap,
+        options: RegionInspectorDisplayOptions,
+        selectedRegionID: UInt32?,
+        selectedBoundingBox: CGRect? = nil
+    ) throws -> CGImage {
+        guard labelMap.width == package.width,
+              labelMap.height == package.height,
+              labelMap.labels.count == labelMap.width * labelMap.height
+        else {
+            throw PreviewError.dimensionMismatch
+        }
+
+        // Fast path: identical to stock generation preview.
+        if options.matchesStockPreview, selectedRegionID == nil {
+            return try render(package: package, labelMap: labelMap)
+        }
+
+        let colourByRegion = Dictionary(
+            uniqueKeysWithValues: package.regions.map {
+                ($0.regionID, PixelBuffer.RGBPixel(
+                    Float($0.red) / 255,
+                    Float($0.green) / 255,
+                    Float($0.blue) / 255
+                ))
+            }
+        )
+
+        let baseImage = try renderBase(
+            labels: labelMap.labels,
+            width: package.width,
+            height: package.height,
+            options: options,
+            selectedRegionID: selectedRegionID,
+            selectedBoundingBox: selectedBoundingBox,
+            colourByRegion: colourByRegion
+        )
+
+        guard options.showNumbers else {
+            return baseImage
+        }
+
+        let regionsForNumbers: [ExportedRegion]
+        if options.highlightSelectedOnly, let selectedRegionID {
+            regionsForNumbers = package.regions.filter { $0.regionID == selectedRegionID }
+        } else {
+            regionsForNumbers = package.regions
+        }
+
+        return try drawNumbers(on: baseImage, regions: regionsForNumbers)
+    }
+
+    // MARK: - Base layer (fills + outlines + selection)
+
+    private static func renderBase(
+        labels: [UInt32],
+        width: Int,
+        height: Int,
+        options: RegionInspectorDisplayOptions,
+        selectedRegionID: UInt32?,
+        selectedBoundingBox: CGRect?,
+        colourByRegion: [UInt32: PixelBuffer.RGBPixel]
+    ) throws -> CGImage {
+        let white = PixelBuffer.RGBPixel(1, 1, 1)
+        let black = PixelBuffer.RGBPixel(0, 0, 0)
+        let dimFill = PixelBuffer.RGBPixel(0.92, 0.92, 0.92)
+        // Contrasting selection outline (orange) — display-only.
+        let selectionOutline = PixelBuffer.RGBPixel(1.0, 0.45, 0.1)
+
+        var pixels = [PixelBuffer.RGBPixel](repeating: white, count: width * height)
+
+        let highlightOnly = options.highlightSelectedOnly && selectedRegionID != nil
+
+        for y in 0..<height {
+            for x in 0..<width {
+                let index = (y * width) + x
+                let label = labels[index]
+                guard label > 0 else { continue }
+
+                let isSelected = selectedRegionID == label
+
+                if options.showFilledColours {
+                    if highlightOnly {
+                        pixels[index] = isSelected
+                            ? (colourByRegion[label] ?? dimFill)
+                            : dimFill
+                    } else {
+                        pixels[index] = colourByRegion[label] ?? white
+                    }
+                } else if highlightOnly && !isSelected {
+                    pixels[index] = dimFill
+                }
+            }
+        }
+
+        if options.showOutlines {
+            for y in 0..<height {
+                for x in 0..<width {
+                    let index = (y * width) + x
+                    let label = labels[index]
+                    guard label > 0 else { continue }
+
+                    if highlightOnly, label != selectedRegionID {
+                        continue
+                    }
+
+                    let rightDiffers = x + 1 < width && labels[index + 1] != label
+                    let bottomDiffers = y + 1 < height && labels[index + width] != label
+                    let onImageEdge = x == 0 || y == 0 || x == width - 1 || y == height - 1
+
+                    if rightDiffers || bottomDiffers || onImageEdge {
+                        pixels[index] = black
+                    }
+                }
+            }
+        }
+
+        // Selection outline is drawn last so it stays visible over fills/outlines.
+        if let selectedRegionID {
+            let minX: Int
+            let maxX: Int
+            let minY: Int
+            let maxY: Int
+            if let box = selectedBoundingBox {
+                minX = max(0, Int(floor(box.minX)) - 1)
+                maxX = min(width - 1, Int(ceil(box.maxX)) + 1)
+                minY = max(0, Int(floor(box.minY)) - 1)
+                maxY = min(height - 1, Int(ceil(box.maxY)) + 1)
+            } else {
+                minX = 0
+                maxX = width - 1
+                minY = 0
+                maxY = height - 1
+            }
+
+            for y in minY...maxY {
+                for x in minX...maxX {
+                    let index = (y * width) + x
+                    let label = labels[index]
+                    guard label == selectedRegionID else { continue }
+
+                    let leftDiffers = x == 0 || labels[index - 1] != label
+                    let rightDiffers = x + 1 >= width || labels[index + 1] != label
+                    let topDiffers = y == 0 || labels[index - width] != label
+                    let bottomDiffers = y + 1 >= height || labels[index + width] != label
+
+                    if leftDiffers || rightDiffers || topDiffers || bottomDiffers {
+                        pixels[index] = selectionOutline
+                    }
+                }
+            }
+        }
+
+        return try PixelBuffer.makeImage(
+            from: pixels,
+            width: width,
+            height: height
+        )
+    }
+
+    /// Paints a contrasting outline for `selectedRegionID` onto an existing preview.
+    private static func overlaySelectionOutline(
+        on image: CGImage,
+        labels: [UInt32],
+        width: Int,
+        height: Int,
+        selectedRegionID: UInt32,
+        selectedBoundingBox: CGRect?
+    ) throws -> CGImage {
+        let bytesPerRow = width * 4
+        let colorSpace = CGColorSpaceCreateDeviceRGB()
+        let bitmapInfo = CGBitmapInfo.byteOrder32Little.rawValue
+            | CGImageAlphaInfo.premultipliedFirst.rawValue
+
+        guard let context = CGContext(
+            data: nil,
+            width: width,
+            height: height,
+            bitsPerComponent: 8,
+            bytesPerRow: bytesPerRow,
+            space: colorSpace,
+            bitmapInfo: bitmapInfo
+        ), let data = context.data else {
+            throw PreviewError.contextCreationFailed
+        }
+
+        context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
+
+        let pointer = data.bindMemory(to: UInt8.self, capacity: height * bytesPerRow)
+        // BGRA in byteOrder32Little + premultipliedFirst.
+        let b: UInt8 = 26
+        let g: UInt8 = 115
+        let r: UInt8 = 255
+        let a: UInt8 = 255
+
+        let minX: Int
+        let maxX: Int
+        let minY: Int
+        let maxY: Int
+        if let box = selectedBoundingBox {
+            minX = max(0, Int(floor(box.minX)) - 1)
+            maxX = min(width - 1, Int(ceil(box.maxX)) + 1)
+            minY = max(0, Int(floor(box.minY)) - 1)
+            maxY = min(height - 1, Int(ceil(box.maxY)) + 1)
+        } else {
+            minX = 0
+            maxX = width - 1
+            minY = 0
+            maxY = height - 1
+        }
+
+        for y in minY...maxY {
+            for x in minX...maxX {
+                let index = (y * width) + x
+                let label = labels[index]
+                guard label == selectedRegionID else { continue }
+
+                let leftDiffers = x == 0 || labels[index - 1] != label
+                let rightDiffers = x + 1 >= width || labels[index + 1] != label
+                let topDiffers = y == 0 || labels[index - width] != label
+                let bottomDiffers = y + 1 >= height || labels[index + width] != label
+
+                if leftDiffers || rightDiffers || topDiffers || bottomDiffers {
+                    let offset = (y * bytesPerRow) + (x * 4)
+                    pointer[offset] = b
+                    pointer[offset + 1] = g
+                    pointer[offset + 2] = r
+                    pointer[offset + 3] = a
+                }
+            }
+        }
+
+        guard let result = context.makeImage() else {
+            throw PreviewError.imageCreationFailed
+        }
+        return result
+    }
+
     // MARK: - Outline rendering
 
     /// Draws crisp 1-pixel region boundaries without double-painting edges.
