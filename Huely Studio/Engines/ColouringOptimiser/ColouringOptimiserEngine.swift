@@ -12,6 +12,7 @@ nonisolated enum ColouringOptimisationError: LocalizedError {
     case emptyRegionMap
     case invalidParameters
     case dimensionMismatch
+    case disconnectedRegion(regionID: UInt32)
 
     var errorDescription: String? {
         switch self {
@@ -21,6 +22,8 @@ nonisolated enum ColouringOptimisationError: LocalizedError {
             "The colouring optimisation parameters are invalid."
         case .dimensionMismatch:
             "The region label map does not match the image dimensions."
+        case .disconnectedRegion(let regionID):
+            "Region \(regionID) is disconnected after merge; merges must preserve 4-connectivity."
         }
     }
 }
@@ -36,9 +39,9 @@ where Input == ColouringOptimisationInput, Output == ColouringOptimisationResult
 /// Multi-pass orchestration for Engine 3.
 ///
 /// Coordinates existing Stage 2–6 modules without duplicating their logic:
-/// enrich → build candidates → score/execute → rebuild, repeating until a
-/// stopping condition is met. Engine 2 output is never mutated; each pass
-/// produces a brand-new `SmartSegmentationResult`.
+/// enrich → build candidates → score → merge (`RegionMergeEngine`) → rebuild,
+/// repeating until a stopping condition is met. Engine 2 output is never
+/// mutated; each pass produces a brand-new `SmartSegmentationResult`.
 nonisolated struct ColouringOptimiserEngine: ColouringOptimising {
     func process(_ input: ColouringOptimisationInput) throws -> ColouringOptimisationResult {
         try validate(input)

@@ -14,11 +14,11 @@ nonisolated struct ScoredMergeCandidate: Sendable, Equatable {
     let score: MergeScore
 }
 
-/// Applies accepted merges to a copy of the label map.
+/// Scores candidates and applies accepted merges for one optimisation pass.
 ///
-/// Never mutates Engine 2 output. Surviving region IDs keep their palette
-/// assignment; absorbed IDs are rewritten in place (no renumbering in Stage 5).
-/// Structure rebuild is delegated to `RegionGraphBuilder`.
+/// Never mutates Engine 2 output. Scoring and ordering remain here; label
+/// rewriting, graph rebuild, and connectivity validation are delegated to
+/// `RegionMergeEngine` (Stage 6).
 nonisolated enum MergeExecutor {
     /// Result of a single optimisation pass.
     nonisolated struct PassResult: Sendable {
@@ -31,7 +31,7 @@ nonisolated enum MergeExecutor {
     }
 
     /// Scores candidates, applies accepted merges in deterministic order, and
-    /// rebuilds a new `SmartSegmentationResult` via `RegionGraphBuilder`.
+    /// rebuilds a new `SmartSegmentationResult` via `RegionMergeEngine`.
     static func executePass(
         labelMap: RegionLabelMap,
         regions: [PaintableRegion],
@@ -51,96 +51,42 @@ nonisolated enum MergeExecutor {
             parameters: parameters
         )
 
-        var workingLabels = labelMap.labels
-        var absorbed = Set<UInt32>()
-        var decisions: [MergeDecision] = []
-        decisions.reserveCapacity(min(scored.count, parameters.maximumMergesPerPass))
-
-        for entry in scored {
-            guard decisions.count < parameters.maximumMergesPerPass else { break }
-            guard entry.score.accepted else { continue }
-
-            let regionAID = entry.candidate.regionA.id
-            let regionBID = entry.candidate.regionB.id
-
-            guard !absorbed.contains(regionAID),
-                  !absorbed.contains(regionBID)
-            else {
-                continue
-            }
-
-            let (survivingID, absorbedID) = survivingAndAbsorbed(
-                regionA: entry.candidate.regionA,
-                regionB: entry.candidate.regionB
-            )
-
-            applyMerge(
-                absorbing: absorbedID,
-                into: survivingID,
-                labels: &workingLabels
-            )
-
-            absorbed.insert(absorbedID)
-            decisions.append(
-                MergeDecision(
-                    absorbedRegionID: absorbedID,
-                    survivingRegionID: survivingID,
-                    mergeScore: entry.score.totalScore
-                )
-            )
-        }
-
-        let updatedLabelMap = RegionLabelMap(
-            labels: workingLabels,
-            width: labelMap.width,
-            height: labelMap.height
-        )
-
-        let sourceResult = SmartSegmentationResult(
+        let mergeResult = try RegionMergeEngine.apply(
+            scoredCandidates: scored,
             labelMap: labelMap,
             regions: regions,
-            regionCount: regions.count,
-            adjacencyGraph: RegionAdjacencyGraph(edges: []),
             palette: palette,
             quantisedImage: quantisedImage,
-            statistics: SegmentationStatistics(
-                totalRegions: regions.count,
-                regionsPerPaletteIndex: [:],
-                smallestRegionPixels: 0,
-                largestRegionPixels: 0
-            )
-        )
-
-        let segmentationResult = try RegionGraphBuilder.rebuild(
-            from: updatedLabelMap,
-            sourceResult: sourceResult
+            maximumMerges: parameters.maximumMergesPerPass
         )
 
         let report = OptimisationReport(
-            mergesApplied: decisions,
+            mergesApplied: mergeResult.decisions,
             passesCompleted: 1,
             regionsBefore: regionsBefore,
-            regionsAfter: segmentationResult.regionCount
+            regionsAfter: mergeResult.segmentationResult.regionCount
         )
 
         return PassResult(
-            segmentationResult: segmentationResult,
-            decisions: decisions,
+            segmentationResult: mergeResult.segmentationResult,
+            decisions: mergeResult.decisions,
             optimisationReport: report
         )
     }
 
     /// Rewrites every pixel labelled `absorbedID` to `survivingID`.
+    ///
+    /// Kept as a thin wrapper for existing call sites and Stage 5 fixtures.
     static func applyMerge(
         absorbing absorbedID: UInt32,
         into survivingID: UInt32,
         labels: inout [UInt32]
     ) {
-        guard absorbedID != survivingID else { return }
-
-        for index in labels.indices where labels[index] == absorbedID {
-            labels[index] = survivingID
-        }
+        RegionMergeEngine.rewriteLabels(
+            absorbing: absorbedID,
+            into: survivingID,
+            labels: &labels
+        )
     }
 
     // MARK: - Ordering
@@ -178,23 +124,5 @@ nonisolated enum MergeExecutor {
             let rhsMax = max(rhs.candidate.regionA.id, rhs.candidate.regionB.id)
             return lhsMax < rhsMax
         }
-    }
-
-    /// Larger region survives; equal size → lower ID survives.
-    private static func survivingAndAbsorbed(
-        regionA: EnrichedRegion,
-        regionB: EnrichedRegion
-    ) -> (survivingID: UInt32, absorbedID: UInt32) {
-        if regionA.region.pixelCount != regionB.region.pixelCount {
-            if regionA.region.pixelCount > regionB.region.pixelCount {
-                return (regionA.id, regionB.id)
-            }
-            return (regionB.id, regionA.id)
-        }
-
-        if regionA.id < regionB.id {
-            return (regionA.id, regionB.id)
-        }
-        return (regionB.id, regionA.id)
     }
 }
