@@ -196,6 +196,7 @@ final class GeneratorViewModel {
             try SmartSegmentationVerification.run()
             try ColouringOptimisationVerification.run()
             try NumberPlacementVerification.run()
+            try PaletteAssignmentVerification.run()
         } catch {
             assertionFailure("Pipeline verification failed: \(error)")
         }
