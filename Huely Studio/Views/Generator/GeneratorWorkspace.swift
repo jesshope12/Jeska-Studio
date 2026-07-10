@@ -14,42 +14,55 @@ struct GeneratorWorkspace: View {
     @State private var isShowingImporter = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Theme.Spacing.lg) {
-            header
+        ScrollView {
+            VStack(alignment: .leading, spacing: Theme.Spacing.lg) {
+                header
 
-            HStack(spacing: Theme.Spacing.md) {
-                Button("Import Artwork") {
-                    isShowingImporter = true
+                HStack(spacing: Theme.Spacing.md) {
+                    Button("Import Artwork") {
+                        isShowingImporter = true
+                    }
+
+                    if viewModel.isGenerating {
+                        ProgressView()
+                            .controlSize(.small)
+                    }
                 }
 
-                if viewModel.isQuantising || viewModel.isSegmenting || viewModel.isOptimising {
-                    ProgressView()
-                        .controlSize(.small)
+                colourCountControls
+                difficultyControls
+
+                if PipelineProfiling.isEnabled {
+                    GenerationDiagnosticsPanel(
+                        diagnostics: viewModel.generationDiagnostics
+                    )
                 }
+
+                ArtworkPreviewPair(
+                    original: viewModel.artwork?.cgImage,
+                    quantised: viewModel.quantisationResult?.quantisedImage,
+                    paintByNumber: viewModel.paintByNumberPreviewImage,
+                    isQuantising: viewModel.isQuantising,
+                    isGeneratingPreview: viewModel.isSegmenting
+                        || viewModel.isOptimising
+                        || viewModel.isPlacingNumbers
+                        || viewModel.isAssigningPalette
+                        || viewModel.isExporting,
+                    palette: viewModel.exportResult?.package.palette ?? [],
+                    coloursUsed: viewModel.exportResult?.package.metadata.paletteSize,
+                    regionCount: viewModel.exportResult?.package.metadata.regionCount,
+                    regionsBefore: viewModel.optimisationResult?.optimisationReport.regionsBefore
+                        ?? viewModel.segmentationResult?.regionCount,
+                    passesCompleted: viewModel.optimisationResult?.optimisationReport.passesCompleted,
+                    generationDuration: viewModel.lastGenerationDuration,
+                    exportVersion: viewModel.exportResult?.package.exportVersion,
+                    engineVersion: viewModel.exportResult?.package.engineVersion
+                )
             }
-
-            colourCountControls
-            difficultyControls
-
-            ArtworkPreviewPair(
-                original: viewModel.artwork?.cgImage,
-                quantised: viewModel.quantisationResult?.quantisedImage,
-                segmented: viewModel.regionPreviewImage,
-                isQuantising: viewModel.isQuantising,
-                isSegmenting: viewModel.isSegmenting,
-                isOptimising: viewModel.isOptimising,
-                regionsBefore: viewModel.optimisationResult?.optimisationReport.regionsBefore
-                    ?? viewModel.segmentationResult?.regionCount,
-                regionsAfter: viewModel.optimisationResult?.regionCount,
-                passesCompleted: viewModel.optimisationResult?.optimisationReport.passesCompleted,
-                mergesApplied: viewModel.optimisationResult?.optimisationReport.numberOfMergesApplied,
-                stopReason: viewModel.optimisationResult.map {
-                    $0.optimisationReport.stopReason.description
-                }
-            )
+            .padding(Theme.Spacing.lg)
+            .frame(maxWidth: .infinity, alignment: .topLeading)
         }
-        .padding(Theme.Spacing.lg)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Theme.Colors.workspaceBackground)
         .fileImporter(
             isPresented: $isShowingImporter,
@@ -100,6 +113,36 @@ struct GeneratorWorkspace: View {
         } message: {
             Text(viewModel.optimisationErrorMessage ?? "")
         }
+        .alert(
+            "Number Placement Failed",
+            isPresented: numberPlacementErrorIsPresented
+        ) {
+            Button("OK", role: .cancel) {
+                viewModel.dismissNumberPlacementError()
+            }
+        } message: {
+            Text(viewModel.numberPlacementErrorMessage ?? "")
+        }
+        .alert(
+            "Palette Assignment Failed",
+            isPresented: paletteAssignmentErrorIsPresented
+        ) {
+            Button("OK", role: .cancel) {
+                viewModel.dismissPaletteAssignmentError()
+            }
+        } message: {
+            Text(viewModel.paletteAssignmentErrorMessage ?? "")
+        }
+        .alert(
+            "Export Failed",
+            isPresented: exportErrorIsPresented
+        ) {
+            Button("OK", role: .cancel) {
+                viewModel.dismissExportError()
+            }
+        } message: {
+            Text(viewModel.exportErrorMessage ?? "")
+        }
     }
 
     private var header: some View {
@@ -107,7 +150,7 @@ struct GeneratorWorkspace: View {
             Text("Huely Studio")
                 .font(Typography.heroTitle)
 
-            Text("Engines 1–3 — Quantisation, Segmentation & Colouring Optimisation")
+            Text("Engines 1–6 — Full paint-by-number pipeline")
                 .font(Typography.heroSubtitle)
                 .foregroundStyle(Theme.Colors.subtleText)
         }
@@ -194,6 +237,39 @@ struct GeneratorWorkspace: View {
             set: { isPresented in
                 if !isPresented {
                     viewModel.dismissOptimisationError()
+                }
+            }
+        )
+    }
+
+    private var numberPlacementErrorIsPresented: Binding<Bool> {
+        Binding(
+            get: { viewModel.numberPlacementErrorMessage != nil },
+            set: { isPresented in
+                if !isPresented {
+                    viewModel.dismissNumberPlacementError()
+                }
+            }
+        )
+    }
+
+    private var paletteAssignmentErrorIsPresented: Binding<Bool> {
+        Binding(
+            get: { viewModel.paletteAssignmentErrorMessage != nil },
+            set: { isPresented in
+                if !isPresented {
+                    viewModel.dismissPaletteAssignmentError()
+                }
+            }
+        )
+    }
+
+    private var exportErrorIsPresented: Binding<Bool> {
+        Binding(
+            get: { viewModel.exportErrorMessage != nil },
+            set: { isPresented in
+                if !isPresented {
+                    viewModel.dismissExportError()
                 }
             }
         )

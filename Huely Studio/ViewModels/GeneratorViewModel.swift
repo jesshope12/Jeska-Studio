@@ -9,7 +9,7 @@ import CoreGraphics
 import Foundation
 import Observation
 
-/// Manages artwork import, colour quantisation, smart segmentation, and optimisation preview.
+/// Manages artwork import and the full Engines 1–6 paint-by-number pipeline.
 @Observable
 @MainActor
 final class GeneratorViewModel {
@@ -17,16 +17,37 @@ final class GeneratorViewModel {
     private(set) var quantisationResult: ColourQuantisationResult?
     /// Immutable Engine 2 output (pre-optimisation).
     private(set) var segmentationResult: SmartSegmentationResult?
-    /// Engine 3 output used for preview rendering.
+    /// Engine 3 output used for optimisation statistics.
     private(set) var optimisationResult: ColouringOptimisationResult?
-    private(set) var regionPreviewImage: CGImage?
+    /// Engine 4 output (pass-through into Stage 9/10).
+    private(set) var numberPlacementResult: NumberPlacementResult?
+    /// Engine 5 output (pass-through into Stage 10).
+    private(set) var paletteAssignmentResult: PaletteAssignmentResult?
+    /// Engine 6 Stage 10 export package — source of truth for preview.
+    private(set) var exportResult: ExportResult?
+    /// Paint-by-number preview rendered from the export package.
+    private(set) var paintByNumberPreviewImage: CGImage?
+    /// Wall-clock duration of the last successful full pipeline run, in seconds.
+    private(set) var lastGenerationDuration: TimeInterval?
+    /// Development diagnostics for the last successful generation (nil when profiling is off).
+    private(set) var generationDiagnostics: GenerationDiagnostics?
+    /// Duration of the most recent image import, if measured.
+    private(set) var lastImageLoadDuration: TimeInterval?
+
     private(set) var importErrorMessage: String?
     private(set) var quantisationErrorMessage: String?
     private(set) var segmentationErrorMessage: String?
     private(set) var optimisationErrorMessage: String?
+    private(set) var numberPlacementErrorMessage: String?
+    private(set) var paletteAssignmentErrorMessage: String?
+    private(set) var exportErrorMessage: String?
+
     private(set) var isQuantising = false
     private(set) var isSegmenting = false
     private(set) var isOptimising = false
+    private(set) var isPlacingNumbers = false
+    private(set) var isAssigningPalette = false
+    private(set) var isExporting = false
 
     var colourCount = 16 {
         didSet {
@@ -41,10 +62,23 @@ final class GeneratorViewModel {
         }
     }
 
+    /// True while any pipeline stage is running.
+    var isGenerating: Bool {
+        isQuantising
+            || isSegmenting
+            || isOptimising
+            || isPlacingNumbers
+            || isAssigningPalette
+            || isExporting
+    }
+
     private let imageImportService = ImageImportService()
     private let colourQuantisationEngine = KMeansColourQuantisationEngine()
     private let smartSegmentationEngine = ConnectedComponentSmartSegmentationEngine()
     private let colouringOptimiserEngine = ColouringOptimiserEngine()
+    private let numberPlacementEngine = NumberPlacementEngine()
+    private let paletteAssignmentEngine = PaletteAssignmentEngine()
+    private let exportEngine = ExportEngine()
     private var quantisationTask: Task<Void, Never>?
 
     init() {
@@ -54,13 +88,20 @@ final class GeneratorViewModel {
     }
 
     func importArtwork(from url: URL) {
-        importErrorMessage = nil
-        quantisationErrorMessage = nil
-        segmentationErrorMessage = nil
-        optimisationErrorMessage = nil
+        clearErrorMessages()
 
         do {
-            artwork = try imageImportService.importImage(from: url)
+            if PipelineProfiling.isEnabled {
+                let measured = try PipelineProfiler.measure {
+                    try imageImportService.importImage(from: url)
+                }
+                artwork = measured.value
+                lastImageLoadDuration = measured.seconds
+            } else {
+                artwork = try imageImportService.importImage(from: url)
+                lastImageLoadDuration = nil
+            }
+
             #if DEBUG
             if let image = artwork?.cgImage {
                 let report = PipelineDiagnostics.trace(cgImage: image, colourCount: colourCount)
@@ -89,45 +130,92 @@ final class GeneratorViewModel {
         optimisationErrorMessage = nil
     }
 
+    func dismissNumberPlacementError() {
+        numberPlacementErrorMessage = nil
+    }
+
+    func dismissPaletteAssignmentError() {
+        paletteAssignmentErrorMessage = nil
+    }
+
+    func dismissExportError() {
+        exportErrorMessage = nil
+    }
+
+    private func clearErrorMessages() {
+        importErrorMessage = nil
+        quantisationErrorMessage = nil
+        segmentationErrorMessage = nil
+        optimisationErrorMessage = nil
+        numberPlacementErrorMessage = nil
+        paletteAssignmentErrorMessage = nil
+        exportErrorMessage = nil
+    }
+
+    private func clearPipelineOutputs() {
+        segmentationResult = nil
+        optimisationResult = nil
+        numberPlacementResult = nil
+        paletteAssignmentResult = nil
+        exportResult = nil
+        paintByNumberPreviewImage = nil
+        lastGenerationDuration = nil
+        generationDiagnostics = nil
+    }
+
+    private func resetLoadingFlags() {
+        isQuantising = false
+        isSegmenting = false
+        isOptimising = false
+        isPlacingNumbers = false
+        isAssigningPalette = false
+        isExporting = false
+    }
+
     private func scheduleQuantisation() {
         quantisationTask?.cancel()
 
         guard let artwork else {
             quantisationResult = nil
-            segmentationResult = nil
-            optimisationResult = nil
-            regionPreviewImage = nil
-            isQuantising = false
-            isSegmenting = false
-            isOptimising = false
+            clearPipelineOutputs()
+            resetLoadingFlags()
             return
         }
 
         let colourCount = colourCount
         let difficulty = difficulty
         let image = artwork.cgImage
+        let artworkIdentifier = artwork.id.uuidString
+        let imageLoadDuration = lastImageLoadDuration
+        let profilingEnabled = PipelineProfiling.isEnabled
         let quantisationEngine = colourQuantisationEngine
         let segmentationEngine = smartSegmentationEngine
         let optimiserEngine = colouringOptimiserEngine
+        let placementEngine = numberPlacementEngine
+        let paletteEngine = paletteAssignmentEngine
+        let exportEngine = exportEngine
 
         quantisationTask = Task {
             isQuantising = true
             isSegmenting = false
             isOptimising = false
-            quantisationErrorMessage = nil
-            segmentationErrorMessage = nil
-            optimisationErrorMessage = nil
-            segmentationResult = nil
-            optimisationResult = nil
-            regionPreviewImage = nil
+            isPlacingNumbers = false
+            isAssigningPalette = false
+            isExporting = false
+            clearErrorMessages()
+            clearPipelineOutputs()
 
             do {
                 try await Task.sleep(for: .milliseconds(150))
+                // Wall-clock spans orchestration of Engines 1–6 + preview only.
+                let pipelineWallStartedAt = PipelineProfiler.now()
 
                 let input = ColourQuantisationInput(image: image, colourCount: colourCount)
-                let quantisation = try await Task.detached(priority: .userInitiated) {
+                let quantisationMeasured = try await PipelineProfiler.measureDetached {
                     try quantisationEngine.process(input)
-                }.value
+                }
+                let quantisation = quantisationMeasured.value
+                let quantisationSeconds = quantisationMeasured.seconds
 
                 guard !Task.isCancelled else { return }
 
@@ -136,13 +224,14 @@ final class GeneratorViewModel {
                 isSegmenting = true
 
                 let segmentationInput = SmartSegmentationInput(quantisationResult: quantisation)
-                let segmentation = try await Task.detached(priority: .userInitiated) {
+                let segmentationMeasured = try await PipelineProfiler.measureDetached {
                     try segmentationEngine.process(segmentationInput)
-                }.value
+                }
+                let segmentation = segmentationMeasured.value
+                let segmentationSeconds = segmentationMeasured.seconds
 
                 guard !Task.isCancelled else { return }
 
-                // Keep Engine 2 output for debugging; preview uses optimised result.
                 segmentationResult = segmentation
                 isSegmenting = false
                 isOptimising = true
@@ -151,43 +240,195 @@ final class GeneratorViewModel {
                     segmentationResult: segmentation,
                     parameters: .preset(for: difficulty)
                 )
-                let optimisation = try await Task.detached(priority: .userInitiated) {
+                let optimisationMeasured = try await PipelineProfiler.measureDetached {
                     try optimiserEngine.process(optimisationInput)
-                }.value
-
-                guard !Task.isCancelled else { return }
-
-                let previewImage = try await Task.detached(priority: .userInitiated) {
-                    try RegionPreviewRenderer.render(labelMap: optimisation.labelMap)
-                }.value
+                }
+                let optimisation = optimisationMeasured.value
+                let optimisationSeconds = optimisationMeasured.seconds
 
                 guard !Task.isCancelled else { return }
 
                 optimisationResult = optimisation
-                regionPreviewImage = previewImage
+                isOptimising = false
+                isPlacingNumbers = true
+
+                let placementInput = NumberPlacementInput(optimisationResult: optimisation)
+                let placementMeasured = try await PipelineProfiler.measureDetached {
+                    try placementEngine.process(placementInput)
+                }
+                let placement = placementMeasured.value
+                let numberPlacementSeconds = placementMeasured.seconds
+
+                guard !Task.isCancelled else { return }
+
+                numberPlacementResult = placement
+                isPlacingNumbers = false
+                isAssigningPalette = true
+
+                let paletteInput = PaletteAssignmentInput(numberPlacementResult: placement)
+                let paletteMeasured = try await PipelineProfiler.measureDetached {
+                    try paletteEngine.process(paletteInput)
+                }
+                let paletteAssignment = paletteMeasured.value
+                let paletteAssignmentSeconds = paletteMeasured.seconds
+
+                guard !Task.isCancelled else { return }
+
+                paletteAssignmentResult = paletteAssignment
+                isAssigningPalette = false
+                isExporting = true
+
+                let timestamp = ISO8601DateFormatter().string(from: Date())
+                let exportInput = ExportInput(
+                    paletteAssignmentResult: paletteAssignment,
+                    artworkIdentifier: artworkIdentifier,
+                    difficulty: difficulty,
+                    requestedColourCount: colourCount,
+                    timestamp: timestamp
+                )
+                let exportMeasured = try await PipelineProfiler.measureDetached {
+                    try exportEngine.process(exportInput)
+                }
+                let export = exportMeasured.value
+                let exportSeconds = exportMeasured.seconds
+
+                guard !Task.isCancelled else { return }
+
+                let previewMeasured = try await PipelineProfiler.measureDetached {
+                    try PaintByNumberPreviewRenderer.render(
+                        package: export.package,
+                        labelMap: export.paletteAssignment.labelMap
+                    )
+                }
+                let previewImage = previewMeasured.value
+                let previewRenderSeconds = previewMeasured.seconds
+
+                guard !Task.isCancelled else { return }
+
+                let pipelineWallSeconds = PipelineProfiler.elapsedSeconds(since: pipelineWallStartedAt)
+                let loadSeconds = imageLoadDuration ?? 0
+                let sumOfStages = loadSeconds
+                    + quantisationSeconds
+                    + segmentationSeconds
+                    + optimisationSeconds
+                    + numberPlacementSeconds
+                    + paletteAssignmentSeconds
+                    + exportSeconds
+                    + previewRenderSeconds
+                // Compare sum against load + pipeline wall-clock (same scope).
+                let wallClockTotalSeconds = loadSeconds + pipelineWallSeconds
+
+                exportResult = export
+                paintByNumberPreviewImage = previewImage
+                lastGenerationDuration = sumOfStages
+
+                if profilingEnabled {
+                    let report = optimisation.optimisationReport
+                    let candidatesEvaluated = report.passSummaries.reduce(0) { $0 + $1.candidateCount }
+
+                    let diagnostics = GenerationDiagnostics(
+                        imageWidth: image.width,
+                        imageHeight: image.height,
+                        imageLoadSeconds: imageLoadDuration,
+                        quantisationSeconds: quantisationSeconds,
+                        segmentationSeconds: segmentationSeconds,
+                        optimisationSeconds: optimisationSeconds,
+                        numberPlacementSeconds: numberPlacementSeconds,
+                        paletteAssignmentSeconds: paletteAssignmentSeconds,
+                        exportSeconds: exportSeconds,
+                        previewRenderSeconds: previewRenderSeconds,
+                        sumOfStageSeconds: sumOfStages,
+                        wallClockTotalSeconds: wallClockTotalSeconds,
+                        initialRegionCount: report.regionsBefore,
+                        finalRegionCount: report.regionsAfter,
+                        optimisationPassCount: report.passesCompleted,
+                        candidatesEvaluated: candidatesEvaluated,
+                        candidatesMerged: report.numberOfMergesApplied,
+                        finalPaletteSize: export.package.palette.count,
+                        labelCount: export.package.regions.count,
+                        exportPackageByteCount: export.jsonData.count
+                    )
+                    diagnostics.validateConsistency()
+                    generationDiagnostics = diagnostics
+                    print(Self.diagnosticsConsoleSummary(diagnostics))
+                }
             } catch is CancellationError {
                 return
             } catch {
                 guard !Task.isCancelled else { return }
-
-                if quantisationResult == nil {
-                    quantisationErrorMessage = error.localizedDescription
-                } else if segmentationResult == nil {
-                    segmentationErrorMessage = error.localizedDescription
-                    segmentationResult = nil
-                    optimisationResult = nil
-                    regionPreviewImage = nil
-                } else {
-                    optimisationErrorMessage = error.localizedDescription
-                    optimisationResult = nil
-                    regionPreviewImage = nil
-                }
+                assignError(error)
             }
 
-            isQuantising = false
-            isSegmenting = false
-            isOptimising = false
+            resetLoadingFlags()
         }
+    }
+
+    private func assignError(_ error: Error) {
+        let message = error.localizedDescription
+
+        if quantisationResult == nil {
+            quantisationErrorMessage = message
+        } else if segmentationResult == nil {
+            segmentationErrorMessage = message
+            clearPipelineOutputs()
+        } else if optimisationResult == nil {
+            optimisationErrorMessage = message
+            optimisationResult = nil
+            numberPlacementResult = nil
+            paletteAssignmentResult = nil
+            exportResult = nil
+            paintByNumberPreviewImage = nil
+            lastGenerationDuration = nil
+            generationDiagnostics = nil
+        } else if numberPlacementResult == nil {
+            numberPlacementErrorMessage = message
+            numberPlacementResult = nil
+            paletteAssignmentResult = nil
+            exportResult = nil
+            paintByNumberPreviewImage = nil
+            lastGenerationDuration = nil
+            generationDiagnostics = nil
+        } else if paletteAssignmentResult == nil {
+            paletteAssignmentErrorMessage = message
+            paletteAssignmentResult = nil
+            exportResult = nil
+            paintByNumberPreviewImage = nil
+            lastGenerationDuration = nil
+            generationDiagnostics = nil
+        } else {
+            exportErrorMessage = message
+            exportResult = nil
+            paintByNumberPreviewImage = nil
+            lastGenerationDuration = nil
+            generationDiagnostics = nil
+        }
+    }
+
+    private static func diagnosticsConsoleSummary(_ diagnostics: GenerationDiagnostics) -> String {
+        let mismatchLine = diagnostics.hasProfilingMismatch
+            ? "⚠ Profiling mismatch detected"
+            : "Profiling check: OK"
+
+        return """
+        === Generation Diagnostics ===
+        Image: \(diagnostics.imageWidth) × \(diagnostics.imageHeight) (\(diagnostics.totalPixels) px)
+        Load: \(diagnostics.imageLoadSeconds.map(GenerationDiagnostics.formatSeconds) ?? "n/a")
+        Quantisation: \(GenerationDiagnostics.formatSeconds(diagnostics.quantisationSeconds))
+        Segmentation: \(GenerationDiagnostics.formatSeconds(diagnostics.segmentationSeconds))
+        Optimisation: \(GenerationDiagnostics.formatSeconds(diagnostics.optimisationSeconds))
+        Number Placement: \(GenerationDiagnostics.formatSeconds(diagnostics.numberPlacementSeconds))
+        Palette: \(GenerationDiagnostics.formatSeconds(diagnostics.paletteAssignmentSeconds))
+        Export: \(GenerationDiagnostics.formatSeconds(diagnostics.exportSeconds))
+        Preview: \(GenerationDiagnostics.formatSeconds(diagnostics.previewRenderSeconds))
+        ────────────────────
+        Sum of stages: \(GenerationDiagnostics.formatSeconds(diagnostics.sumOfStageSeconds))
+        Wall-clock total: \(GenerationDiagnostics.formatSeconds(diagnostics.wallClockTotalSeconds))
+        Difference: \(GenerationDiagnostics.formatSeconds(diagnostics.timingDifferenceSeconds))
+        \(mismatchLine)
+        Regions: \(diagnostics.initialRegionCount) → \(diagnostics.finalRegionCount)
+        Passes: \(diagnostics.optimisationPassCount) · Candidates: \(diagnostics.candidatesEvaluated) · Merged: \(diagnostics.candidatesMerged)
+        Palette: \(diagnostics.finalPaletteSize) · Labels: \(diagnostics.labelCount) · Export: \(GenerationDiagnostics.formatBytes(diagnostics.exportPackageByteCount))
+        """
     }
 
     #if DEBUG

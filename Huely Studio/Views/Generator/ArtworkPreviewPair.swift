@@ -7,113 +7,198 @@
 
 import SwiftUI
 
-/// Displays the original, quantised, and optimised region previews.
+/// Displays the original, quantised, and paint-by-number previews.
 struct ArtworkPreviewPair: View {
     let original: CGImage?
     let quantised: CGImage?
-    let segmented: CGImage?
+    let paintByNumber: CGImage?
     let isQuantising: Bool
-    let isSegmenting: Bool
-    let isOptimising: Bool
+    let isGeneratingPreview: Bool
+    let palette: [ExportedPaletteColour]
+    let coloursUsed: Int?
+    let regionCount: Int?
     let regionsBefore: Int?
-    let regionsAfter: Int?
     let passesCompleted: Int?
-    let mergesApplied: Int?
-    let stopReason: String?
+    let generationDuration: TimeInterval?
+    let exportVersion: String?
+    let engineVersion: String?
 
     var body: some View {
-        HStack(alignment: .top, spacing: Theme.Spacing.lg) {
-            previewColumn(title: "Original", image: original)
+        VStack(alignment: .leading, spacing: Theme.Spacing.lg) {
+            HStack(alignment: .top, spacing: Theme.Spacing.lg) {
+                previewColumn(title: "Original", image: original)
 
-            previewColumn(
-                title: isQuantising ? "Quantised (processing…)" : "Quantised",
-                image: quantised
-            )
+                previewColumn(
+                    title: isQuantising ? "Quantised (processing…)" : "Quantised",
+                    image: quantised
+                )
 
-            segmentedColumn
+                paintByNumberColumn
+            }
+
+            if !palette.isEmpty || generationSummary != nil {
+                HStack(alignment: .top, spacing: Theme.Spacing.lg) {
+                    if !palette.isEmpty {
+                        palettePanel
+                    }
+
+                    if let generationSummary {
+                        generationSummaryPanel(generationSummary)
+                    }
+                }
+            }
         }
     }
 
-    private var segmentedColumn: some View {
+    private var paintByNumberColumn: some View {
         VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
-            Text(segmentedTitle)
+            Text(paintByNumberTitle)
                 .font(Typography.sectionTitle)
 
             Group {
-                if let segmented {
-                    Image(decorative: segmented, scale: 1, orientation: .up)
+                if let paintByNumber {
+                    Image(decorative: paintByNumber, scale: 1, orientation: .up)
                         .resizable()
                         .aspectRatio(contentMode: .fit)
                         .frame(maxHeight: 320)
                 } else {
                     ContentUnavailableView(
-                        segmentedPlaceholderTitle,
-                        systemImage: "square.grid.3x3",
-                        description: Text(segmentedPlaceholderDescription)
+                        paintByNumberPlaceholderTitle,
+                        systemImage: "paintpalette",
+                        description: Text(paintByNumberPlaceholderDescription)
                     )
                 }
             }
             .frame(maxWidth: .infinity, minHeight: 320, maxHeight: 360)
             .background(Theme.Colors.panelBackground)
             .clipShape(RoundedRectangle(cornerRadius: Theme.CornerRadius.panel))
-
-            if let regionsAfter {
-                Text(regionSummary(regionsAfter: regionsAfter))
-                    .font(Typography.caption)
-                    .foregroundStyle(Theme.Colors.subtleText)
-            }
-
-            if let debugSummary {
-                Text(debugSummary)
-                    .font(Typography.caption)
-                    .foregroundStyle(Theme.Colors.subtleText)
-            }
         }
         .frame(maxWidth: .infinity)
     }
 
-    private var segmentedTitle: String {
-        if isOptimising {
-            "Regions (optimising…)"
-        } else if isSegmenting {
-            "Regions (segmenting…)"
-        } else {
-            "Regions (optimised)"
+    private var palettePanel: some View {
+        VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
+            Text("Palette")
+                .font(Typography.sectionTitle)
+
+            LazyVGrid(
+                columns: [
+                    GridItem(.adaptive(minimum: 140), spacing: Theme.Spacing.sm)
+                ],
+                alignment: .leading,
+                spacing: Theme.Spacing.sm
+            ) {
+                ForEach(palette, id: \.paintNumber) { entry in
+                    HStack(spacing: Theme.Spacing.sm) {
+                        RoundedRectangle(cornerRadius: Theme.CornerRadius.sm)
+                            .fill(Color(
+                                red: Double(entry.red) / 255,
+                                green: Double(entry.green) / 255,
+                                blue: Double(entry.blue) / 255
+                            ))
+                            .frame(width: 28, height: 28)
+                            .overlay(
+                                RoundedRectangle(cornerRadius: Theme.CornerRadius.sm)
+                                    .stroke(Theme.Colors.panelBorder, lineWidth: Theme.Layout.panelBorderWidth)
+                            )
+
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Paint \(entry.paintNumber)")
+                                .font(Typography.panelLabel)
+
+                            Text("RGB \(entry.red), \(entry.green), \(entry.blue)")
+                                .font(Typography.caption)
+                                .foregroundStyle(Theme.Colors.subtleText)
+                        }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                }
+            }
+            .padding(Theme.Spacing.md)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Theme.Colors.panelBackground)
+            .clipShape(RoundedRectangle(cornerRadius: Theme.CornerRadius.panel))
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func generationSummaryPanel(_ summary: String) -> some View {
+        VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
+            Text("Generation Summary")
+                .font(Typography.sectionTitle)
+
+            Text(summary)
+                .font(Typography.caption)
+                .foregroundStyle(Theme.Colors.subtleText)
+                .padding(Theme.Spacing.md)
+                .frame(maxWidth: 320, alignment: .leading)
+                .background(Theme.Colors.panelBackground)
+                .clipShape(RoundedRectangle(cornerRadius: Theme.CornerRadius.panel))
         }
     }
 
-    private var segmentedPlaceholderTitle: String {
-        if isQuantising || isSegmenting || isOptimising {
+    private var paintByNumberTitle: String {
+        if isGeneratingPreview {
+            "Paint by Number (processing…)"
+        } else {
+            "Paint by Number"
+        }
+    }
+
+    private var paintByNumberPlaceholderTitle: String {
+        if isQuantising || isGeneratingPreview {
             "Processing"
         } else {
             "No Preview"
         }
     }
 
-    private var segmentedPlaceholderDescription: String {
+    private var paintByNumberPlaceholderDescription: String {
         if isQuantising {
             "Quantising artwork…"
-        } else if isSegmenting {
-            "Detecting connected regions…"
-        } else if isOptimising {
-            "Optimising colouring regions…"
+        } else if isGeneratingPreview {
+            "Running Engines 2–6…"
         } else {
             "Import artwork to begin."
         }
     }
 
-    private var debugSummary: String? {
-        guard let passesCompleted, let mergesApplied, let stopReason else {
+    private var generationSummary: String? {
+        guard coloursUsed != nil || regionCount != nil || exportVersion != nil else {
             return nil
         }
-        return "Passes \(passesCompleted) · Merges \(mergesApplied) · \(stopReason)"
-    }
 
-    private func regionSummary(regionsAfter: Int) -> String {
-        if let regionsBefore, regionsBefore != regionsAfter {
-            return "\(regionsBefore) → \(regionsAfter) regions"
+        var lines: [String] = []
+
+        if let coloursUsed {
+            lines.append("Colours used: \(coloursUsed)")
         }
-        return "\(regionsAfter) regions"
+
+        if let regionCount {
+            if let regionsBefore, regionsBefore != regionCount {
+                lines.append("Regions: \(regionsBefore) → \(regionCount)")
+            } else {
+                lines.append("Regions: \(regionCount)")
+            }
+        }
+
+        if let passesCompleted {
+            lines.append("Optimisation passes: \(passesCompleted)")
+        }
+
+        if let generationDuration {
+            lines.append(String(format: "Generation time: %.2fs", generationDuration))
+        }
+
+        if let exportVersion {
+            if let engineVersion {
+                lines.append("Export \(exportVersion) · Engine \(engineVersion)")
+            } else {
+                lines.append("Export package version: \(exportVersion)")
+            }
+        }
+
+        return lines.joined(separator: "\n")
     }
 
     private func previewColumn(title: String, image: CGImage?) -> some View {
@@ -147,16 +232,21 @@ struct ArtworkPreviewPair: View {
     ArtworkPreviewPair(
         original: nil,
         quantised: nil,
-        segmented: nil,
+        paintByNumber: nil,
         isQuantising: false,
-        isSegmenting: false,
-        isOptimising: false,
+        isGeneratingPreview: false,
+        palette: [
+            ExportedPaletteColour(paintNumber: 1, red: 220, green: 80, blue: 60),
+            ExportedPaletteColour(paintNumber: 2, red: 40, green: 120, blue: 200)
+        ],
+        coloursUsed: 2,
+        regionCount: 84,
         regionsBefore: 120,
-        regionsAfter: 84,
         passesCompleted: 3,
-        mergesApplied: 36,
-        stopReason: "No merge candidates"
+        generationDuration: 1.25,
+        exportVersion: "1.0",
+        engineVersion: "6.0.0"
     )
-    .frame(width: 1200, height: 400)
+    .frame(width: 1200, height: 600)
     .padding()
 }
