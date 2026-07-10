@@ -56,5 +56,7 @@ enum Theme {
         static let panelBorder = Color.primary.opacity(0.08)
         static let subtleText = Color.secondary
         static let placeholderFill = Color.primary.opacity(0.04)
+        /// Subtle accent for highlighting the longest stage in diagnostics.
+        static let diagnosticsAccent = Color.orange.opacity(0.85)
     }
 }

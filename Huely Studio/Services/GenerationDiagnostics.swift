@@ -78,6 +78,69 @@ struct GenerationDiagnostics: Sendable, Equatable {
             + previewRenderSeconds
     }
 
+    // MARK: - Performance breakdown
+
+    /// Named pipeline stage duration used by the Performance Breakdown section.
+    /// Image load is intentionally excluded from this list.
+    struct StageTiming: Sendable, Equatable, Identifiable {
+        let name: String
+        let seconds: TimeInterval
+        /// Percentage of `pipelineStageTotalSeconds` (0…100).
+        let percentOfPipeline: Double
+
+        var id: String { name }
+    }
+
+    /// Engines 1–6 + preview only (excludes image load).
+    var pipelineStageTimings: [StageTiming] {
+        let stages: [(String, TimeInterval)] = [
+            ("Quantisation", quantisationSeconds),
+            ("Segmentation", segmentationSeconds),
+            ("Optimisation", optimisationSeconds),
+            ("Number Placement", numberPlacementSeconds),
+            ("Palette", paletteAssignmentSeconds),
+            ("Export", exportSeconds),
+            ("Preview", previewRenderSeconds),
+        ]
+        let total = pipelineStageTotalSeconds
+        let denominator = total > 0 ? total : 1
+        return stages.map { name, seconds in
+            StageTiming(
+                name: name,
+                seconds: seconds,
+                percentOfPipeline: (seconds / denominator) * 100
+            )
+        }
+    }
+
+    /// Sum of Engines 1–6 + preview (excludes image load).
+    var pipelineStageTotalSeconds: TimeInterval {
+        quantisationSeconds
+            + segmentationSeconds
+            + optimisationSeconds
+            + numberPlacementSeconds
+            + paletteAssignmentSeconds
+            + exportSeconds
+            + previewRenderSeconds
+    }
+
+    /// Longest pipeline stage for the current run (excludes image load).
+    var longestStage: StageTiming? {
+        pipelineStageTimings.max(by: { $0.seconds < $1.seconds })
+    }
+
+    /// Shortest pipeline stage for the current run (excludes image load).
+    var shortestStage: StageTiming? {
+        pipelineStageTimings.min(by: { $0.seconds < $1.seconds })
+    }
+
+    /// Mean duration of pipeline stages for the current run (excludes image load).
+    var averagePipelineStageSeconds: TimeInterval {
+        let stages = pipelineStageTimings
+        guard !stages.isEmpty else { return 0 }
+        return pipelineStageTotalSeconds / Double(stages.count)
+    }
+
     /// Formats seconds for the diagnostics panel (e.g. `1.8 s`, `31.4 s`).
     static func formatSeconds(_ seconds: TimeInterval) -> String {
         let magnitude = abs(seconds)
@@ -88,6 +151,11 @@ struct GenerationDiagnostics: Sendable, Equatable {
             return String(format: "%.0f ms", seconds * 1_000)
         }
         return String(format: "%.1f s", seconds)
+    }
+
+    /// Formats a percentage for the Performance Breakdown (one decimal place).
+    static func formatPercent(_ percent: Double) -> String {
+        String(format: "%.1f%%", percent)
     }
 
     static func formatBytes(_ byteCount: Int) -> String {

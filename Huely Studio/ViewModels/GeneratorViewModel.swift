@@ -409,6 +409,16 @@ final class GeneratorViewModel {
             ? "⚠ Profiling mismatch detected"
             : "Profiling check: OK"
 
+        let longest = diagnostics.longestStage.map {
+            "\($0.name) · \(GenerationDiagnostics.formatSeconds($0.seconds))"
+        } ?? "n/a"
+        let shortest = diagnostics.shortestStage.map {
+            "\($0.name) · \(GenerationDiagnostics.formatSeconds($0.seconds))"
+        } ?? "n/a"
+        let stagePercents = diagnostics.pipelineStageTimings
+            .map { "\($0.name): \(GenerationDiagnostics.formatPercent($0.percentOfPipeline))" }
+            .joined(separator: " · ")
+
         return """
         === Generation Diagnostics ===
         Image: \(diagnostics.imageWidth) × \(diagnostics.imageHeight) (\(diagnostics.totalPixels) px)
@@ -420,6 +430,9 @@ final class GeneratorViewModel {
         Palette: \(GenerationDiagnostics.formatSeconds(diagnostics.paletteAssignmentSeconds))
         Export: \(GenerationDiagnostics.formatSeconds(diagnostics.exportSeconds))
         Preview: \(GenerationDiagnostics.formatSeconds(diagnostics.previewRenderSeconds))
+        ────────────────────
+        Performance: longest \(longest) · shortest \(shortest) · avg \(GenerationDiagnostics.formatSeconds(diagnostics.averagePipelineStageSeconds))
+        \(stagePercents)
         ────────────────────
         Sum of stages: \(GenerationDiagnostics.formatSeconds(diagnostics.sumOfStageSeconds))
         Wall-clock total: \(GenerationDiagnostics.formatSeconds(diagnostics.wallClockTotalSeconds))

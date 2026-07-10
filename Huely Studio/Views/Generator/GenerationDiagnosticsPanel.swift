@@ -54,6 +54,10 @@ struct GenerationDiagnosticsPanel: View {
 
             Divider()
 
+            performanceBreakdown(diagnostics)
+
+            Divider()
+
             section("Segmentation") {
                 row("Initial regions", "\(diagnostics.initialRegionCount)")
                 row("Final regions", "\(diagnostics.finalRegionCount)")
@@ -96,6 +100,37 @@ struct GenerationDiagnosticsPanel: View {
         }
     }
 
+    private func performanceBreakdown(_ diagnostics: GenerationDiagnostics) -> some View {
+        let longestName = diagnostics.longestStage?.name
+
+        return section("Performance Breakdown") {
+            if let longest = diagnostics.longestStage {
+                row(
+                    "Longest",
+                    "\(longest.name) · \(GenerationDiagnostics.formatSeconds(longest.seconds))"
+                )
+            }
+            if let shortest = diagnostics.shortestStage {
+                row(
+                    "Shortest",
+                    "\(shortest.name) · \(GenerationDiagnostics.formatSeconds(shortest.seconds))"
+                )
+            }
+            row(
+                "Average",
+                GenerationDiagnostics.formatSeconds(diagnostics.averagePipelineStageSeconds)
+            )
+
+            ForEach(diagnostics.pipelineStageTimings) { stage in
+                percentageRow(
+                    stage.name,
+                    GenerationDiagnostics.formatPercent(stage.percentOfPipeline),
+                    highlighted: stage.name == longestName
+                )
+            }
+        }
+    }
+
     private func section(
         _ title: String,
         @ViewBuilder content: () -> some View
@@ -118,6 +153,24 @@ struct GenerationDiagnosticsPanel: View {
             Text(value)
                 .font(Typography.caption)
                 .monospacedDigit()
+        }
+    }
+
+    /// Same layout as `row`, with a subtle accent on the longest stage.
+    private func percentageRow(
+        _ label: String,
+        _ value: String,
+        highlighted: Bool
+    ) -> some View {
+        HStack(alignment: .firstTextBaseline) {
+            Text(label)
+                .font(Typography.caption)
+                .foregroundStyle(highlighted ? Theme.Colors.diagnosticsAccent : Theme.Colors.subtleText)
+            Spacer(minLength: Theme.Spacing.sm)
+            Text(value)
+                .font(Typography.caption)
+                .monospacedDigit()
+                .foregroundStyle(highlighted ? Theme.Colors.diagnosticsAccent : Color.primary)
         }
     }
 }
