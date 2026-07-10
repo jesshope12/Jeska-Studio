@@ -34,7 +34,11 @@ struct GeneratorWorkspace: View {
 
                 if PipelineProfiling.isEnabled {
                     GenerationDiagnosticsPanel(
-                        diagnostics: viewModel.generationDiagnostics
+                        diagnostics: viewModel.generationDiagnostics,
+                        history: viewModel.generationDiagnosticsHistory,
+                        onClearHistory: {
+                            viewModel.clearGenerationDiagnosticsHistory()
+                        }
                     )
                 }
 

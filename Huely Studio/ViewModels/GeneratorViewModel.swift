@@ -31,6 +31,8 @@ final class GeneratorViewModel {
     private(set) var lastGenerationDuration: TimeInterval?
     /// Development diagnostics for the last successful generation (nil when profiling is off).
     private(set) var generationDiagnostics: GenerationDiagnostics?
+    /// Newest-first in-memory history of recent generation diagnostics (empty when profiling is off).
+    private(set) var generationDiagnosticsHistory: [GenerationDiagnosticsHistoryEntry] = []
     /// Duration of the most recent image import, if measured.
     private(set) var lastImageLoadDuration: TimeInterval?
 
@@ -85,6 +87,12 @@ final class GeneratorViewModel {
         #if DEBUG
         Self.runSegmentationVerificationIfNeeded()
         #endif
+    }
+
+    /// Clears the in-memory Recent Generations list. No-op when profiling is disabled.
+    func clearGenerationDiagnosticsHistory() {
+        guard PipelineProfiling.isEnabled else { return }
+        generationDiagnosticsHistory = []
     }
 
     func importArtwork(from url: URL) {
@@ -350,6 +358,9 @@ final class GeneratorViewModel {
                     )
                     diagnostics.validateConsistency()
                     generationDiagnostics = diagnostics
+                    generationDiagnosticsHistory.prependCapped(
+                        GenerationDiagnosticsHistoryEntry(diagnostics: diagnostics)
+                    )
                     print(Self.diagnosticsConsoleSummary(diagnostics))
                 }
             } catch is CancellationError {

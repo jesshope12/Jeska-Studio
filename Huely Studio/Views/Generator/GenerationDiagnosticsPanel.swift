@@ -10,6 +10,10 @@ import SwiftUI
 /// Development-only panel showing per-stage pipeline timings and counters.
 struct GenerationDiagnosticsPanel: View {
     let diagnostics: GenerationDiagnostics?
+    var history: [GenerationDiagnosticsHistoryEntry] = []
+    var onClearHistory: (() -> Void)?
+
+    @State private var expandedHistoryEntryID: GenerationDiagnosticsHistoryEntry.ID?
 
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
@@ -22,6 +26,11 @@ struct GenerationDiagnosticsPanel: View {
                 Text("Run a generation to capture timings.")
                     .font(Typography.caption)
                     .foregroundStyle(Theme.Colors.subtleText)
+
+                if !history.isEmpty {
+                    Divider()
+                    recentGenerations
+                }
             }
         }
         .padding(Theme.Spacing.md)
@@ -55,6 +64,10 @@ struct GenerationDiagnosticsPanel: View {
             Divider()
 
             performanceBreakdown(diagnostics)
+
+            Divider()
+
+            recentGenerations
 
             Divider()
 
@@ -131,6 +144,91 @@ struct GenerationDiagnosticsPanel: View {
         }
     }
 
+    private var recentGenerations: some View {
+        section("Recent Generations") {
+            if history.isEmpty {
+                Text("No recent runs.")
+                    .font(Typography.caption)
+                    .foregroundStyle(Theme.Colors.subtleText)
+            } else {
+                ForEach(history) { entry in
+                    historyRow(entry)
+                }
+
+                Button("Clear History") {
+                    expandedHistoryEntryID = nil
+                    onClearHistory?()
+                }
+                .font(Typography.caption)
+                .buttonStyle(.plain)
+                .foregroundStyle(Theme.Colors.diagnosticsAccent)
+                .padding(.top, 2)
+            }
+        }
+    }
+
+    private func historyRow(_ entry: GenerationDiagnosticsHistoryEntry) -> some View {
+        let isExpanded = expandedHistoryEntryID == entry.id
+
+        return VStack(alignment: .leading, spacing: 2) {
+            Button {
+                expandedHistoryEntryID = isExpanded ? nil : entry.id
+            } label: {
+                HStack(alignment: .firstTextBaseline, spacing: Theme.Spacing.xs) {
+                    Text(Self.formatHistoryTime(entry.timestamp))
+                        .font(Typography.caption)
+                        .foregroundStyle(Theme.Colors.subtleText)
+                    Spacer(minLength: Theme.Spacing.xxs)
+                    Text(GenerationDiagnostics.formatSeconds(entry.totalGenerationSeconds))
+                        .font(Typography.caption)
+                        .monospacedDigit()
+                    Text("·")
+                        .font(Typography.caption)
+                        .foregroundStyle(Theme.Colors.subtleText)
+                    Text("\(entry.finalRegionCount) reg")
+                        .font(Typography.caption)
+                        .monospacedDigit()
+                        .foregroundStyle(Theme.Colors.subtleText)
+                    Text("·")
+                        .font(Typography.caption)
+                        .foregroundStyle(Theme.Colors.subtleText)
+                    Text("\(entry.candidatesMerged) merges")
+                        .font(Typography.caption)
+                        .monospacedDigit()
+                        .foregroundStyle(Theme.Colors.subtleText)
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+
+            if isExpanded {
+                historyExpandedSummary(entry)
+                    .padding(.leading, Theme.Spacing.xs)
+                    .padding(.bottom, 2)
+            }
+        }
+    }
+
+    private func historyExpandedSummary(_ entry: GenerationDiagnosticsHistoryEntry) -> some View {
+        let diagnostics = entry.diagnostics
+        return VStack(alignment: .leading, spacing: 2) {
+            row("Size", "\(entry.imageWidth) × \(entry.imageHeight)")
+            row("Quantisation", GenerationDiagnostics.formatSeconds(diagnostics.quantisationSeconds))
+            row("Segmentation", GenerationDiagnostics.formatSeconds(diagnostics.segmentationSeconds))
+            row("Optimisation", GenerationDiagnostics.formatSeconds(diagnostics.optimisationSeconds))
+            row("Number Placement", GenerationDiagnostics.formatSeconds(diagnostics.numberPlacementSeconds))
+            row("Palette", GenerationDiagnostics.formatSeconds(diagnostics.paletteAssignmentSeconds))
+            row("Export", GenerationDiagnostics.formatSeconds(diagnostics.exportSeconds))
+            row("Preview", GenerationDiagnostics.formatSeconds(diagnostics.previewRenderSeconds))
+            row("Sum of stages", GenerationDiagnostics.formatSeconds(entry.sumOfStageSeconds))
+            row("Wall-clock", GenerationDiagnostics.formatSeconds(entry.wallClockTotalSeconds))
+            row("Difference", GenerationDiagnostics.formatSeconds(entry.differenceSeconds))
+            row("Regions", "\(entry.initialRegionCount) → \(entry.finalRegionCount)")
+            row("Candidates", "\(entry.candidatesEvaluated)")
+            row("Merges", "\(entry.candidatesMerged)")
+        }
+    }
+
     private func section(
         _ title: String,
         @ViewBuilder content: () -> some View
@@ -173,32 +271,70 @@ struct GenerationDiagnosticsPanel: View {
                 .foregroundStyle(highlighted ? Theme.Colors.diagnosticsAccent : Color.primary)
         }
     }
+
+    private static func formatHistoryTime(_ date: Date) -> String {
+        date.formatted(date: .omitted, time: .shortened)
+    }
 }
 
 #Preview {
+    let sample = GenerationDiagnostics(
+        imageWidth: 2048,
+        imageHeight: 2048,
+        imageLoadSeconds: 0.12,
+        quantisationSeconds: 1.8,
+        segmentationSeconds: 14.2,
+        optimisationSeconds: 31.4,
+        numberPlacementSeconds: 0.4,
+        paletteAssignmentSeconds: 0.1,
+        exportSeconds: 0.2,
+        previewRenderSeconds: 0.5,
+        sumOfStageSeconds: 48.72,
+        wallClockTotalSeconds: 48.6,
+        initialRegionCount: 4200,
+        finalRegionCount: 860,
+        optimisationPassCount: 6,
+        candidatesEvaluated: 18400,
+        candidatesMerged: 3340,
+        finalPaletteSize: 16,
+        labelCount: 860,
+        exportPackageByteCount: 128_000
+    )
+
     GenerationDiagnosticsPanel(
-        diagnostics: GenerationDiagnostics(
-            imageWidth: 2048,
-            imageHeight: 2048,
-            imageLoadSeconds: 0.12,
-            quantisationSeconds: 1.8,
-            segmentationSeconds: 14.2,
-            optimisationSeconds: 31.4,
-            numberPlacementSeconds: 0.4,
-            paletteAssignmentSeconds: 0.1,
-            exportSeconds: 0.2,
-            previewRenderSeconds: 0.5,
-            sumOfStageSeconds: 48.72,
-            wallClockTotalSeconds: 48.6,
-            initialRegionCount: 4200,
-            finalRegionCount: 860,
-            optimisationPassCount: 6,
-            candidatesEvaluated: 18400,
-            candidatesMerged: 3340,
-            finalPaletteSize: 16,
-            labelCount: 860,
-            exportPackageByteCount: 128_000
-        )
+        diagnostics: sample,
+        history: [
+            GenerationDiagnosticsHistoryEntry(
+                timestamp: Date().addingTimeInterval(-120),
+                diagnostics: sample
+            ),
+            GenerationDiagnosticsHistoryEntry(
+                timestamp: Date().addingTimeInterval(-300),
+                diagnostics: GenerationDiagnostics(
+                    imageWidth: 1024,
+                    imageHeight: 1024,
+                    imageLoadSeconds: 0.08,
+                    quantisationSeconds: 0.9,
+                    segmentationSeconds: 6.1,
+                    optimisationSeconds: 12.4,
+                    numberPlacementSeconds: 0.2,
+                    paletteAssignmentSeconds: 0.05,
+                    exportSeconds: 0.1,
+                    previewRenderSeconds: 0.25,
+                    sumOfStageSeconds: 20.08,
+                    wallClockTotalSeconds: 20.0,
+                    initialRegionCount: 2100,
+                    finalRegionCount: 520,
+                    optimisationPassCount: 4,
+                    candidatesEvaluated: 8200,
+                    candidatesMerged: 1580,
+                    finalPaletteSize: 12,
+                    labelCount: 520,
+                    exportPackageByteCount: 64_000
+                )
+            ),
+        ],
+        onClearHistory: {}
     )
     .padding()
 }
