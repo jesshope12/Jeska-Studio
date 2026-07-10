@@ -14,6 +14,7 @@ struct GeneratorWorkspace: View {
     @State private var isShowingImporter = false
     @State private var selectedRegionID: UInt32?
     @State private var regionInspectorOptions = RegionInspectorDisplayOptions.default
+    @State private var showRegionQualityHeatmap = false
 
     var body: some View {
         ScrollView {
@@ -70,7 +71,11 @@ struct GeneratorWorkspace: View {
                             selectedRegionID: $selectedRegionID,
                             options: $regionInspectorOptions
                         )
-                        : nil
+                        : nil,
+                    regionQualityReport: viewModel.regionQualityReport,
+                    regionQualityLabelMap: viewModel.optimisationResult?.labelMap
+                        ?? viewModel.exportResult?.paletteAssignment.labelMap,
+                    showRegionQualityHeatmap: $showRegionQualityHeatmap
                 )
             }
             .padding(Theme.Spacing.lg)

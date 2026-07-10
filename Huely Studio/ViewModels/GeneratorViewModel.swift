@@ -27,6 +27,8 @@ final class GeneratorViewModel {
     private(set) var exportResult: ExportResult?
     /// Paint-by-number preview rendered from the export package.
     private(set) var paintByNumberPreviewImage: CGImage?
+    /// Read-only region quality analysis for the last successful generation.
+    private(set) var regionQualityReport: RegionQualityReport?
     /// Wall-clock duration of the last successful full pipeline run, in seconds.
     private(set) var lastGenerationDuration: TimeInterval?
     /// Development diagnostics for the last successful generation (nil when profiling is off).
@@ -167,6 +169,7 @@ final class GeneratorViewModel {
         paletteAssignmentResult = nil
         exportResult = nil
         paintByNumberPreviewImage = nil
+        regionQualityReport = nil
         lastGenerationDuration = nil
         generationDiagnostics = nil
     }
@@ -330,6 +333,12 @@ final class GeneratorViewModel {
                 paintByNumberPreviewImage = previewImage
                 lastGenerationDuration = sumOfStages
 
+                // Analysis-only: never feeds back into engines or export.
+                regionQualityReport = try? RegionQualityAnalyzer.analyze(
+                    labelMap: optimisation.labelMap,
+                    regions: optimisation.regions
+                )
+
                 if profilingEnabled {
                     let report = optimisation.optimisationReport
                     let candidatesEvaluated = report.passSummaries.reduce(0) { $0 + $1.candidateCount }
@@ -389,6 +398,7 @@ final class GeneratorViewModel {
             paletteAssignmentResult = nil
             exportResult = nil
             paintByNumberPreviewImage = nil
+            regionQualityReport = nil
             lastGenerationDuration = nil
             generationDiagnostics = nil
         } else if numberPlacementResult == nil {
@@ -397,6 +407,7 @@ final class GeneratorViewModel {
             paletteAssignmentResult = nil
             exportResult = nil
             paintByNumberPreviewImage = nil
+            regionQualityReport = nil
             lastGenerationDuration = nil
             generationDiagnostics = nil
         } else if paletteAssignmentResult == nil {
@@ -404,12 +415,14 @@ final class GeneratorViewModel {
             paletteAssignmentResult = nil
             exportResult = nil
             paintByNumberPreviewImage = nil
+            regionQualityReport = nil
             lastGenerationDuration = nil
             generationDiagnostics = nil
         } else {
             exportErrorMessage = message
             exportResult = nil
             paintByNumberPreviewImage = nil
+            regionQualityReport = nil
             lastGenerationDuration = nil
             generationDiagnostics = nil
         }

@@ -25,6 +25,11 @@ struct ArtworkPreviewPair: View {
 
     /// When non-nil, the paint-by-number column becomes an interactive Region Inspector target.
     var regionInspector: RegionInspectorContext?
+    /// Optional region quality analysis for the heatmap overlay and panel.
+    var regionQualityReport: RegionQualityReport?
+    /// Label map used when rendering the heatmap without the Region Inspector.
+    var regionQualityLabelMap: RegionLabelMap?
+    @Binding var showRegionQualityHeatmap: Bool
 
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Spacing.lg) {
@@ -39,10 +44,17 @@ struct ArtworkPreviewPair: View {
                 paintByNumberColumn
             }
 
-            if let regionInspector, RegionInspector.isEnabled {
-                RegionInspectorPanel(
-                    snapshot: regionInspector.snapshot,
-                    options: regionInspector.options
+            HStack(alignment: .top, spacing: Theme.Spacing.lg) {
+                if let regionInspector, RegionInspector.isEnabled {
+                    RegionInspectorPanel(
+                        snapshot: regionInspector.snapshot,
+                        options: regionInspector.options
+                    )
+                }
+
+                RegionQualityPanel(
+                    report: regionQualityReport,
+                    showHeatmap: $showRegionQualityHeatmap
                 )
             }
 
@@ -70,15 +82,20 @@ struct ArtworkPreviewPair: View {
                     InteractivePaintByNumberPreview(
                         stockImage: paintByNumber,
                         exportResult: regionInspector.exportResult,
+                        regionQualityReport: regionQualityReport,
+                        showQualityHeatmap: showRegionQualityHeatmap,
                         selectedRegionID: regionInspector.selectedRegionID,
                         options: regionInspector.options
                     )
                     .frame(maxHeight: 320)
                 } else if let paintByNumber {
-                    Image(decorative: paintByNumber, scale: 1, orientation: .up)
-                        .resizable()
-                        .aspectRatio(contentMode: .fit)
-                        .frame(maxHeight: 320)
+                    RegionQualityOverlay(
+                        stockImage: paintByNumber,
+                        labelMap: regionQualityLabelMap,
+                        report: regionQualityReport,
+                        showHeatmap: showRegionQualityHeatmap
+                    )
+                    .frame(maxHeight: 320)
                 } else {
                     ContentUnavailableView(
                         paintByNumberPlaceholderTitle,
@@ -285,7 +302,8 @@ struct RegionInspectorContext {
         passesCompleted: 3,
         generationDuration: 1.25,
         exportVersion: "1.0",
-        engineVersion: "6.0.0"
+        engineVersion: "6.0.0",
+        showRegionQualityHeatmap: .constant(false)
     )
     .frame(width: 1200, height: 600)
     .padding()
