@@ -36,12 +36,13 @@ nonisolated enum ColouringOptimisationError: LocalizedError {
 nonisolated protocol ColouringOptimising: GeneratorEngine
 where Input == ColouringOptimisationInput, Output == ColouringOptimisationResult {}
 
-/// Multi-pass orchestration for Engine 3.
+/// Stage 7 — multi-pass optimisation orchestration for Engine 3.
 ///
 /// Coordinates existing Stage 2–6 modules without duplicating their logic:
-/// enrich → build candidates → score → merge (`RegionMergeEngine`) → rebuild,
-/// repeating until a stopping condition is met. Engine 2 output is never
-/// mutated; each pass produces a brand-new `SmartSegmentationResult`.
+/// enrich → build candidates → score → accept → merge (`RegionMergeEngine`) →
+/// rebuild, recording pass statistics and repeating until a stopping condition
+/// is met. Engine 2 output is never mutated; each pass produces a brand-new
+/// `SmartSegmentationResult`.
 nonisolated struct ColouringOptimiserEngine: ColouringOptimising {
     func process(_ input: ColouringOptimisationInput) throws -> ColouringOptimisationResult {
         try validate(input)
@@ -74,11 +75,23 @@ nonisolated struct ColouringOptimiserEngine: ColouringOptimising {
         #endif
 
         let maximumPasses = input.parameters.maximumPasses
+        let targetQuality = input.parameters.targetOptimisationQuality
 
-        while passesCompleted < maximumPasses {
+        // Stop immediately when the input already meets the quality target.
+        var currentQuality = makeQualityReport(
+            segmentation: current,
+            mergesApplied: 0,
+            parameters: input.parameters
+        )
+        if meetsTargetQuality(currentQuality.overallQualityScore, target: targetQuality) {
+            stopReason = .targetQualityReached
+        }
+
+        while stopReason != .targetQualityReached, passesCompleted < maximumPasses {
             let passIndex = passesCompleted + 1
             let regionsAtPassStart = current.regionCount
 
+            // 1. Enrich metrics (Stage 2) then generate merge candidates (Stage 3).
             let enriched = try RegionMetricsEnricher.enrich(
                 labelMap: current.labelMap,
                 regions: current.regions
@@ -116,6 +129,7 @@ nonisolated struct ColouringOptimiserEngine: ColouringOptimising {
                 break
             }
 
+            // 2. Score merge candidates (Stage 4) via the acceptance pipeline.
             let scored = MergeExecutor.scoreAndOrder(
                 candidates: candidates,
                 palette: current.palette,
@@ -157,6 +171,7 @@ nonisolated struct ColouringOptimiserEngine: ColouringOptimising {
                 break
             }
 
+            // 3–5. Apply acceptance, merge accepted regions, rebuild graph (Stages 5–6).
             let passResult = try MergeExecutor.executePass(
                 labelMap: current.labelMap,
                 regions: current.regions,
@@ -170,6 +185,9 @@ nonisolated struct ColouringOptimiserEngine: ColouringOptimising {
             allMerges.append(contentsOf: passResult.decisions)
 
             let regionsAfterPass = passResult.segmentationResult.regionCount
+            let improvementAchieved = regionsAtPassStart - regionsAfterPass
+
+            // 6. Record pass statistics.
             passSummaries.append(
                 OptimisationPassSummary(
                     passIndex: passIndex,
@@ -177,7 +195,8 @@ nonisolated struct ColouringOptimiserEngine: ColouringOptimising {
                     acceptedCandidateCount: acceptedCandidateCount,
                     mergesApplied: passResult.decisions.count,
                     regionsBefore: regionsAtPassStart,
-                    regionsAfter: regionsAfterPass
+                    regionsAfter: regionsAfterPass,
+                    improvementAchieved: improvementAchieved
                 )
             )
 
@@ -194,13 +213,24 @@ nonisolated struct ColouringOptimiserEngine: ColouringOptimising {
             Self.logAcceptancePipelinePass(audit)
             #endif
 
-            if passResult.decisions.isEmpty {
-                stopReason = .noMergesApplied
-                current = passResult.segmentationResult
+            current = passResult.segmentationResult
+            currentQuality = makeQualityReport(
+                segmentation: current,
+                mergesApplied: allMerges.count,
+                parameters: input.parameters
+            )
+
+            // 7. Decide whether another pass is required.
+            if passResult.decisions.isEmpty || improvementAchieved == 0 {
+                // Zero applied merges / zero region reduction ⇒ no further improvement.
+                stopReason = .noFurtherImprovement
                 break
             }
 
-            current = passResult.segmentationResult
+            if meetsTargetQuality(currentQuality.overallQualityScore, target: targetQuality) {
+                stopReason = .targetQualityReached
+                break
+            }
 
             if passesCompleted >= maximumPasses {
                 stopReason = .maximumPassesReached
@@ -234,12 +264,6 @@ nonisolated struct ColouringOptimiserEngine: ColouringOptimising {
             stopReason: stopReason
         )
 
-        let qualityReport = makeQualityReport(
-            segmentation: current,
-            mergesApplied: allMerges.count,
-            parameters: input.parameters
-        )
-
         return ColouringOptimisationResult(
             labelMap: current.labelMap,
             regions: current.regions,
@@ -249,7 +273,7 @@ nonisolated struct ColouringOptimiserEngine: ColouringOptimising {
             quantisedImage: current.quantisedImage,
             statistics: current.statistics,
             optimisationReport: report,
-            qualityReport: qualityReport
+            qualityReport: currentQuality
         )
     }
 
@@ -444,8 +468,10 @@ nonisolated struct ColouringOptimiserEngine: ColouringOptimising {
             )
         } else if stopReason == .noCandidateAboveMinimumScore || stopReason == .noMergeCandidates {
             lines.append("convergence: natural stop — no further accepted merges available")
-        } else if stopReason == .noMergesApplied {
-            lines.append("convergence: pass produced zero executed merges (conflicts/cap)")
+        } else if stopReason == .noMergesApplied || stopReason == .noFurtherImprovement {
+            lines.append("convergence: no further improvement possible this pass")
+        } else if stopReason == .targetQualityReached {
+            lines.append("convergence: target optimisation quality reached")
         }
 
         if totalColourReject >= totalScoreReject {
@@ -519,16 +545,23 @@ nonisolated struct ColouringOptimiserEngine: ColouringOptimising {
               parameters.maximumPasses > 0,
               parameters.minimumMergeScore > 0,
               parameters.minimumMergeScore < 1,
-              parameters.minimumSharedBoundaryPixels > 0
+              parameters.minimumSharedBoundaryPixels > 0,
+              parameters.targetOptimisationQuality >= 0
         else {
             throw ColouringOptimisationError.invalidParameters
         }
     }
 
+    /// Quality-target stopping is enabled when the target is within 0...1 inclusive.
+    private func meetsTargetQuality(_ score: Double, target: Double) -> Bool {
+        target <= 1.0 && score >= target
+    }
+
     // MARK: - Quality Report
 
-    /// Deterministic placeholder quality assessment from the final region map.
-    /// Full automated quality scoring is reserved for a later stage.
+    /// Deterministic quality assessment from the current region map.
+    /// Used by Stage 7 for target-quality stopping; fuller automated quality
+    /// assessment remains reserved for a later stage.
     private func makeQualityReport(
         segmentation: SmartSegmentationResult,
         mergesApplied: Int,

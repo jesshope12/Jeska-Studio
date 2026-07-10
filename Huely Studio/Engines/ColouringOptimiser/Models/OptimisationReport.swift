@@ -21,9 +21,14 @@ nonisolated enum OptimisationStopReason: Sendable, Equatable, CustomStringConver
     /// Candidates existed, but none met `minimumMergeScore` (and colour rules).
     case noCandidateAboveMinimumScore
     /// A pass ran but applied zero merges (e.g. all accepted pairs conflicted).
+    /// Treated as a form of no further improvement.
     case noMergesApplied
     /// `maximumPasses` was reached.
     case maximumPassesReached
+    /// Overall quality score reached `targetOptimisationQuality`.
+    case targetQualityReached
+    /// A pass completed without measurable improvement (zero region reduction).
+    case noFurtherImprovement
 
     var description: String {
         switch self {
@@ -35,6 +40,10 @@ nonisolated enum OptimisationStopReason: Sendable, Equatable, CustomStringConver
             "No merges applied"
         case .maximumPassesReached:
             "Maximum passes reached"
+        case .targetQualityReached:
+            "Target optimisation quality reached"
+        case .noFurtherImprovement:
+            "No further improvement possible"
         }
     }
 }
@@ -53,6 +62,8 @@ nonisolated struct OptimisationPassSummary: Sendable, Equatable {
     let regionsBefore: Int
     /// Region count after this pass completed.
     let regionsAfter: Int
+    /// Regions removed this pass (`regionsBefore - regionsAfter`).
+    let improvementAchieved: Int
 }
 
 /// Summary of optimisation actions performed by Engine 3.

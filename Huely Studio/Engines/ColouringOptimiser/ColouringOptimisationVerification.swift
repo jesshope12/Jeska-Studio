@@ -61,13 +61,16 @@ nonisolated enum ColouringOptimisationVerification {
         try verifyConvergenceStopsNaturally()
         try verifyStopNoMergeCandidates()
         try verifyStopNoCandidateAboveMinimumScore()
-        try verifyStopNoMergesApplied()
+        try verifyStopNoFurtherImprovement()
         try verifyStopMaximumPassesReached()
+        try verifyStopTargetQualityReached()
+        try verifyPassImprovementStatistics()
         try verifyOptimiserDeterminism()
         try verifyRegionCountNeverIncreases()
         try verifyEngine2ImmutabilityAcrossOptimisation()
         try verifyOptimisationReportConsistency()
         try verifyOptimisationCompletesWithinPassLimits()
+        try verifyStableFinalOutput()
         // Stage 8A — pipeline integration
         try verifyFullGenerationPipeline()
         try verifyPreviewUsesOptimisedSegmentation()
@@ -479,6 +482,7 @@ nonisolated enum ColouringOptimisationVerification {
             minimumMergeScore: parameters.minimumMergeScore,
             maximumMergesPerPass: parameters.maximumMergesPerPass,
             maximumPasses: parameters.maximumPasses,
+            targetOptimisationQuality: parameters.targetOptimisationQuality,
             ruleWeights: parameters.ruleWeights
         )
 
@@ -2343,7 +2347,7 @@ nonisolated enum ColouringOptimisationVerification {
         }
     }
 
-    private static func verifyStopNoMergesApplied() throws {
+    private static func verifyStopNoFurtherImprovement() throws {
         // `maximumMergesPerPass: 0` yields accepted candidates but zero applied merges.
         let segmentation = try makeChainSegmentation()
         let parameters = makeParameters(
@@ -2360,12 +2364,13 @@ nonisolated enum ColouringOptimisationVerification {
             )
         )
 
-        guard result.optimisationReport.stopReason == .noMergesApplied,
+        guard result.optimisationReport.stopReason == .noFurtherImprovement,
               result.optimisationReport.passesCompleted == 1,
-              result.optimisationReport.numberOfMergesApplied == 0
+              result.optimisationReport.numberOfMergesApplied == 0,
+              result.optimisationReport.passSummaries.first?.improvementAchieved == 0
         else {
             throw VerificationError.stopReasonMismatch(
-                expected: .noMergesApplied,
+                expected: .noFurtherImprovement,
                 actual: result.optimisationReport.stopReason
             )
         }
@@ -2396,6 +2401,73 @@ nonisolated enum ColouringOptimisationVerification {
                 expected: .maximumPassesReached,
                 actual: result.optimisationReport.stopReason
             )
+        }
+    }
+
+    private static func verifyStopTargetQualityReached() throws {
+        let segmentation = try makeChainSegmentation()
+        // Target 0.0 is always satisfied by the initial quality score.
+        let parameters = makeParameters(
+            basedOn: .classic,
+            maximumPasses: 5,
+            maximumMergesPerPass: 2,
+            minimumMergeScore: 0.40,
+            targetOptimisationQuality: 0.0
+        )
+
+        let result = try ColouringOptimiserEngine().process(
+            ColouringOptimisationInput(
+                segmentationResult: segmentation,
+                parameters: parameters
+            )
+        )
+
+        guard result.optimisationReport.stopReason == .targetQualityReached,
+              result.optimisationReport.passesCompleted == 0,
+              result.optimisationReport.numberOfMergesApplied == 0,
+              result.regionCount == segmentation.regionCount
+        else {
+            throw VerificationError.stopReasonMismatch(
+                expected: .targetQualityReached,
+                actual: result.optimisationReport.stopReason
+            )
+        }
+    }
+
+    private static func verifyPassImprovementStatistics() throws {
+        let segmentation = try makeChainSegmentation()
+        let parameters = makeParameters(
+            basedOn: .classic,
+            maximumPasses: 5,
+            maximumMergesPerPass: 1,
+            minimumMergeScore: 0.40
+        )
+
+        let result = try ColouringOptimiserEngine().process(
+            ColouringOptimisationInput(
+                segmentationResult: segmentation,
+                parameters: parameters
+            )
+        )
+
+        let summaries = result.optimisationReport.passSummaries
+        guard !summaries.isEmpty else {
+            throw VerificationError.optimisationReportInconsistent
+        }
+
+        for summary in summaries {
+            let expectedImprovement = summary.regionsBefore - summary.regionsAfter
+            guard summary.improvementAchieved == expectedImprovement,
+                  summary.improvementAchieved == summary.mergesApplied,
+                  summary.candidateCount >= summary.acceptedCandidateCount,
+                  summary.acceptedCandidateCount >= summary.mergesApplied
+            else {
+                throw VerificationError.passImprovementStatisticsInvalid(
+                    passIndex: summary.passIndex,
+                    improvement: summary.improvementAchieved,
+                    expected: expectedImprovement
+                )
+            }
         }
     }
 
@@ -2548,7 +2620,10 @@ nonisolated enum ColouringOptimisationVerification {
         }
 
         for (index, summary) in report.passSummaries.enumerated() {
-            guard summary.passIndex == index + 1 else {
+            guard summary.passIndex == index + 1,
+                  summary.improvementAchieved == summary.regionsBefore - summary.regionsAfter,
+                  summary.improvementAchieved == summary.mergesApplied
+            else {
                 throw VerificationError.optimisationReportInconsistent
             }
         }
@@ -2577,6 +2652,37 @@ nonisolated enum ColouringOptimisationVerification {
                 completed: result.optimisationReport.passesCompleted,
                 limit: parameters.maximumPasses
             )
+        }
+    }
+
+    private static func verifyStableFinalOutput() throws {
+        let segmentation = try makeChainSegmentation()
+        let parameters = makeParameters(
+            basedOn: .classic,
+            maximumPasses: 8,
+            maximumMergesPerPass: 10,
+            minimumMergeScore: 0.40
+        )
+        let input = ColouringOptimisationInput(
+            segmentationResult: segmentation,
+            parameters: parameters
+        )
+        let engine = ColouringOptimiserEngine()
+
+        let first = try engine.process(input)
+        let second = try engine.process(input)
+
+        // Converged output must be identical across runs and internally consistent.
+        guard first.labelMap.labels == second.labelMap.labels,
+              first.regionCount == second.regionCount,
+              first.regions.map(\.id) == second.regions.map(\.id),
+              first.adjacencyGraph.edges == second.adjacencyGraph.edges,
+              first.optimisationReport.stopReason == second.optimisationReport.stopReason,
+              first.optimisationReport.stopReason != .maximumPassesReached
+                || first.optimisationReport.passesCompleted == parameters.maximumPasses,
+              first.qualityReport.overallQualityScore == second.qualityReport.overallQualityScore
+        else {
+            throw VerificationError.unstableFinalOutput
         }
     }
 
@@ -2809,7 +2915,8 @@ nonisolated enum ColouringOptimisationVerification {
         maximumPasses: Int? = nil,
         maximumMergesPerPass: Int? = nil,
         minimumMergeScore: Double? = nil,
-        minimumPaintablePixels: Int? = nil
+        minimumPaintablePixels: Int? = nil,
+        targetOptimisationQuality: Double? = nil
     ) -> ColouringOptimisationParameters {
         ColouringOptimisationParameters(
             minimumPaintablePixels: minimumPaintablePixels ?? base.minimumPaintablePixels,
@@ -2820,6 +2927,7 @@ nonisolated enum ColouringOptimisationVerification {
             minimumMergeScore: minimumMergeScore ?? base.minimumMergeScore,
             maximumMergesPerPass: maximumMergesPerPass ?? base.maximumMergesPerPass,
             maximumPasses: maximumPasses ?? base.maximumPasses,
+            targetOptimisationQuality: targetOptimisationQuality ?? base.targetOptimisationQuality,
             ruleWeights: base.ruleWeights
         )
     }
@@ -2929,7 +3037,8 @@ nonisolated enum ColouringOptimisationVerification {
                   parameters.maximumMergesPerPass > 0,
                   parameters.maximumPasses > 0,
                   parameters.minimumMergeScore > 0,
-                  parameters.minimumMergeScore < 1
+                  parameters.minimumMergeScore < 1,
+                  parameters.targetOptimisationQuality >= 0
             else {
                 throw VerificationError.invalidParameters(difficulty: difficulty)
             }
@@ -3038,6 +3147,8 @@ nonisolated enum ColouringOptimisationVerification {
         case engine2MutatedByOptimiser
         case optimisationReportInconsistent
         case exceededPassLimit(completed: Int, limit: Int)
+        case passImprovementStatisticsInvalid(passIndex: Int, improvement: Int, expected: Int)
+        case unstableFinalOutput
         case pipelineIntegrationFailed
         case previewNotFromOptimisedSegmentation
         case nonDeterministicPipelineOptimiser
@@ -3180,6 +3291,10 @@ nonisolated enum ColouringOptimisationVerification {
                 "OptimisationReport fields are inconsistent with pass summaries or final result."
             case .exceededPassLimit(let completed, let limit):
                 "Optimisation completed \(completed) passes, exceeding limit \(limit)."
+            case .passImprovementStatisticsInvalid(let passIndex, let improvement, let expected):
+                "Pass \(passIndex) improvementAchieved=\(improvement), expected \(expected)."
+            case .unstableFinalOutput:
+                "Optimisation final output was not stable across identical runs."
             case .pipelineIntegrationFailed:
                 "Engine 1 → Engine 2 → Optimiser → Renderer pipeline failed verification."
             case .previewNotFromOptimisedSegmentation:

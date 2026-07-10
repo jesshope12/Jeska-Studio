@@ -35,6 +35,9 @@ nonisolated struct ColouringOptimisationParameters: Sendable, Equatable {
     let minimumMergeScore: Double
     let maximumMergesPerPass: Int
     let maximumPasses: Int
+    /// Stop when overall quality reaches this score (0...1).
+    /// Values above 1 disable quality-target stopping.
+    let targetOptimisationQuality: Double
     let ruleWeights: MergeRuleWeights
 
     // MARK: - Difficulty Presets
@@ -56,6 +59,7 @@ nonisolated struct ColouringOptimisationParameters: Sendable, Equatable {
         minimumMergeScore: 0.45,
         maximumMergesPerPass: 2_000,
         maximumPasses: 8,
+        targetOptimisationQuality: 1.01,
         ruleWeights: MergeRuleWeights(
             sizeBenefit: 0.30,
             sharedEdgeStrength: 0.20,
@@ -75,6 +79,7 @@ nonisolated struct ColouringOptimisationParameters: Sendable, Equatable {
         minimumMergeScore: 0.55,
         maximumMergesPerPass: 1_000,
         maximumPasses: 5,
+        targetOptimisationQuality: 1.01,
         ruleWeights: MergeRuleWeights(
             sizeBenefit: 0.20,
             sharedEdgeStrength: 0.20,
@@ -94,6 +99,7 @@ nonisolated struct ColouringOptimisationParameters: Sendable, Equatable {
         minimumMergeScore: 0.70,
         maximumMergesPerPass: 500,
         maximumPasses: 2,
+        targetOptimisationQuality: 1.01,
         ruleWeights: MergeRuleWeights(
             sizeBenefit: 0.10,
             sharedEdgeStrength: 0.15,
