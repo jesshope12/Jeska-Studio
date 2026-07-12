@@ -33,6 +33,10 @@ nonisolated struct SimplificationResult: Sendable, Equatable {
     let averageImportance: Double
     let averageCompactness: Double
     let averageNoiseProbability: Double
+    let averageEdgeStrength: Double
+    let averageColourContrast: Double
+    let averageShapeStability: Double
+    let averageNeighbourConsistency: Double
     let highestImportanceRegionID: UInt32?
     let lowestImportanceRegionID: UInt32?
     let highestImportance: Double?
@@ -107,6 +111,10 @@ nonisolated struct SimplificationEngine: Simplifying {
                 averageImportance: 0,
                 averageCompactness: 0,
                 averageNoiseProbability: 0,
+                averageEdgeStrength: 0,
+                averageColourContrast: 0,
+                averageShapeStability: 0,
+                averageNeighbourConsistency: 0,
                 highestImportanceRegionID: nil,
                 lowestImportanceRegionID: nil,
                 highestImportance: nil,
@@ -120,6 +128,14 @@ nonisolated struct SimplificationEngine: Simplifying {
             importances.map(\.compactness).reduce(0, +) / Double(count)
         let averageNoise =
             importances.map(\.noiseProbability).reduce(0, +) / Double(count)
+        let averageEdgeStrength =
+            importances.map(\.edgeStrength).reduce(0, +) / Double(count)
+        let averageColourContrast =
+            importances.map(\.colourContrast).reduce(0, +) / Double(count)
+        let averageShapeStability =
+            importances.map(\.shapeStability).reduce(0, +) / Double(count)
+        let averageNeighbourConsistency =
+            importances.map(\.neighbourConsistency).reduce(0, +) / Double(count)
 
         // Tie-break by ascending region ID for determinism.
         let highest = importances.max { lhs, rhs in
@@ -141,6 +157,10 @@ nonisolated struct SimplificationEngine: Simplifying {
             averageImportance: averageImportance,
             averageCompactness: averageCompactness,
             averageNoiseProbability: averageNoise,
+            averageEdgeStrength: averageEdgeStrength,
+            averageColourContrast: averageColourContrast,
+            averageShapeStability: averageShapeStability,
+            averageNeighbourConsistency: averageNeighbourConsistency,
             highestImportanceRegionID: highest?.regionID,
             lowestImportanceRegionID: lowest?.regionID,
             highestImportance: highest?.visualImportance,

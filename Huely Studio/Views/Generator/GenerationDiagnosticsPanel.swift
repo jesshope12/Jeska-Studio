@@ -126,6 +126,22 @@ struct GenerationDiagnosticsPanel: View {
                     String(format: "%.3f", diagnostics.simplificationAverageImportance)
                 )
                 row(
+                    "Avg edge strength",
+                    String(format: "%.3f", diagnostics.simplificationAverageEdgeStrength)
+                )
+                row(
+                    "Avg contrast",
+                    String(format: "%.3f", diagnostics.simplificationAverageColourContrast)
+                )
+                row(
+                    "Avg shape stability",
+                    String(format: "%.3f", diagnostics.simplificationAverageShapeStability)
+                )
+                row(
+                    "Avg neighbour consistency",
+                    String(format: "%.3f", diagnostics.simplificationAverageNeighbourConsistency)
+                )
+                row(
                     "Avg compactness",
                     String(format: "%.3f", diagnostics.simplificationAverageCompactness)
                 )
@@ -470,6 +486,10 @@ struct GenerationDiagnosticsPanel: View {
         simplificationAverageImportance: 0.612,
         simplificationAverageCompactness: 0.448,
         simplificationAverageNoiseProbability: 0.214,
+        simplificationAverageEdgeStrength: 0.381,
+        simplificationAverageColourContrast: 0.524,
+        simplificationAverageShapeStability: 0.467,
+        simplificationAverageNeighbourConsistency: 0.402,
         simplificationHighestImportanceRegionID: 42,
         simplificationLowestImportanceRegionID: 1803,
         simplificationHighestImportance: 0.941,
@@ -544,6 +564,10 @@ struct GenerationDiagnosticsPanel: View {
                     simplificationAverageImportance: 0.548,
                     simplificationAverageCompactness: 0.512,
                     simplificationAverageNoiseProbability: 0.168,
+                    simplificationAverageEdgeStrength: 0.290,
+                    simplificationAverageColourContrast: 0.410,
+                    simplificationAverageShapeStability: 0.538,
+                    simplificationAverageNeighbourConsistency: 0.355,
                     simplificationHighestImportanceRegionID: 12,
                     simplificationLowestImportanceRegionID: 901,
                     simplificationHighestImportance: 0.902,

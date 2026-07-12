@@ -56,6 +56,13 @@ struct RegionInspectorSnapshot: Equatable, Sendable, Identifiable {
     let mergeScore: Double?
     let parentRegionID: UInt32?
     let absorbedRegionIDs: [UInt32]
+    /// Phase 3.6.1a visual-importance breakdown (nil when analysis unavailable).
+    let visualImportance: Double?
+    let edgeStrength: Double?
+    let colourContrast: Double?
+    let regionSizeScore: Double?
+    let shapeStability: Double?
+    let neighbourConsistency: Double?
 
     var id: UInt32 { regionID }
 }
@@ -65,7 +72,8 @@ enum RegionInspectorSnapshotBuilder {
     static func snapshot(
         regionID: UInt32,
         paletteAssignment: PaletteAssignmentResult,
-        optimisationReport: OptimisationReport?
+        optimisationReport: OptimisationReport?,
+        importanceCache: ImportanceCache? = nil
     ) -> RegionInspectorSnapshot? {
         guard let region = paletteAssignment.regions.first(where: { $0.id == regionID }) else {
             return nil
@@ -74,6 +82,7 @@ enum RegionInspectorSnapshotBuilder {
         let assignment = paletteAssignment.assignments.first(where: { $0.regionID == regionID })
         let placement = paletteAssignment.placements.first(where: { $0.regionID == regionID })
         let mergeInfo = optimisationReport.map { Self.mergeInfo(for: regionID, in: $0) }
+        let importance = importanceCache?.importance(for: regionID)
 
         return RegionInspectorSnapshot(
             regionID: regionID,
@@ -90,7 +99,13 @@ enum RegionInspectorSnapshotBuilder {
             mergePass: mergeInfo?.pass,
             mergeScore: mergeInfo?.score,
             parentRegionID: mergeInfo?.parentRegionID,
-            absorbedRegionIDs: mergeInfo?.absorbedRegionIDs ?? []
+            absorbedRegionIDs: mergeInfo?.absorbedRegionIDs ?? [],
+            visualImportance: importance?.visualImportance,
+            edgeStrength: importance?.edgeStrength,
+            colourContrast: importance?.colourContrast,
+            regionSizeScore: importance?.regionSizeScore,
+            shapeStability: importance?.shapeStability,
+            neighbourConsistency: importance?.neighbourConsistency
         )
     }
 

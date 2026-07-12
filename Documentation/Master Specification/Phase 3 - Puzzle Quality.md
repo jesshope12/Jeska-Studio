@@ -166,6 +166,44 @@ Phase 3.6.1 — Importance-Aware Merge Scoring.
 
 ### Next
 
+Phase 3.6.1a — Improve Visual Importance Analysis.
+
+---
+
+# 3.6.1a Improve Visual Importance Analysis
+
+✓ Complete — Refined composite `visualImportance` model; merge scoring unchanged.
+
+### Delivered
+
+- Weighted composite of Edge Strength, Colour Contrast, Region Size, Shape Stability, Neighbour Consistency
+- Modular `VisualImportanceWeights` (adjustable defaults)
+- Region Inspector per-region component breakdown
+- Diagnostics summary averages for each component + highest / lowest importance
+- `SimplificationVerification` coverage for ranges, determinism, stability, completeness, normalisation
+
+### Behaviour
+
+```
+visualImportance =
+  edgeStrength × w_edge
++ colourContrast × w_contrast
++ regionSize × w_size
++ shapeStability × w_shape
++ neighbourConsistency × w_neighbour
+```
+
+- Tiny / jagged / same-colour fragments score lower
+- Strong outlines, high-contrast separators, and large stable shapes score higher
+- Engine 3 importance-aware merge scoring benefits automatically via improved values
+
+### Constraints
+
+- Improves analysis only — no new merge heuristics, stages, or feature detection
+- Deterministic only — no randomness
+
+### Next
+
 Future phases may introduce remaining Simplification metrics individually.
 
 ---

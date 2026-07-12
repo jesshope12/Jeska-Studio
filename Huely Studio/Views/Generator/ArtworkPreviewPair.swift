@@ -267,6 +267,7 @@ struct ArtworkPreviewPair: View {
 struct RegionInspectorContext {
     let exportResult: ExportResult?
     let optimisationReport: OptimisationReport?
+    let importanceCache: ImportanceCache?
     var selectedRegionID: Binding<UInt32?>
     var options: Binding<RegionInspectorDisplayOptions>
 
@@ -280,7 +281,8 @@ struct RegionInspectorContext {
         return RegionInspectorSnapshotBuilder.snapshot(
             regionID: selectedRegionID,
             paletteAssignment: exportResult.paletteAssignment,
-            optimisationReport: optimisationReport
+            optimisationReport: optimisationReport,
+            importanceCache: importanceCache
         )
     }
 }

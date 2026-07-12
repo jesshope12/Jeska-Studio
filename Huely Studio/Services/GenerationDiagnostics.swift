@@ -86,11 +86,15 @@ struct GenerationDiagnostics: Sendable, Equatable {
     let thinSliverRegionsBefore: Int
     let thinSliverRegionsAfter: Int
 
-    // MARK: - Simplification analysis (Phase 3.6)
+    // MARK: - Simplification analysis (Phase 3.6 / 3.6.1a)
 
     let simplificationAverageImportance: Double
     let simplificationAverageCompactness: Double
     let simplificationAverageNoiseProbability: Double
+    let simplificationAverageEdgeStrength: Double
+    let simplificationAverageColourContrast: Double
+    let simplificationAverageShapeStability: Double
+    let simplificationAverageNeighbourConsistency: Double
     let simplificationHighestImportanceRegionID: UInt32?
     let simplificationLowestImportanceRegionID: UInt32?
     let simplificationHighestImportance: Double?

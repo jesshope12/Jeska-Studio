@@ -88,6 +88,23 @@ struct RegionInspectorPanel: View {
                 }
             }
 
+            if snapshot.visualImportance != nil {
+                section("Visual Importance") {
+                    row(
+                        "Overall score",
+                        formatComponent(snapshot.visualImportance)
+                    )
+                    row("Edge strength", formatComponent(snapshot.edgeStrength))
+                    row("Colour contrast", formatComponent(snapshot.colourContrast))
+                    row("Region size", formatComponent(snapshot.regionSizeScore))
+                    row("Shape stability", formatComponent(snapshot.shapeStability))
+                    row(
+                        "Neighbour consistency",
+                        formatComponent(snapshot.neighbourConsistency)
+                    )
+                }
+            }
+
             if snapshot.mergePass != nil
                 || snapshot.mergeScore != nil
                 || snapshot.parentRegionID != nil
@@ -112,6 +129,11 @@ struct RegionInspectorPanel: View {
                 }
             }
         }
+    }
+
+    private func formatComponent(_ value: Double?) -> String {
+        guard let value else { return "—" }
+        return String(format: "%.3f", value)
     }
 
     private func colourRow(_ snapshot: RegionInspectorSnapshot) -> some View {
@@ -181,7 +203,13 @@ struct RegionInspectorPanel: View {
             mergePass: 2,
             mergeScore: 0.812,
             parentRegionID: nil,
-            absorbedRegionIDs: [18, 21]
+            absorbedRegionIDs: [18, 21],
+            visualImportance: 0.784,
+            edgeStrength: 0.612,
+            colourContrast: 0.705,
+            regionSizeScore: 0.938,
+            shapeStability: 0.721,
+            neighbourConsistency: 0.668
         ),
         options: .constant(.default)
     )

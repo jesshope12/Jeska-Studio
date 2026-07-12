@@ -77,6 +77,7 @@ struct GeneratorWorkspace: View {
                         ? RegionInspectorContext(
                             exportResult: viewModel.exportResult,
                             optimisationReport: viewModel.optimisationResult?.optimisationReport,
+                            importanceCache: viewModel.simplificationResult?.cache,
                             selectedRegionID: $selectedRegionID,
                             options: $regionInspectorOptions
                         )

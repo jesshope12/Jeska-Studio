@@ -25,6 +25,10 @@ nonisolated enum SimplificationVerification {
         case scoringNotDeterministic
         case optimisationFailedWithoutAnalysis
         case scoringUnstableBetweenRuns
+        case missingImportanceComponent(regionID: UInt32, field: String)
+        case visualImportanceNotNormalised(regionID: UInt32, value: Double)
+        case weightSumInvalid(total: Double)
+        case repeatedRunsUnstable
 
         var description: String {
             switch self {
@@ -54,6 +58,14 @@ nonisolated enum SimplificationVerification {
                 "Colouring optimiser must succeed when ImportanceCache is unavailable."
             case .scoringUnstableBetweenRuns:
                 "Importance-aware merge scores must be stable across identical runs."
+            case let .missingImportanceComponent(regionID, field):
+                "Region \(regionID) is missing importance component \(field)."
+            case let .visualImportanceNotNormalised(regionID, value):
+                "Region \(regionID) visualImportance=\(value) is not normalised to 0...1."
+            case let .weightSumInvalid(total):
+                "VisualImportanceWeights.default must sum to 1.0 (got \(total))."
+            case .repeatedRunsUnstable:
+                "Visual importance component scores were unstable across identical runs."
             }
         }
     }
@@ -64,6 +76,10 @@ nonisolated enum SimplificationVerification {
         try verifyNoLabelMutation()
         try verifyMetricRanges()
         try verifyNoDuplicateIdentifiers()
+        try verifyImportanceComponentCoverage()
+        try verifyVisualImportanceNormalised()
+        try verifyComponentScoresDeterministicAndStable()
+        try verifyDefaultWeightSum()
         try verifyImportanceInfluencesMergeScoring()
         try verifyImportanceAwareScoringDeterminism()
         try verifyScoringStableBetweenRuns()
@@ -149,6 +165,13 @@ nonisolated enum SimplificationVerification {
             try assertUnitInterval(importance.visualImportance, regionID: importance.regionID, field: "visualImportance")
             try assertUnitInterval(importance.edgeStrength, regionID: importance.regionID, field: "edgeStrength")
             try assertUnitInterval(importance.colourContrast, regionID: importance.regionID, field: "colourContrast")
+            try assertUnitInterval(importance.regionSizeScore, regionID: importance.regionID, field: "regionSizeScore")
+            try assertUnitInterval(importance.shapeStability, regionID: importance.regionID, field: "shapeStability")
+            try assertUnitInterval(
+                importance.neighbourConsistency,
+                regionID: importance.regionID,
+                field: "neighbourConsistency"
+            )
             try assertUnitInterval(importance.compactness, regionID: importance.regionID, field: "compactness")
             try assertUnitInterval(importance.isolationScore, regionID: importance.regionID, field: "isolationScore")
             try assertUnitInterval(importance.noiseProbability, regionID: importance.regionID, field: "noiseProbability")
@@ -180,6 +203,85 @@ nonisolated enum SimplificationVerification {
                 throw VerificationError.duplicateIdentifier(regionID: id)
             }
             seen.insert(id)
+        }
+    }
+
+    // MARK: - Phase 3.6.1a visual importance components
+
+    /// Every component contributing to visualImportance must be present.
+    private static func verifyImportanceComponentCoverage() throws {
+        let fixture = try makeFixture()
+        let result = try SimplificationEngine().process(
+            SimplificationInput(segmentationResult: fixture)
+        )
+
+        for importance in result.cache.allImportances {
+            // Finite checks double as "present" for non-optional Doubles.
+            let components: [(String, Double)] = [
+                ("edgeStrength", importance.edgeStrength),
+                ("colourContrast", importance.colourContrast),
+                ("regionSizeScore", importance.regionSizeScore),
+                ("shapeStability", importance.shapeStability),
+                ("neighbourConsistency", importance.neighbourConsistency),
+                ("visualImportance", importance.visualImportance),
+            ]
+            for (field, value) in components {
+                guard value.isFinite else {
+                    throw VerificationError.missingImportanceComponent(
+                        regionID: importance.regionID,
+                        field: field
+                    )
+                }
+            }
+
+            let recomputed = RegionImportanceAnalyser.compositeVisualImportance(
+                edgeStrength: importance.edgeStrength,
+                colourContrast: importance.colourContrast,
+                regionSize: importance.regionSizeScore,
+                shapeStability: importance.shapeStability,
+                neighbourConsistency: importance.neighbourConsistency
+            )
+            guard abs(recomputed - importance.visualImportance) < 0.000_001 else {
+                throw VerificationError.metricOutOfRange(
+                    regionID: importance.regionID,
+                    field: "visualImportance recomposite",
+                    value: importance.visualImportance
+                )
+            }
+        }
+    }
+
+    private static func verifyVisualImportanceNormalised() throws {
+        let fixture = try makeFixture()
+        let result = try SimplificationEngine().process(
+            SimplificationInput(segmentationResult: fixture)
+        )
+        for importance in result.cache.allImportances {
+            guard importance.visualImportance >= 0, importance.visualImportance <= 1 else {
+                throw VerificationError.visualImportanceNotNormalised(
+                    regionID: importance.regionID,
+                    value: importance.visualImportance
+                )
+            }
+        }
+    }
+
+    private static func verifyComponentScoresDeterministicAndStable() throws {
+        let fixture = try makeFixture()
+        let engine = SimplificationEngine()
+        var results: [SimplificationResult] = []
+        for _ in 0..<3 {
+            results.append(try engine.process(SimplificationInput(segmentationResult: fixture)))
+        }
+        guard results.allSatisfy({ $0 == results[0] }) else {
+            throw VerificationError.repeatedRunsUnstable
+        }
+    }
+
+    private static func verifyDefaultWeightSum() throws {
+        let total = VisualImportanceWeights.default.total
+        guard abs(total - 1.0) < 0.000_1 else {
+            throw VerificationError.weightSumInvalid(total: total)
         }
     }
 
@@ -364,6 +466,9 @@ nonisolated enum SimplificationVerification {
             visualImportance: visualImportance,
             edgeStrength: 0.5,
             colourContrast: 0.5,
+            regionSizeScore: 0.5,
+            shapeStability: 0.5,
+            neighbourConsistency: 0.5,
             compactness: 0.5,
             elongation: 1.0,
             perimeterAreaRatio: 1.0,
