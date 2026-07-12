@@ -17,6 +17,7 @@ nonisolated enum SmartSegmentationVerification {
         try verifyTwoRegionSplit()
         try verifyAdjacencyGraph()
         try verifyPaletteAlignedComponents()
+        try SegmentationPipelineVerification.run()
     }
 
     private static func verifyTwoRegionSplit() throws {

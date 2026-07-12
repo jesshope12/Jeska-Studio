@@ -2567,7 +2567,8 @@ nonisolated enum ColouringOptimisationVerification {
         }
 
         let noiseMerges = report.paintabilityPipeline.noiseRemoval.mergesPerformed
-        let totalMerges = report.numberOfMergesApplied + noiseMerges
+        let shapeMerges = report.paintabilityPipeline.shapeRecoveryReport.regionsMerged
+        let totalMerges = report.numberOfMergesApplied + noiseMerges + shapeMerges
         guard totalMerges == (report.regionsBefore - report.regionsAfter) else {
             throw VerificationError.regionCountMergeMismatch(
                 merges: totalMerges,
@@ -2627,6 +2628,7 @@ nonisolated enum ColouringOptimisationVerification {
         let report = result.optimisationReport
         let summaryMerges = report.passSummaries.reduce(0) { $0 + $1.mergesApplied }
         let noiseMerges = report.paintabilityPipeline.noiseRemoval.mergesPerformed
+        let shapeMerges = report.paintabilityPipeline.shapeRecoveryReport.regionsMerged
 
         guard report.passesCompleted == report.passSummaries.count,
               report.numberOfMergesApplied == summaryMerges,
@@ -2635,7 +2637,7 @@ nonisolated enum ColouringOptimisationVerification {
               report.regionsAfter == result.regionCount,
               result.qualityReport.regionCount == result.regionCount,
               result.qualityReport.numberOfMergesApplied
-                == report.numberOfMergesApplied + noiseMerges
+                == report.numberOfMergesApplied + noiseMerges + shapeMerges
         else {
             throw VerificationError.optimisationReportInconsistent
         }

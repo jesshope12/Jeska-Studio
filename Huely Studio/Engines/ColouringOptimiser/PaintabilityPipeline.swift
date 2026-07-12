@@ -66,6 +66,8 @@ nonisolated struct PaintabilityPipelineReport: Sendable, Equatable {
     let totalSeconds: TimeInterval
     /// Phase 4.1 noise-removal metrics (empty when no removals / not run).
     let noiseRemoval: NoiseRemovalReport
+    /// Phase 4.2 shape-recovery metrics (empty when no recoveries / not run).
+    let shapeRecoveryReport: ShapeRecoveryReport
 
     static let empty = PaintabilityPipelineReport(
         executions: PaintabilityPipelineStage.allCases.map { stage in
@@ -77,7 +79,8 @@ nonisolated struct PaintabilityPipelineReport: Sendable, Equatable {
             )
         },
         totalSeconds: 0,
-        noiseRemoval: .empty
+        noiseRemoval: .empty,
+        shapeRecoveryReport: .empty
     )
 
     var noiseRemovalExecution: PaintabilityPassExecution {
@@ -117,7 +120,17 @@ nonisolated struct PaintabilityPipelineReport: Sendable, Equatable {
         PaintabilityPipelineReport(
             executions: executions,
             totalSeconds: totalSeconds,
-            noiseRemoval: noiseRemoval
+            noiseRemoval: noiseRemoval,
+            shapeRecoveryReport: shapeRecoveryReport
+        )
+    }
+
+    func replacingShapeRecovery(_ shapeRecoveryReport: ShapeRecoveryReport) -> PaintabilityPipelineReport {
+        PaintabilityPipelineReport(
+            executions: executions,
+            totalSeconds: totalSeconds,
+            noiseRemoval: noiseRemoval,
+            shapeRecoveryReport: shapeRecoveryReport
         )
     }
 }
@@ -125,8 +138,8 @@ nonisolated struct PaintabilityPipelineReport: Sendable, Equatable {
 /// Phase 4 — owns paintability pass execution order.
 ///
 /// Runs Noise Removal → Shape Recovery → Paintability → Difficulty Adjustment
-/// exactly once each. Phase 4.1 activates Noise Removal; later passes remain
-/// identity transforms.
+/// exactly once each. Phase 4.1 activates Noise Removal; Phase 4.2 activates
+/// Shape Recovery. Later passes remain identity transforms.
 nonisolated enum PaintabilityPipeline {
     /// Executes every paintability pass once in deterministic order.
     static func run(state: PaintabilityPipelineState) throws -> PaintabilityPipelineState {
@@ -146,6 +159,7 @@ nonisolated enum PaintabilityPipeline {
         var executions: [PaintabilityPassExecution] = []
         executions.reserveCapacity(passes.count)
         var noiseRemovalReport = NoiseRemovalReport.empty
+        var shapeRecoveryReport = ShapeRecoveryReport.empty
 
         for (stage, pass) in passes {
             let measured = try PipelineProfiler.measure {
@@ -158,6 +172,15 @@ nonisolated enum PaintabilityPipeline {
                 let produced = current.report.paintabilityPipeline.noiseRemoval
                 noiseRemovalReport = NoiseRemovalReport.make(
                     candidatesFound: produced.candidatesFound,
+                    records: produced.records,
+                    executionSeconds: measured.seconds
+                )
+            }
+
+            if stage == .shapeRecovery {
+                let produced = current.report.paintabilityPipeline.shapeRecoveryReport
+                shapeRecoveryReport = ShapeRecoveryReport.make(
+                    candidatesAnalysed: produced.candidatesAnalysed,
                     records: produced.records,
                     executionSeconds: measured.seconds
                 )
@@ -177,7 +200,8 @@ nonisolated enum PaintabilityPipeline {
         let pipelineReport = PaintabilityPipelineReport(
             executions: executions,
             totalSeconds: totalSeconds,
-            noiseRemoval: noiseRemovalReport
+            noiseRemoval: noiseRemovalReport,
+            shapeRecoveryReport: shapeRecoveryReport
         )
         current.report = current.report.replacingPaintabilityPipeline(pipelineReport)
         return current

@@ -512,6 +512,13 @@ final class GeneratorViewModel {
                         colourCompatibilityPerceptualCategories: report.colourCompatibilityCalibration.perceptualSnapshot.categoryCounts,
                         colourCompatibilityLegacyHistogram: report.colourCompatibilityCalibration.legacySnapshot.histogram,
                         colourCompatibilityPerceptualHistogram: report.colourCompatibilityCalibration.perceptualSnapshot.histogram,
+                        segmentationTextureSimplificationExecuted: segmentation.paintabilitySegmentationPipeline.textureSimplification.executed,
+                        segmentationTextureSimplificationSeconds: segmentation.paintabilitySegmentationPipeline.textureSimplification.seconds,
+                        segmentationPaintabilityGroupingExecuted: segmentation.paintabilitySegmentationPipeline.paintabilityGrouping.executed,
+                        segmentationPaintabilityGroupingSeconds: segmentation.paintabilitySegmentationPipeline.paintabilityGrouping.seconds,
+                        segmentationSilhouetteProtectionExecuted: segmentation.paintabilitySegmentationPipeline.silhouetteProtection.executed,
+                        segmentationSilhouetteProtectionSeconds: segmentation.paintabilitySegmentationPipeline.silhouetteProtection.seconds,
+                        segmentationPipelineTotalSeconds: segmentation.paintabilitySegmentationPipeline.totalSeconds,
                         paintabilityNoiseRemovalExecuted: report.paintabilityPipeline.noiseRemovalExecution.executed,
                         paintabilityNoiseRemovalSeconds: report.paintabilityPipeline.noiseRemovalExecution.seconds,
                         paintabilityNoiseCandidatesFound: report.paintabilityPipeline.noiseRemoval.candidatesFound,
@@ -521,6 +528,13 @@ final class GeneratorViewModel {
                         paintabilityNoiseSmallestRemoved: report.paintabilityPipeline.noiseRemoval.smallestRemovedRegion,
                         paintabilityShapeRecoveryExecuted: report.paintabilityPipeline.shapeRecovery.executed,
                         paintabilityShapeRecoverySeconds: report.paintabilityPipeline.shapeRecovery.seconds,
+                        paintabilityShapeCandidatesAnalysed: report.paintabilityPipeline.shapeRecoveryReport.candidatesAnalysed,
+                        paintabilityShapeRegionsMerged: report.paintabilityPipeline.shapeRecoveryReport.regionsMerged,
+                        paintabilityShapeAverageRecoveredSize: report.paintabilityPipeline.shapeRecoveryReport.averageRecoveredRegionSize,
+                        paintabilityShapeInteriorFragmentsRemoved: report.paintabilityPipeline.shapeRecoveryReport.interiorFragmentsRemoved,
+                        paintabilityShapeLargestRecovered: report.paintabilityPipeline.shapeRecoveryReport.largestRecoveredRegion,
+                        paintabilityShapeAverageCompatibility: report.paintabilityPipeline.shapeRecoveryReport.averageCompatibility,
+                        paintabilityShapeAverageImportancePenalty: report.paintabilityPipeline.shapeRecoveryReport.averageImportancePenalty,
                         paintabilityPassExecuted: report.paintabilityPipeline.paintability.executed,
                         paintabilityPassSeconds: report.paintabilityPipeline.paintability.seconds,
                         paintabilityDifficultyAdjustmentExecuted: report.paintabilityPipeline.difficultyAdjustment.executed,
@@ -647,7 +661,8 @@ final class GeneratorViewModel {
         Importance scoring: avg penalty \(String(format: "%.4f", diagnostics.importanceAveragePenalty)) · rejected \(diagnostics.mergesRejectedDueToImportance) · accepted high \(diagnostics.mergesAcceptedDespiteHighImportance)
         Merge Decision Audit: analysed \(diagnostics.mergeDecisionCandidatesAnalysed) · accepted \(diagnostics.mergeDecisionAccepted) · rejected \(diagnostics.mergeDecisionRejected) · rate \(String(format: "%.1f%%", diagnostics.mergeDecisionAcceptanceRate))
         Colour Compatibility: \(diagnostics.colourCompatibilityStrategy.displayName) · avg \(String(format: "%.3f", diagnostics.colourCompatibilityAverage)) · RGB Δ avg \(String(format: "%.1f", diagnostics.colourCompatibilityAverageRGBDistance)) · legacy avg \(String(format: "%.3f", diagnostics.colourCompatibilityLegacyAverage)) · perceptual avg \(String(format: "%.3f", diagnostics.colourCompatibilityPerceptualAverage))
-        Paintability Pipeline: noise \(diagnostics.paintabilityNoiseRemovalExecuted ? "✓" : "–") \(GenerationDiagnostics.formatSeconds(diagnostics.paintabilityNoiseRemovalSeconds)) · candidates \(diagnostics.paintabilityNoiseCandidatesFound) · merges \(diagnostics.paintabilityNoiseMergesPerformed) · shape \(diagnostics.paintabilityShapeRecoveryExecuted ? "✓" : "–") \(GenerationDiagnostics.formatSeconds(diagnostics.paintabilityShapeRecoverySeconds)) · paint \(diagnostics.paintabilityPassExecuted ? "✓" : "–") \(GenerationDiagnostics.formatSeconds(diagnostics.paintabilityPassSeconds)) · difficulty \(diagnostics.paintabilityDifficultyAdjustmentExecuted ? "✓" : "–") \(GenerationDiagnostics.formatSeconds(diagnostics.paintabilityDifficultyAdjustmentSeconds)) · total \(GenerationDiagnostics.formatSeconds(diagnostics.paintabilityPipelineTotalSeconds))
+        Segmentation Pipeline: texture \(diagnostics.segmentationTextureSimplificationExecuted ? "✓" : "–") \(GenerationDiagnostics.formatSeconds(diagnostics.segmentationTextureSimplificationSeconds)) · group \(diagnostics.segmentationPaintabilityGroupingExecuted ? "✓" : "–") \(GenerationDiagnostics.formatSeconds(diagnostics.segmentationPaintabilityGroupingSeconds)) · silhouette \(diagnostics.segmentationSilhouetteProtectionExecuted ? "✓" : "–") \(GenerationDiagnostics.formatSeconds(diagnostics.segmentationSilhouetteProtectionSeconds)) · total \(GenerationDiagnostics.formatSeconds(diagnostics.segmentationPipelineTotalSeconds))
+        Paintability Pipeline: noise \(diagnostics.paintabilityNoiseRemovalExecuted ? "✓" : "–") \(GenerationDiagnostics.formatSeconds(diagnostics.paintabilityNoiseRemovalSeconds)) · candidates \(diagnostics.paintabilityNoiseCandidatesFound) · merges \(diagnostics.paintabilityNoiseMergesPerformed) · shape \(diagnostics.paintabilityShapeRecoveryExecuted ? "✓" : "–") \(GenerationDiagnostics.formatSeconds(diagnostics.paintabilityShapeRecoverySeconds)) · candidates \(diagnostics.paintabilityShapeCandidatesAnalysed) · merges \(diagnostics.paintabilityShapeRegionsMerged) · paint \(diagnostics.paintabilityPassExecuted ? "✓" : "–") \(GenerationDiagnostics.formatSeconds(diagnostics.paintabilityPassSeconds)) · difficulty \(diagnostics.paintabilityDifficultyAdjustmentExecuted ? "✓" : "–") \(GenerationDiagnostics.formatSeconds(diagnostics.paintabilityDifficultyAdjustmentSeconds)) · total \(GenerationDiagnostics.formatSeconds(diagnostics.paintabilityPipelineTotalSeconds))
         Palette: \(diagnostics.finalPaletteSize) · Labels: \(diagnostics.labelCount) · Export: \(GenerationDiagnostics.formatBytes(diagnostics.exportPackageByteCount))
         """
     }

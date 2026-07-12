@@ -100,6 +100,14 @@ struct RegionInspectorSnapshot: Equatable, Sendable, Identifiable {
     let noiseRemovalVisualImportance: Double?
     /// Noise regions absorbed into this survivor (Phase 4.1).
     let absorbedNoiseRegionIDs: [UInt32]
+    /// Phase 4.2 shape-recovery info when this region was absorbed.
+    let recoveredByShapeRecovery: Bool
+    let shapeRecoveryMergeTargetID: UInt32?
+    let shapeRecoveryReason: String?
+    let shapeRecoveryColourCompatibility: Double?
+    let shapeRecoveryVisualImportance: Double?
+    /// Interior fragments recovered into this survivor (Phase 4.2).
+    let absorbedShapeRecoveryRegionIDs: [UInt32]
 
     var id: UInt32 { regionID }
 }
@@ -125,6 +133,9 @@ enum RegionInspectorSnapshotBuilder {
         } ?? []
         let noiseInfo = optimisationReport.map {
             Self.noiseRemovalInfo(for: regionID, in: $0)
+        }
+        let shapeInfo = optimisationReport.map {
+            Self.shapeRecoveryInfo(for: regionID, in: $0)
         }
 
         return RegionInspectorSnapshot(
@@ -156,7 +167,14 @@ enum RegionInspectorSnapshotBuilder {
             noiseRemovalColourCompatibility: noiseInfo?.colourCompatibility,
             noiseRemovalVisualImportance: noiseInfo?.visualImportance
                 ?? importance?.visualImportance,
-            absorbedNoiseRegionIDs: noiseInfo?.absorbedNoiseIDs ?? []
+            absorbedNoiseRegionIDs: noiseInfo?.absorbedNoiseIDs ?? [],
+            recoveredByShapeRecovery: shapeInfo?.recovered ?? false,
+            shapeRecoveryMergeTargetID: shapeInfo?.mergeTargetID,
+            shapeRecoveryReason: shapeInfo?.reason,
+            shapeRecoveryColourCompatibility: shapeInfo?.colourCompatibility,
+            shapeRecoveryVisualImportance: shapeInfo?.visualImportance
+                ?? importance?.visualImportance,
+            absorbedShapeRecoveryRegionIDs: shapeInfo?.absorbedIDs ?? []
         )
     }
 
@@ -183,6 +201,32 @@ enum RegionInspectorSnapshotBuilder {
             )
         }
         let absorbed = noise.recordsAbsorbing(into: regionID).map(\.removedRegionID).sorted()
+        return (false, nil, nil, nil, nil, absorbed)
+    }
+
+    private static func shapeRecoveryInfo(
+        for regionID: UInt32,
+        in report: OptimisationReport
+    ) -> (
+        recovered: Bool,
+        mergeTargetID: UInt32?,
+        reason: String?,
+        colourCompatibility: Double?,
+        visualImportance: Double?,
+        absorbedIDs: [UInt32]
+    ) {
+        let shape = report.paintabilityPipeline.shapeRecoveryReport
+        if let record = shape.record(forRemovedRegionID: regionID) {
+            return (
+                true,
+                record.mergeTargetID,
+                record.reason.description,
+                record.colourCompatibility,
+                record.visualImportance,
+                []
+            )
+        }
+        let absorbed = shape.recordsAbsorbing(into: regionID).map(\.removedRegionID).sorted()
         return (false, nil, nil, nil, nil, absorbed)
     }
 

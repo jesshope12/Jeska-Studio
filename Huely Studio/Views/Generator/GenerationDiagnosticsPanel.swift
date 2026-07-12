@@ -408,6 +408,28 @@ struct GenerationDiagnosticsPanel: View {
                 }
             }
 
+            section("Segmentation Pipeline") {
+                paintabilityPassRows(
+                    title: "Texture Simplification",
+                    executed: diagnostics.segmentationTextureSimplificationExecuted,
+                    seconds: diagnostics.segmentationTextureSimplificationSeconds
+                )
+                paintabilityPassRows(
+                    title: "Paintability Grouping",
+                    executed: diagnostics.segmentationPaintabilityGroupingExecuted,
+                    seconds: diagnostics.segmentationPaintabilityGroupingSeconds
+                )
+                paintabilityPassRows(
+                    title: "Silhouette Protection",
+                    executed: diagnostics.segmentationSilhouetteProtectionExecuted,
+                    seconds: diagnostics.segmentationSilhouetteProtectionSeconds
+                )
+                row(
+                    "Total Pipeline Time",
+                    GenerationDiagnostics.formatSeconds(diagnostics.segmentationPipelineTotalSeconds)
+                )
+            }
+
             section("Paintability Pipeline") {
                 paintabilityPassRows(
                     title: "Noise Removal",
@@ -438,6 +460,38 @@ struct GenerationDiagnosticsPanel: View {
                     title: "Shape Recovery",
                     executed: diagnostics.paintabilityShapeRecoveryExecuted,
                     seconds: diagnostics.paintabilityShapeRecoverySeconds
+                )
+                row("Shape candidates analysed", "\(diagnostics.paintabilityShapeCandidatesAnalysed)")
+                row("Shape regions merged", "\(diagnostics.paintabilityShapeRegionsMerged)")
+                row(
+                    "Avg recovered region size",
+                    diagnostics.paintabilityShapeRegionsMerged > 0
+                        ? String(format: "%.1f px", diagnostics.paintabilityShapeAverageRecoveredSize)
+                        : "—"
+                )
+                row(
+                    "Interior fragments removed",
+                    diagnostics.paintabilityShapeRegionsMerged > 0
+                        ? "\(diagnostics.paintabilityShapeInteriorFragmentsRemoved)"
+                        : "—"
+                )
+                row(
+                    "Largest recovered region",
+                    diagnostics.paintabilityShapeRegionsMerged > 0
+                        ? "\(diagnostics.paintabilityShapeLargestRecovered) px"
+                        : "—"
+                )
+                row(
+                    "Avg compatibility",
+                    diagnostics.paintabilityShapeRegionsMerged > 0
+                        ? String(format: "%.4f", diagnostics.paintabilityShapeAverageCompatibility)
+                        : "—"
+                )
+                row(
+                    "Avg importance penalty",
+                    diagnostics.paintabilityShapeRegionsMerged > 0
+                        ? String(format: "%.4f", diagnostics.paintabilityShapeAverageImportancePenalty)
+                        : "—"
                 )
                 paintabilityPassRows(
                     title: "Paintability",
@@ -876,6 +930,13 @@ struct GenerationDiagnosticsPanel: View {
             ColourCompatibilityHistogramBand(lowerBound: 0.10, upperBound: 0.20, totalCount: 1800, acceptedCount: 0, rejectedCount: 1800),
             ColourCompatibilityHistogramBand(lowerBound: 0.00, upperBound: 0.10, totalCount: 5000, acceptedCount: 0, rejectedCount: 5000),
         ],
+        segmentationTextureSimplificationExecuted: true,
+        segmentationTextureSimplificationSeconds: 0.001,
+        segmentationPaintabilityGroupingExecuted: true,
+        segmentationPaintabilityGroupingSeconds: 0.001,
+        segmentationSilhouetteProtectionExecuted: true,
+        segmentationSilhouetteProtectionSeconds: 0.001,
+        segmentationPipelineTotalSeconds: 0.003,
         paintabilityNoiseRemovalExecuted: true,
         paintabilityNoiseRemovalSeconds: 0.001,
         paintabilityNoiseCandidatesFound: 48,
@@ -885,6 +946,13 @@ struct GenerationDiagnosticsPanel: View {
         paintabilityNoiseSmallestRemoved: 1,
         paintabilityShapeRecoveryExecuted: true,
         paintabilityShapeRecoverySeconds: 0.001,
+        paintabilityShapeCandidatesAnalysed: 64,
+        paintabilityShapeRegionsMerged: 41,
+        paintabilityShapeAverageRecoveredSize: 186.4,
+        paintabilityShapeInteriorFragmentsRemoved: 41,
+        paintabilityShapeLargestRecovered: 920,
+        paintabilityShapeAverageCompatibility: 0.812,
+        paintabilityShapeAverageImportancePenalty: 0.214,
         paintabilityPassExecuted: true,
         paintabilityPassSeconds: 0.001,
         paintabilityDifficultyAdjustmentExecuted: true,
@@ -1031,6 +1099,13 @@ struct GenerationDiagnosticsPanel: View {
                     colourCompatibilityPerceptualCategories: ColourCompatibilityStatistics.empty.categoryCounts,
                     colourCompatibilityLegacyHistogram: ColourCompatibilityStatistics.empty.histogram,
                     colourCompatibilityPerceptualHistogram: ColourCompatibilityStatistics.empty.histogram,
+                    segmentationTextureSimplificationExecuted: true,
+                    segmentationTextureSimplificationSeconds: 0.001,
+                    segmentationPaintabilityGroupingExecuted: true,
+                    segmentationPaintabilityGroupingSeconds: 0.001,
+                    segmentationSilhouetteProtectionExecuted: true,
+                    segmentationSilhouetteProtectionSeconds: 0.001,
+                    segmentationPipelineTotalSeconds: 0.003,
                     paintabilityNoiseRemovalExecuted: true,
                     paintabilityNoiseRemovalSeconds: 0.001,
                     paintabilityNoiseCandidatesFound: 22,
@@ -1040,6 +1115,13 @@ struct GenerationDiagnosticsPanel: View {
                     paintabilityNoiseSmallestRemoved: 1,
                     paintabilityShapeRecoveryExecuted: true,
                     paintabilityShapeRecoverySeconds: 0.001,
+                    paintabilityShapeCandidatesAnalysed: 28,
+                    paintabilityShapeRegionsMerged: 19,
+                    paintabilityShapeAverageRecoveredSize: 142.0,
+                    paintabilityShapeInteriorFragmentsRemoved: 19,
+                    paintabilityShapeLargestRecovered: 640,
+                    paintabilityShapeAverageCompatibility: 0.790,
+                    paintabilityShapeAverageImportancePenalty: 0.188,
                     paintabilityPassExecuted: true,
                     paintabilityPassSeconds: 0.001,
                     paintabilityDifficultyAdjustmentExecuted: true,

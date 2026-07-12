@@ -149,6 +149,16 @@ struct GenerationDiagnostics: Sendable, Equatable {
     let colourCompatibilityLegacyHistogram: [ColourCompatibilityHistogramBand]
     let colourCompatibilityPerceptualHistogram: [ColourCompatibilityHistogramBand]
 
+    // MARK: - Segmentation Pipeline (Phase 5.0)
+
+    let segmentationTextureSimplificationExecuted: Bool
+    let segmentationTextureSimplificationSeconds: TimeInterval
+    let segmentationPaintabilityGroupingExecuted: Bool
+    let segmentationPaintabilityGroupingSeconds: TimeInterval
+    let segmentationSilhouetteProtectionExecuted: Bool
+    let segmentationSilhouetteProtectionSeconds: TimeInterval
+    let segmentationPipelineTotalSeconds: TimeInterval
+
     // MARK: - Paintability Pipeline (Phase 4.0)
 
     let paintabilityNoiseRemovalExecuted: Bool
@@ -160,6 +170,13 @@ struct GenerationDiagnostics: Sendable, Equatable {
     let paintabilityNoiseSmallestRemoved: Int
     let paintabilityShapeRecoveryExecuted: Bool
     let paintabilityShapeRecoverySeconds: TimeInterval
+    let paintabilityShapeCandidatesAnalysed: Int
+    let paintabilityShapeRegionsMerged: Int
+    let paintabilityShapeAverageRecoveredSize: Double
+    let paintabilityShapeInteriorFragmentsRemoved: Int
+    let paintabilityShapeLargestRecovered: Int
+    let paintabilityShapeAverageCompatibility: Double
+    let paintabilityShapeAverageImportancePenalty: Double
     let paintabilityPassExecuted: Bool
     let paintabilityPassSeconds: TimeInterval
     let paintabilityDifficultyAdjustmentExecuted: Bool

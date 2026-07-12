@@ -378,7 +378,8 @@ nonisolated struct ColouringOptimiserEngine: ColouringOptimising {
                 statistics: pipelineState.statistics
             ),
             mergesApplied: pipelineState.report.numberOfMergesApplied
-                + pipelineState.report.paintabilityPipeline.noiseRemoval.mergesPerformed,
+                + pipelineState.report.paintabilityPipeline.noiseRemoval.mergesPerformed
+                + pipelineState.report.paintabilityPipeline.shapeRecoveryReport.regionsMerged,
             parameters: input.parameters
         )
 

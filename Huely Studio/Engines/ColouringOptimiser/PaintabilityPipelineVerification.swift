@@ -10,11 +10,11 @@ import Foundation
 
 #if DEBUG
 
-/// Phase 4.0 / 4.1 verification for the paintability pipeline scaffold.
+/// Phase 4.0 / 4.1 / 4.2 verification for the paintability pipeline.
 ///
-/// Confirms pass execution order and that inactive passes remain identity
-/// transforms. Noise Removal behavioural checks live in
-/// `NoiseRemovalVerification`.
+/// Confirms pass execution order. Noise Removal and Shape Recovery behavioural
+/// checks live in their dedicated verification types. Remaining passes stay
+/// identity transforms.
 nonisolated enum PaintabilityPipelineVerification {
     enum VerificationError: Error, CustomStringConvertible {
         case passDidNotExecute(stage: PaintabilityPipelineStage)
@@ -56,6 +56,7 @@ nonisolated enum PaintabilityPipelineVerification {
         try verifyTotalEqualsSumOfPassTimes()
         try verifyEngineRunsPipeline()
         try NoiseRemovalVerification.run()
+        try ShapeRecoveryVerification.run()
     }
 
     // MARK: - Suite
@@ -101,7 +102,6 @@ nonisolated enum PaintabilityPipelineVerification {
     private static func verifyIdentityPassesDoNotMutate() throws {
         let state = try makeSampleState()
         let identityPasses: [(PaintabilityPipelineStage, any PaintabilityOptimisationPass)] = [
-            (.shapeRecovery, ShapeRecoveryPass()),
             (.paintability, PaintabilityPass()),
             (.difficultyAdjustment, DifficultyAdjustmentPass()),
         ]
@@ -125,6 +125,8 @@ nonisolated enum PaintabilityPipelineVerification {
               first.regionCount == second.regionCount,
               first.report.paintabilityPipeline.noiseRemoval.records
                 == second.report.paintabilityPipeline.noiseRemoval.records,
+              first.report.paintabilityPipeline.shapeRecoveryReport.records
+                == second.report.paintabilityPipeline.shapeRecoveryReport.records,
               first.report.paintabilityPipeline.executions.map(\.stage)
                 == second.report.paintabilityPipeline.executions.map(\.stage)
         else {

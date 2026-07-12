@@ -8,6 +8,9 @@
 import Foundation
 
 /// Engine 2 implementation — palette-aligned connected component labelling.
+///
+/// Flow: Connected Components → PaintabilitySegmentationPipeline → Region Graph.
+/// Phase 5.0 keeps the paintability segmentation passes as identity transforms.
 nonisolated struct ConnectedComponentSmartSegmentationEngine: SmartSegmentationEngine {
     func process(_ input: SmartSegmentationInput) throws -> SmartSegmentationResult {
         let (paletteIndexMap, width, height) = try PixelClassifier.classify(
@@ -22,21 +25,31 @@ nonisolated struct ConnectedComponentSmartSegmentationEngine: SmartSegmentationE
             connectivity: input.parameters.connectivity
         )
 
+        let pipelineState = try PaintabilitySegmentationPipeline.run(
+            state: PaintabilitySegmentationState(
+                labelling: labelling,
+                palette: input.palette,
+                quantisedImage: input.quantisedImage,
+                parameters: input.parameters
+            )
+        )
+
         let (adjacencyGraph, regions) = RegionAdjacencyGraphBuilder.build(
-            labelMap: labelling.labelMap,
-            regions: labelling.regions
+            labelMap: pipelineState.labelMap,
+            regions: pipelineState.regions
         )
 
         let statistics = makeStatistics(from: regions)
 
         return SmartSegmentationResult(
-            labelMap: labelling.labelMap,
+            labelMap: pipelineState.labelMap,
             regions: regions,
-            regionCount: labelling.regionCount,
+            regionCount: pipelineState.regionCount,
             adjacencyGraph: adjacencyGraph,
             palette: input.palette,
             quantisedImage: input.quantisedImage,
-            statistics: statistics
+            statistics: statistics,
+            paintabilitySegmentationPipeline: pipelineState.report
         )
     }
 

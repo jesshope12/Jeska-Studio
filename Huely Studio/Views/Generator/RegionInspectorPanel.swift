@@ -140,6 +140,41 @@ struct RegionInspectorPanel: View {
                 }
             }
 
+            if snapshot.recoveredByShapeRecovery
+                || snapshot.shapeRecoveryMergeTargetID != nil
+                || !snapshot.absorbedShapeRecoveryRegionIDs.isEmpty
+            {
+                section("Shape Recovery") {
+                    if snapshot.recoveredByShapeRecovery {
+                        row("Status", "Recovered by Shape Recovery")
+                    }
+                    if let target = snapshot.shapeRecoveryMergeTargetID {
+                        row("Merge target", "#\(target)")
+                    }
+                    if let reason = snapshot.shapeRecoveryReason {
+                        row("Recovery reason", reason)
+                    }
+                    if let compatibility = snapshot.shapeRecoveryColourCompatibility {
+                        row(
+                            "Compatibility",
+                            String(format: "%.4f", compatibility)
+                        )
+                    }
+                    if let importance = snapshot.shapeRecoveryVisualImportance {
+                        row(
+                            "Importance",
+                            String(format: "%.3f", importance)
+                        )
+                    }
+                    if !snapshot.absorbedShapeRecoveryRegionIDs.isEmpty {
+                        row(
+                            "Absorbed fragments",
+                            snapshot.absorbedShapeRecoveryRegionIDs.map(String.init).joined(separator: ", ")
+                        )
+                    }
+                }
+            }
+
             if snapshot.mergePass != nil
                 || snapshot.mergeScore != nil
                 || snapshot.parentRegionID != nil
@@ -393,7 +428,13 @@ struct RegionInspectorPanel: View {
             noiseRemovalReason: nil,
             noiseRemovalColourCompatibility: nil,
             noiseRemovalVisualImportance: 0.784,
-            absorbedNoiseRegionIDs: [91, 94]
+            absorbedNoiseRegionIDs: [91, 94],
+            recoveredByShapeRecovery: true,
+            shapeRecoveryMergeTargetID: 12,
+            shapeRecoveryReason: "Enclosed interior fragment",
+            shapeRecoveryColourCompatibility: 0.864,
+            shapeRecoveryVisualImportance: 0.214,
+            absorbedShapeRecoveryRegionIDs: []
         ),
         options: .constant(.default)
     )
