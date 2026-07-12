@@ -61,6 +61,8 @@ nonisolated struct PaintabilitySegmentationPassExecution: Sendable, Equatable {
 nonisolated struct PaintabilitySegmentationPipelineReport: Sendable, Equatable {
     let executions: [PaintabilitySegmentationPassExecution]
     let totalSeconds: TimeInterval
+    /// Phase 5.1 texture-simplification metrics (empty when no removals / not run).
+    let textureSimplificationReport: TextureSimplificationReport
 
     static let empty = PaintabilitySegmentationPipelineReport(
         executions: PaintabilitySegmentationStage.allCases.map { stage in
@@ -71,7 +73,8 @@ nonisolated struct PaintabilitySegmentationPipelineReport: Sendable, Equatable {
                 seconds: 0
             )
         },
-        totalSeconds: 0
+        totalSeconds: 0,
+        textureSimplificationReport: .empty
     )
 
     var textureSimplification: PaintabilitySegmentationPassExecution {
@@ -102,13 +105,23 @@ nonisolated struct PaintabilitySegmentationPipelineReport: Sendable, Equatable {
             seconds: 0
         )
     }
+
+    func replacingTextureSimplification(
+        _ textureSimplificationReport: TextureSimplificationReport
+    ) -> PaintabilitySegmentationPipelineReport {
+        PaintabilitySegmentationPipelineReport(
+            executions: executions,
+            totalSeconds: totalSeconds,
+            textureSimplificationReport: textureSimplificationReport
+        )
+    }
 }
 
 /// Phase 5 — owns paintability-aware segmentation pass execution order.
 ///
 /// Runs Texture Simplification → Paintability Grouping → Silhouette Protection
-/// exactly once each. Phase 5.0 keeps every pass as an identity transform;
-/// region-graph generation remains outside this pipeline.
+/// exactly once each. Phase 5.1 activates Texture Simplification; later passes
+/// remain identity transforms. Region-graph generation stays outside this pipeline.
 nonisolated enum PaintabilitySegmentationPipeline {
     /// Executes every segmentation pass once in deterministic order.
     static func run(state: PaintabilitySegmentationState) throws -> PaintabilitySegmentationState {
@@ -126,12 +139,23 @@ nonisolated enum PaintabilitySegmentationPipeline {
 
         var executions: [PaintabilitySegmentationPassExecution] = []
         executions.reserveCapacity(passes.count)
+        var textureReport = TextureSimplificationReport.empty
 
         for (stage, pass) in passes {
             let measured = try PipelineProfiler.measure {
                 try pass.process(current)
             }
             current = measured.value
+
+            if stage == .textureSimplification {
+                let produced = current.report.textureSimplificationReport
+                textureReport = TextureSimplificationReport.make(
+                    candidatesFound: produced.candidatesFound,
+                    records: produced.records,
+                    executionSeconds: measured.seconds
+                )
+            }
+
             executions.append(
                 PaintabilitySegmentationPassExecution(
                     stage: stage,
@@ -145,7 +169,8 @@ nonisolated enum PaintabilitySegmentationPipeline {
         let totalSeconds = executions.reduce(0.0) { $0 + $1.seconds }
         current.report = PaintabilitySegmentationPipelineReport(
             executions: executions,
-            totalSeconds: totalSeconds
+            totalSeconds: totalSeconds,
+            textureSimplificationReport: textureReport
         )
         return current
     }

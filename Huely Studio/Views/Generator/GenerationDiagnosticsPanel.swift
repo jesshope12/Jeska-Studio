@@ -414,6 +414,38 @@ struct GenerationDiagnosticsPanel: View {
                     executed: diagnostics.segmentationTextureSimplificationExecuted,
                     seconds: diagnostics.segmentationTextureSimplificationSeconds
                 )
+                row("Texture candidates found", "\(diagnostics.segmentationTextureCandidatesFound)")
+                row("Texture candidates merged", "\(diagnostics.segmentationTextureCandidatesMerged)")
+                row(
+                    "Avg removed size",
+                    diagnostics.segmentationTextureCandidatesMerged > 0
+                        ? String(format: "%.1f px", diagnostics.segmentationTextureAverageRemovedSize)
+                        : "—"
+                )
+                row(
+                    "Largest removed size",
+                    diagnostics.segmentationTextureCandidatesMerged > 0
+                        ? "\(diagnostics.segmentationTextureLargestRemovedSize) px"
+                        : "—"
+                )
+                row(
+                    "Smallest removed size",
+                    diagnostics.segmentationTextureCandidatesMerged > 0
+                        ? "\(diagnostics.segmentationTextureSmallestRemovedSize) px"
+                        : "—"
+                )
+                row(
+                    "Avg compatibility",
+                    diagnostics.segmentationTextureCandidatesMerged > 0
+                        ? String(format: "%.4f", diagnostics.segmentationTextureAverageCompatibility)
+                        : "—"
+                )
+                row(
+                    "Avg importance",
+                    diagnostics.segmentationTextureCandidatesMerged > 0
+                        ? String(format: "%.4f", diagnostics.segmentationTextureAverageImportance)
+                        : "—"
+                )
                 paintabilityPassRows(
                     title: "Paintability Grouping",
                     executed: diagnostics.segmentationPaintabilityGroupingExecuted,
@@ -932,6 +964,13 @@ struct GenerationDiagnosticsPanel: View {
         ],
         segmentationTextureSimplificationExecuted: true,
         segmentationTextureSimplificationSeconds: 0.001,
+        segmentationTextureCandidatesFound: 120,
+        segmentationTextureCandidatesMerged: 86,
+        segmentationTextureAverageRemovedSize: 3.4,
+        segmentationTextureLargestRemovedSize: 11,
+        segmentationTextureSmallestRemovedSize: 1,
+        segmentationTextureAverageCompatibility: 0.842,
+        segmentationTextureAverageImportance: 0.186,
         segmentationPaintabilityGroupingExecuted: true,
         segmentationPaintabilityGroupingSeconds: 0.001,
         segmentationSilhouetteProtectionExecuted: true,
@@ -1101,6 +1140,13 @@ struct GenerationDiagnosticsPanel: View {
                     colourCompatibilityPerceptualHistogram: ColourCompatibilityStatistics.empty.histogram,
                     segmentationTextureSimplificationExecuted: true,
                     segmentationTextureSimplificationSeconds: 0.001,
+                    segmentationTextureCandidatesFound: 54,
+                    segmentationTextureCandidatesMerged: 38,
+                    segmentationTextureAverageRemovedSize: 2.9,
+                    segmentationTextureLargestRemovedSize: 9,
+                    segmentationTextureSmallestRemovedSize: 1,
+                    segmentationTextureAverageCompatibility: 0.810,
+                    segmentationTextureAverageImportance: 0.172,
                     segmentationPaintabilityGroupingExecuted: true,
                     segmentationPaintabilityGroupingSeconds: 0.001,
                     segmentationSilhouetteProtectionExecuted: true,

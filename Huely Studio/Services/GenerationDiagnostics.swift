@@ -153,6 +153,13 @@ struct GenerationDiagnostics: Sendable, Equatable {
 
     let segmentationTextureSimplificationExecuted: Bool
     let segmentationTextureSimplificationSeconds: TimeInterval
+    let segmentationTextureCandidatesFound: Int
+    let segmentationTextureCandidatesMerged: Int
+    let segmentationTextureAverageRemovedSize: Double
+    let segmentationTextureLargestRemovedSize: Int
+    let segmentationTextureSmallestRemovedSize: Int
+    let segmentationTextureAverageCompatibility: Double
+    let segmentationTextureAverageImportance: Double
     let segmentationPaintabilityGroupingExecuted: Bool
     let segmentationPaintabilityGroupingSeconds: TimeInterval
     let segmentationSilhouetteProtectionExecuted: Bool

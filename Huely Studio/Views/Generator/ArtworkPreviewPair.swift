@@ -268,6 +268,7 @@ struct RegionInspectorContext {
     let exportResult: ExportResult?
     let optimisationReport: OptimisationReport?
     let importanceCache: ImportanceCache?
+    let segmentationPipeline: PaintabilitySegmentationPipelineReport?
     var selectedRegionID: Binding<UInt32?>
     var options: Binding<RegionInspectorDisplayOptions>
 
@@ -282,7 +283,8 @@ struct RegionInspectorContext {
             regionID: selectedRegionID,
             paletteAssignment: exportResult.paletteAssignment,
             optimisationReport: optimisationReport,
-            importanceCache: importanceCache
+            importanceCache: importanceCache,
+            segmentationPipeline: segmentationPipeline
         )
     }
 }

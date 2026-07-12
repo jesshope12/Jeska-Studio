@@ -10,18 +10,16 @@ import Foundation
 
 #if DEBUG
 
-/// Phase 5.0 verification for the paintability segmentation pipeline scaffold.
+/// Phase 5.0 / 5.1 verification for the paintability segmentation pipeline.
 ///
-/// Confirms pass execution order, identity behaviour, and that labelling geometry
-/// remains unchanged. Behavioural texture / grouping work belongs to later phases.
+/// Confirms pass execution order. Texture Simplification behavioural checks live
+/// in `TextureSimplificationVerification`. Remaining passes stay identity transforms.
 nonisolated enum SegmentationPipelineVerification {
     enum VerificationError: Error, CustomStringConvertible {
         case passDidNotExecute(stage: PaintabilitySegmentationStage)
         case passExecutedMoreThanOnce(stage: PaintabilitySegmentationStage)
         case executionOrderIncorrect(actual: [PaintabilitySegmentationStage])
         case identityPassMutatedState(stage: PaintabilitySegmentationStage)
-        case labelMapChanged
-        case regionCountChanged(before: Int, after: Int)
         case nonDeterministicPipeline
         case totalTimeMismatch(total: TimeInterval, sum: TimeInterval)
         case engineMissingPipelineDiagnostics
@@ -37,10 +35,6 @@ nonisolated enum SegmentationPipelineVerification {
                 "Segmentation pipeline execution order must be deterministic; got \(actual)."
             case .identityPassMutatedState(let stage):
                 "Identity segmentation pass \(stage) must not mutate labelling."
-            case .labelMapChanged:
-                "Segmentation pipeline must leave the label map unchanged in Phase 5.0."
-            case .regionCountChanged(let before, let after):
-                "Segmentation pipeline must leave region count unchanged (\(before) → \(after))."
             case .nonDeterministicPipeline:
                 "Repeated segmentation pipeline runs must produce identical results."
             case .totalTimeMismatch(let total, let sum):
@@ -57,11 +51,10 @@ nonisolated enum SegmentationPipelineVerification {
         try verifyEveryPassExecutesExactlyOnce()
         try verifyExecutionOrderIsDeterministic()
         try verifyIdentityPassesDoNotMutate()
-        try verifyLabelMapUnchanged()
-        try verifyRegionCountUnchanged()
         try verifyRepeatedRunsIdentical()
         try verifyTotalEqualsSumOfPassTimes()
         try verifyEngineRunsPipeline()
+        try TextureSimplificationVerification.run()
     }
 
     // MARK: - Suite
@@ -107,7 +100,6 @@ nonisolated enum SegmentationPipelineVerification {
     private static func verifyIdentityPassesDoNotMutate() throws {
         let state = try makeSampleState()
         let identityPasses: [(PaintabilitySegmentationStage, any PaintabilitySegmentationPass)] = [
-            (.textureSimplification, TextureSimplificationPass()),
             (.paintabilityGrouping, PaintabilityGroupingPass()),
             (.silhouetteProtection, SilhouetteProtectionPass()),
         ]
@@ -124,25 +116,6 @@ nonisolated enum SegmentationPipelineVerification {
         }
     }
 
-    private static func verifyLabelMapUnchanged() throws {
-        let state = try makeSampleState()
-        let output = try PaintabilitySegmentationPipeline.run(state: state)
-        guard output.labelMap.labels == state.labelMap.labels else {
-            throw VerificationError.labelMapChanged
-        }
-    }
-
-    private static func verifyRegionCountUnchanged() throws {
-        let state = try makeSampleState()
-        let output = try PaintabilitySegmentationPipeline.run(state: state)
-        guard output.regionCount == state.regionCount else {
-            throw VerificationError.regionCountChanged(
-                before: state.regionCount,
-                after: output.regionCount
-            )
-        }
-    }
-
     private static func verifyRepeatedRunsIdentical() throws {
         let first = try PaintabilitySegmentationPipeline.run(state: try makeSampleState())
         let second = try PaintabilitySegmentationPipeline.run(state: try makeSampleState())
@@ -150,6 +123,8 @@ nonisolated enum SegmentationPipelineVerification {
         guard first.labelMap.labels == second.labelMap.labels,
               first.regionCount == second.regionCount,
               first.regions.map(\.id) == second.regions.map(\.id),
+              first.report.textureSimplificationReport.records
+                == second.report.textureSimplificationReport.records,
               first.report.executions.map(\.stage) == second.report.executions.map(\.stage)
         else {
             throw VerificationError.nonDeterministicPipeline
@@ -185,7 +160,6 @@ nonisolated enum SegmentationPipelineVerification {
             throw VerificationError.executionOrderIncorrect(actual: order)
         }
 
-        // Engine output must remain deterministic with the identity scaffold.
         guard first.labelMap.labels == second.labelMap.labels,
               first.regionCount == second.regionCount,
               first.regions.map(\.id) == second.regions.map(\.id)

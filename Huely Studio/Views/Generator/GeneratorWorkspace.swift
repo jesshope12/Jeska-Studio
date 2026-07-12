@@ -82,6 +82,7 @@ struct GeneratorWorkspace: View {
                             exportResult: viewModel.exportResult,
                             optimisationReport: viewModel.optimisationResult?.optimisationReport,
                             importanceCache: viewModel.simplificationResult?.cache,
+                            segmentationPipeline: viewModel.segmentationResult?.paintabilitySegmentationPipeline,
                             selectedRegionID: $selectedRegionID,
                             options: $regionInspectorOptions
                         )

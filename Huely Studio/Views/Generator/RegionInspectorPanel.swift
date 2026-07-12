@@ -175,6 +175,41 @@ struct RegionInspectorPanel: View {
                 }
             }
 
+            if snapshot.textureSimplified
+                || snapshot.textureSimplificationMergeTargetID != nil
+                || !snapshot.absorbedTextureRegionIDs.isEmpty
+            {
+                section("Texture Simplification") {
+                    if snapshot.textureSimplified {
+                        row("Status", "Texture Simplified")
+                    }
+                    if let target = snapshot.textureSimplificationMergeTargetID {
+                        row("Target Region", "#\(target)")
+                    }
+                    if let compatibility = snapshot.textureSimplificationColourCompatibility {
+                        row(
+                            "Compatibility",
+                            String(format: "%.4f", compatibility)
+                        )
+                    }
+                    if let importance = snapshot.textureSimplificationVisualImportance {
+                        row(
+                            "Importance",
+                            String(format: "%.3f", importance)
+                        )
+                    }
+                    if let reason = snapshot.textureSimplificationReason {
+                        row("Reason", reason)
+                    }
+                    if !snapshot.absorbedTextureRegionIDs.isEmpty {
+                        row(
+                            "Absorbed texture",
+                            snapshot.absorbedTextureRegionIDs.map(String.init).joined(separator: ", ")
+                        )
+                    }
+                }
+            }
+
             if snapshot.mergePass != nil
                 || snapshot.mergeScore != nil
                 || snapshot.parentRegionID != nil
@@ -434,7 +469,13 @@ struct RegionInspectorPanel: View {
             shapeRecoveryReason: "Enclosed interior fragment",
             shapeRecoveryColourCompatibility: 0.864,
             shapeRecoveryVisualImportance: 0.214,
-            absorbedShapeRecoveryRegionIDs: []
+            absorbedShapeRecoveryRegionIDs: [],
+            textureSimplified: false,
+            textureSimplificationMergeTargetID: nil,
+            textureSimplificationReason: nil,
+            textureSimplificationColourCompatibility: nil,
+            textureSimplificationVisualImportance: nil,
+            absorbedTextureRegionIDs: [201, 204]
         ),
         options: .constant(.default)
     )
