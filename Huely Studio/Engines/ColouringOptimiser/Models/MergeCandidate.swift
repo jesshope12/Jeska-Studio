@@ -19,6 +19,10 @@ nonisolated struct MergeScore: Sendable, Equatable {
     let mergedShapeBenefit: Double
     /// Estimated improvement in number-placement suitability.
     let placementSuitabilityBenefit: Double
+    /// Weighted `visualImportance` penalty subtracted from the base score.
+    let importancePenalty: Double
+    /// Weighted-sum score before subtracting `importancePenalty`.
+    let baseScore: Double
     let totalScore: Double
     let accepted: Bool
     /// Deterministic primary reason for acceptance or rejection.

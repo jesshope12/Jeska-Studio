@@ -125,20 +125,48 @@ Phase 3.6 — Intelligent Simplification Foundation.
   - `RegionImportanceAnalyser`, `ImportanceCache`
   - `SimplificationEngine` façade + `SimplificationVerification`
 - Pipeline insertion after Engine 2 / before Engine 3
-- Engine 3 receives unchanged `SmartSegmentationResult` and **ignores** analysis
 - Generation Diagnostics **Simplification Analysis** section
 - Deterministic cache lookups: `importance(for:)`, `shapeQuality(for:)`, `noiseProbability(for:)`
 
 ### Constraints
 
 - Analysis only — does **not** merge, delete, or alter regions
-- Does **not** change merge scoring, thresholds, difficulty, palette, numbering, or export
-- Existing puzzle output remains byte-for-byte identical (optimiser inputs unchanged)
 - Deterministic only — no randomness
 
 ### Next
 
-Future phases may consume `ImportanceCache` for intelligent merge decisions.
+Phase 3.6.1 — Importance-Aware Merge Scoring.
+
+---
+
+# 3.6.1 Importance-Aware Merge Scoring
+
+✓ Complete — First behavioural use of Simplification analysis in Engine 3.
+
+### Delivered
+
+- `ColouringOptimisationInput.importanceCache` (optional; optimiser works when nil)
+- `MergeScoringEngine` subtractive `importancePenalty` from average `visualImportance` only
+- Difficulty-authored `MergeRuleWeights.importancePenalty` (Relax < Classic < Masterpiece)
+- Diagnostics: average / highest / lowest importance penalty; rejected due to importance; accepted despite high importance
+- `SimplificationVerification` coverage for influence, determinism, stability, and nil-cache optimisation
+
+### Behaviour
+
+- `importancePenalty = average(visualImportanceA, visualImportanceB) × weight`
+- `totalScore = clamp01(existingWeightedScore − importancePenalty)`
+- Prefers merging insignificant fragments; protects high-importance subject features
+- Does **not** use noiseProbability, compactness, elongation, shapeQuality, or feature detection
+
+### Constraints
+
+- Enhancement to scoring only — existing merge framework preserved
+- Difficulty modes remain the authority for thresholds / budgets
+- Deterministic only — no randomness
+
+### Next
+
+Future phases may introduce remaining Simplification metrics individually.
 
 ---
 

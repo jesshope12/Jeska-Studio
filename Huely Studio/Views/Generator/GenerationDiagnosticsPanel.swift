@@ -176,6 +176,26 @@ struct GenerationDiagnosticsPanel: View {
                 row("Rejected · colour", "\(diagnostics.mergeRejectedByColourGate)")
                 row("Rejected · score", "\(diagnostics.mergeRejectedByScoreThreshold)")
                 row("Rejected · fragmentation", "\(diagnostics.mergeRejectedByFragmentationGate)")
+                row(
+                    "Avg importance penalty",
+                    String(format: "%.4f", diagnostics.importanceAveragePenalty)
+                )
+                row(
+                    "Highest importance penalty",
+                    String(format: "%.4f", diagnostics.importanceHighestPenalty)
+                )
+                row(
+                    "Lowest importance penalty",
+                    String(format: "%.4f", diagnostics.importanceLowestPenalty)
+                )
+                row(
+                    "Rejected · importance",
+                    "\(diagnostics.mergesRejectedDueToImportance)"
+                )
+                row(
+                    "Accepted · high importance",
+                    "\(diagnostics.mergesAcceptedDespiteHighImportance)"
+                )
             }
 
             section("Number Placement Quality") {
@@ -454,6 +474,11 @@ struct GenerationDiagnosticsPanel: View {
         simplificationLowestImportanceRegionID: 1803,
         simplificationHighestImportance: 0.941,
         simplificationLowestImportance: 0.082,
+        importanceAveragePenalty: 0.084,
+        importanceHighestPenalty: 0.162,
+        importanceLowestPenalty: 0.012,
+        mergesRejectedDueToImportance: 38,
+        mergesAcceptedDespiteHighImportance: 12,
         placementPrimaryCount: 720,
         placementFallbackCount: 140,
         placementAverageQualityScore: 0.812,
@@ -523,6 +548,11 @@ struct GenerationDiagnosticsPanel: View {
                     simplificationLowestImportanceRegionID: 901,
                     simplificationHighestImportance: 0.902,
                     simplificationLowestImportance: 0.110,
+                    importanceAveragePenalty: 0.042,
+                    importanceHighestPenalty: 0.088,
+                    importanceLowestPenalty: 0.006,
+                    mergesRejectedDueToImportance: 14,
+                    mergesAcceptedDespiteHighImportance: 22,
                     placementPrimaryCount: 430,
                     placementFallbackCount: 90,
                     placementAverageQualityScore: 0.790,

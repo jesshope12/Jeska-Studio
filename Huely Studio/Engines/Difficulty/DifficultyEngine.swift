@@ -60,7 +60,8 @@ nonisolated struct DifficultyEngine: DifficultyResolving {
                 visualImpactPenalty: 0.05,
                 detailPreservation: 0.08,
                 mergedShapeBenefit: 0.07,
-                placementSuitabilityBenefit: 0.05
+                placementSuitabilityBenefit: 0.05,
+                importancePenalty: 0.10
             )
         ),
         placementParameters: NumberPlacementParameters(
@@ -97,7 +98,8 @@ nonisolated struct DifficultyEngine: DifficultyResolving {
                 visualImpactPenalty: 0.10,
                 detailPreservation: 0.10,
                 mergedShapeBenefit: 0.08,
-                placementSuitabilityBenefit: 0.07
+                placementSuitabilityBenefit: 0.07,
+                importancePenalty: 0.18
             )
         ),
         placementParameters: NumberPlacementParameters(
@@ -134,7 +136,8 @@ nonisolated struct DifficultyEngine: DifficultyResolving {
                 visualImpactPenalty: 0.15,
                 detailPreservation: 0.22,
                 mergedShapeBenefit: 0.08,
-                placementSuitabilityBenefit: 0.07
+                placementSuitabilityBenefit: 0.07,
+                importancePenalty: 0.28
             )
         ),
         placementParameters: NumberPlacementParameters(

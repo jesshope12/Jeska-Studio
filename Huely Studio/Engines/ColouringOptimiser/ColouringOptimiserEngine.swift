@@ -70,12 +70,15 @@ nonisolated struct ColouringOptimiserEngine: ColouringOptimising {
         var passSummaries: [OptimisationPassSummary] = []
         var passesCompleted = 0
         var stopReason = OptimisationStopReason.maximumPassesReached
+        var importanceScoring = ImportanceScoringDiagnostics.empty
         #if DEBUG
         var acceptanceAuditRows: [AcceptancePipelineAuditRow] = []
         #endif
 
         let maximumPasses = input.parameters.maximumPasses
         let targetQuality = input.parameters.targetOptimisationQuality
+        let importanceCache = input.importanceCache
+        let importancePenaltyWeight = input.parameters.ruleWeights.importancePenalty
 
         // Stop immediately when the input already meets the quality target.
         var currentQuality = makeQualityReport(
@@ -134,7 +137,15 @@ nonisolated struct ColouringOptimiserEngine: ColouringOptimising {
             let scored = MergeExecutor.scoreAndOrder(
                 candidates: candidates,
                 palette: current.palette,
-                parameters: input.parameters
+                parameters: input.parameters,
+                importanceCache: importanceCache
+            )
+
+            importanceScoring = importanceScoring.merging(
+                ImportanceScoringDiagnostics.aggregating(
+                    scored,
+                    importancePenaltyWeight: importancePenaltyWeight
+                )
             )
 
             #if DEBUG
@@ -148,6 +159,11 @@ nonisolated struct ColouringOptimiserEngine: ColouringOptimising {
                 scored: scored,
                 palette: current.palette,
                 parameters: input.parameters
+            )
+            Self.logImportanceScoringDiagnostics(
+                passIndex: passIndex,
+                scored: scored,
+                importancePenaltyWeight: importancePenaltyWeight
             )
             #endif
 
@@ -200,7 +216,8 @@ nonisolated struct ColouringOptimiserEngine: ColouringOptimising {
                 candidates: candidates,
                 palette: current.palette,
                 quantisedImage: current.quantisedImage,
-                parameters: input.parameters
+                parameters: input.parameters,
+                importanceCache: importanceCache
             )
 
             passesCompleted += 1
@@ -296,7 +313,8 @@ nonisolated struct ColouringOptimiserEngine: ColouringOptimising {
             passSummaries: passSummaries,
             stopReason: stopReason,
             rejectionSummary: Self.aggregateRejectionSummaries(passSummaries),
-            reasonCounts: Self.aggregateReasonCounts(passSummaries)
+            reasonCounts: Self.aggregateReasonCounts(passSummaries),
+            importanceScoring: importanceScoring
         )
 
         return ColouringOptimisationResult(
@@ -330,7 +348,17 @@ nonisolated struct ColouringOptimiserEngine: ColouringOptimising {
                 rejectedByColourGate += 1
             case .increasedFragmentation:
                 rejectedByFragmentationGate += 1
-            default:
+            case .highImportanceRegionProtected,
+                 .belowMinimumScore,
+                 .reducedReadability,
+                 .detailPreservationConcern,
+                 .reducedTinyRegion,
+                 .improvedCompactness,
+                 .betterNumberPlacement,
+                 .strongSharedBoundary,
+                 .colourMatch,
+                 .shapeImprovement,
+                 .balancedQualityGain:
                 rejectedByScoreThreshold += 1
             }
         }
@@ -572,7 +600,7 @@ nonisolated struct ColouringOptimiserEngine: ColouringOptimising {
             "accepted reasons — tiny: \(reasonCounts.reducedTinyRegion), compactness: \(reasonCounts.improvedCompactness), placement: \(reasonCounts.betterNumberPlacement)"
         )
         lines.append(
-            "rejected reasons — colour: \(reasonCounts.excessiveColourDifference), score: \(reasonCounts.belowMinimumScore), fragmentation: \(reasonCounts.increasedFragmentation)"
+            "rejected reasons — colour: \(reasonCounts.excessiveColourDifference), score: \(reasonCounts.belowMinimumScore), fragmentation: \(reasonCounts.increasedFragmentation), importance: \(reasonCounts.highImportanceRegionProtected)"
         )
 
         lines.append("top 10 highest-scoring candidates:")
@@ -583,10 +611,32 @@ nonisolated struct ColouringOptimiserEngine: ColouringOptimising {
             let score = entry.score.totalScore
             let accepted = entry.score.accepted ? "accepted" : "rejected"
             lines.append(
-                "  \(index + 1). regions \(regionA)–\(regionB): \(String(format: "%.6f", score)) (\(accepted); \(entry.score.primaryReason.displayName))"
+                "  \(index + 1). regions \(regionA)–\(regionB): \(String(format: "%.6f", score)) (importancePenalty \(String(format: "%.4f", entry.score.importancePenalty)); \(accepted); \(entry.score.primaryReason.displayName))"
             )
         }
 
+        print(lines.joined(separator: "\n"))
+    }
+
+    /// Phase 3.6.1 developer diagnostic — importance penalty distribution.
+    private static func logImportanceScoringDiagnostics(
+        passIndex: Int,
+        scored: [ScoredMergeCandidate],
+        importancePenaltyWeight: Double
+    ) {
+        let stats = ImportanceScoringDiagnostics.aggregating(
+            scored,
+            importancePenaltyWeight: importancePenaltyWeight
+        )
+        let lines = [
+            "=== Stage 3.6.1 Importance Scoring (pass \(passIndex)) ===",
+            "importancePenalty weight: \(String(format: "%.4f", importancePenaltyWeight))",
+            "average importance penalty: \(String(format: "%.6f", stats.averageImportancePenalty))",
+            "highest importance penalty: \(String(format: "%.6f", stats.highestImportancePenalty))",
+            "lowest importance penalty: \(String(format: "%.6f", stats.lowestImportancePenalty))",
+            "merges rejected due to importance: \(stats.mergesRejectedDueToImportance)",
+            "merges accepted despite high importance: \(stats.mergesAcceptedDespiteHighImportance)",
+        ]
         print(lines.joined(separator: "\n"))
     }
     #endif

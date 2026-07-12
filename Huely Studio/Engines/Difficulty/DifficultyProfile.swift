@@ -35,7 +35,7 @@ nonisolated struct DifficultyProfile: Sendable, Equatable {
             "Strategy: \(strategySummary)",
             "Merge score ≥ \(format(opt.minimumMergeScore)) · palette Δ ≤ \(opt.maximumPaletteDistance) · tiny < \(opt.minimumPaintablePixels)px",
             "Passes ≤ \(opt.maximumPasses) · merges/pass ≤ \(opt.maximumMergesPerPass) · quality stop \(qualityStopLabel(opt.targetOptimisationQuality))",
-            "Weights: size \(format(opt.ruleWeights.sizeBenefit)) · detail \(format(opt.ruleWeights.detailPreservation)) · impact \(format(opt.ruleWeights.visualImpactPenalty))",
+            "Weights: size \(format(opt.ruleWeights.sizeBenefit)) · detail \(format(opt.ruleWeights.detailPreservation)) · impact \(format(opt.ruleWeights.visualImpactPenalty)) · importance \(format(opt.ruleWeights.importancePenalty))",
             "Placement: readability \(format(place.readabilityWeight)) · min clearance \(place.minimumPrimaryClearance) · fallback ≤ \(place.smallRegionPixelThreshold)px",
         ]
     }

@@ -59,7 +59,8 @@ enum SimplificationError: Error, LocalizedError, Equatable {
 /// Coordinates shape → noise → importance analysis into an `ImportanceCache`.
 ///
 /// Pipeline: segmented regions → shape → noise → importance → cache.
-/// Analysis only — Engine 3 must ignore this result in Phase 3.6.
+/// Analysis only — does not merge or rewrite labels. Engine 3 may consume the
+/// resulting `ImportanceCache` for importance-aware merge scoring (Phase 3.6.1).
 nonisolated protocol Simplifying: GeneratorEngine
 where Input == SimplificationInput, Output == SimplificationResult {}
 

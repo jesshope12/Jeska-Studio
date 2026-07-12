@@ -118,6 +118,8 @@ nonisolated struct OptimisationReport: Sendable, Equatable {
     let rejectionSummary: MergeRejectionSummary
     /// Aggregated primary-reason histogram across all scored candidates.
     let reasonCounts: MergeQualityReasonCounts
+    /// Phase 3.6.1 importance-aware scoring statistics (developer diagnostics).
+    let importanceScoring: ImportanceScoringDiagnostics
 
     var numberOfMergesApplied: Int {
         mergesApplied.count
@@ -137,7 +139,8 @@ nonisolated struct OptimisationReport: Sendable, Equatable {
         passSummaries: [OptimisationPassSummary] = [],
         stopReason: OptimisationStopReason = .maximumPassesReached,
         rejectionSummary: MergeRejectionSummary = .zero,
-        reasonCounts: MergeQualityReasonCounts = .zero
+        reasonCounts: MergeQualityReasonCounts = .zero,
+        importanceScoring: ImportanceScoringDiagnostics = .empty
     ) {
         self.mergesApplied = mergesApplied
         self.passesCompleted = passesCompleted
@@ -147,5 +150,103 @@ nonisolated struct OptimisationReport: Sendable, Equatable {
         self.stopReason = stopReason
         self.rejectionSummary = rejectionSummary
         self.reasonCounts = reasonCounts
+        self.importanceScoring = importanceScoring
+    }
+}
+
+/// Developer diagnostics for Phase 3.6.1 importance-aware merge scoring.
+nonisolated struct ImportanceScoringDiagnostics: Sendable, Equatable {
+    let averageImportancePenalty: Double
+    let highestImportancePenalty: Double
+    let lowestImportancePenalty: Double
+    let mergesRejectedDueToImportance: Int
+    let mergesAcceptedDespiteHighImportance: Int
+    /// Number of scored candidates contributing to penalty averages.
+    let scoredCandidateCount: Int
+
+    static let empty = ImportanceScoringDiagnostics(
+        averageImportancePenalty: 0,
+        highestImportancePenalty: 0,
+        lowestImportancePenalty: 0,
+        mergesRejectedDueToImportance: 0,
+        mergesAcceptedDespiteHighImportance: 0,
+        scoredCandidateCount: 0
+    )
+
+    /// Aggregates importance-penalty statistics from scored candidates.
+    static func aggregating(
+        _ scored: [ScoredMergeCandidate],
+        importancePenaltyWeight: Double
+    ) -> ImportanceScoringDiagnostics {
+        guard !scored.isEmpty else { return .empty }
+
+        let penalties = scored.map(\.score.importancePenalty)
+        let sum = penalties.reduce(0, +)
+        let average = sum / Double(penalties.count)
+        let highest = penalties.max() ?? 0
+        let lowest = penalties.min() ?? 0
+
+        var rejectedDueToImportance = 0
+        var acceptedDespiteHigh = 0
+
+        for entry in scored {
+            let score = entry.score
+            if score.primaryReason == .highImportanceRegionProtected {
+                rejectedDueToImportance += 1
+            }
+            if score.accepted {
+                let averageImportance: Double
+                if importancePenaltyWeight > 0 {
+                    averageImportance = score.importancePenalty / importancePenaltyWeight
+                } else {
+                    averageImportance = 0
+                }
+                if averageImportance >= MergeScoringEngine.highImportanceDiagnosticThreshold {
+                    acceptedDespiteHigh += 1
+                }
+            }
+        }
+
+        return ImportanceScoringDiagnostics(
+            averageImportancePenalty: average,
+            highestImportancePenalty: highest,
+            lowestImportancePenalty: lowest,
+            mergesRejectedDueToImportance: rejectedDueToImportance,
+            mergesAcceptedDespiteHighImportance: acceptedDespiteHigh,
+            scoredCandidateCount: scored.count
+        )
+    }
+
+    func merging(_ other: ImportanceScoringDiagnostics) -> ImportanceScoringDiagnostics {
+        let totalCount = scoredCandidateCount + other.scoredCandidateCount
+        guard totalCount > 0 else { return .empty }
+
+        let combinedSum =
+            (averageImportancePenalty * Double(scoredCandidateCount))
+            + (other.averageImportancePenalty * Double(other.scoredCandidateCount))
+
+        let highest: Double
+        let lowest: Double
+        if scoredCandidateCount == 0 {
+            highest = other.highestImportancePenalty
+            lowest = other.lowestImportancePenalty
+        } else if other.scoredCandidateCount == 0 {
+            highest = highestImportancePenalty
+            lowest = lowestImportancePenalty
+        } else {
+            highest = max(highestImportancePenalty, other.highestImportancePenalty)
+            lowest = min(lowestImportancePenalty, other.lowestImportancePenalty)
+        }
+
+        return ImportanceScoringDiagnostics(
+            averageImportancePenalty: combinedSum / Double(totalCount),
+            highestImportancePenalty: highest,
+            lowestImportancePenalty: lowest,
+            mergesRejectedDueToImportance: mergesRejectedDueToImportance
+                + other.mergesRejectedDueToImportance,
+            mergesAcceptedDespiteHighImportance: mergesAcceptedDespiteHighImportance
+                + other.mergesAcceptedDespiteHighImportance,
+            scoredCandidateCount: totalCount
+        )
     }
 }

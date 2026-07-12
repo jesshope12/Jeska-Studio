@@ -19,7 +19,7 @@ final class GeneratorViewModel {
     private(set) var segmentationResult: SmartSegmentationResult?
     /// Engine 3 output used for optimisation statistics.
     private(set) var optimisationResult: ColouringOptimisationResult?
-    /// Phase 3.6 analysis-only simplification result (ignored by Engine 3).
+    /// Phase 3.6 simplification analysis (feeds Engine 3 importance scoring).
     private(set) var simplificationResult: SimplificationResult?
     /// Engine 4 output (pass-through into Stage 9/10).
     private(set) var numberPlacementResult: NumberPlacementResult?
@@ -266,7 +266,7 @@ final class GeneratorViewModel {
                 isSegmenting = false
                 isOptimising = true
 
-                // Phase 3.6 — analysis only. Engine 3 must ignore this result.
+                // Phase 3.6 — analysis feeds Engine 3 importance-aware scoring.
                 let simplificationInput = SimplificationInput(segmentationResult: segmentation)
                 let simplificationMeasured = try await PipelineProfiler.measureDetached {
                     try simplifyingEngine.process(simplificationInput)
@@ -283,7 +283,8 @@ final class GeneratorViewModel {
 
                 let optimisationInput = ColouringOptimisationInput(
                     segmentationResult: segmentation,
-                    parameters: difficultyProfile.optimisationParameters
+                    parameters: difficultyProfile.optimisationParameters,
+                    importanceCache: simplification.cache
                 )
                 let optimisationMeasured = try await PipelineProfiler.measureDetached {
                     try optimiserEngine.process(optimisationInput)
@@ -433,6 +434,11 @@ final class GeneratorViewModel {
                         simplificationLowestImportanceRegionID: simplification.lowestImportanceRegionID,
                         simplificationHighestImportance: simplification.highestImportance,
                         simplificationLowestImportance: simplification.lowestImportance,
+                        importanceAveragePenalty: report.importanceScoring.averageImportancePenalty,
+                        importanceHighestPenalty: report.importanceScoring.highestImportancePenalty,
+                        importanceLowestPenalty: report.importanceScoring.lowestImportancePenalty,
+                        mergesRejectedDueToImportance: report.importanceScoring.mergesRejectedDueToImportance,
+                        mergesAcceptedDespiteHighImportance: report.importanceScoring.mergesAcceptedDespiteHighImportance,
                         placementPrimaryCount: placement.placementReport.primaryCount,
                         placementFallbackCount: placement.placementReport.fallbackCount,
                         placementAverageQualityScore: placement.placementReport.averageQualityScore,
@@ -551,6 +557,7 @@ final class GeneratorViewModel {
         \(mismatchLine)
         Regions: \(diagnostics.initialRegionCount) → \(diagnostics.finalRegionCount)
         Passes: \(diagnostics.optimisationPassCount) · Candidates: \(diagnostics.candidatesEvaluated) · Merged: \(diagnostics.candidatesMerged)
+        Importance scoring: avg penalty \(String(format: "%.4f", diagnostics.importanceAveragePenalty)) · rejected \(diagnostics.mergesRejectedDueToImportance) · accepted high \(diagnostics.mergesAcceptedDespiteHighImportance)
         Palette: \(diagnostics.finalPaletteSize) · Labels: \(diagnostics.labelCount) · Export: \(GenerationDiagnostics.formatBytes(diagnostics.exportPackageByteCount))
         """
     }

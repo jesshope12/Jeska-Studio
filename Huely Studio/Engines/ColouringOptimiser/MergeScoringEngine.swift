@@ -13,11 +13,19 @@ import Foundation
 /// Evaluates configurable colouring-quality rules only. Does not merge
 /// regions, mutate the label map, or alter Engine 2 metadata.
 nonisolated enum MergeScoringEngine {
+    /// Average pair importance at or above this value counts as “high”
+    /// for developer diagnostics (`mergesAcceptedDespiteHighImportance`).
+    static let highImportanceDiagnosticThreshold: Double = 0.65
+
     /// Scores a single merge candidate.
+    ///
+    /// When `importanceCache` is nil or missing entries, `importancePenalty`
+    /// is zero and scoring matches the pre–Phase 3.6.1 behaviour.
     static func score(
         candidate: MergeCandidate,
         palette: [PaletteColour],
-        parameters: ColouringOptimisationParameters
+        parameters: ColouringOptimisationParameters,
+        importanceCache: ImportanceCache? = nil
     ) -> MergeScore {
         let regionA = candidate.regionA
         let regionB = candidate.regionB
@@ -82,7 +90,7 @@ nonisolated enum MergeScoringEngine {
         )
 
         let weights = parameters.ruleWeights
-        let totalScore = clamp01(
+        let baseScore = clamp01(
             weights.sizeBenefit * sizeBenefit
                 + weights.sharedEdgeStrength * sharedEdgeStrength
                 + weights.colourCompatibility * colourCompatibility
@@ -92,6 +100,15 @@ nonisolated enum MergeScoringEngine {
                 + weights.mergedShapeBenefit * mergedShapeBenefit
                 + weights.placementSuitabilityBenefit * placementSuitabilityBenefit
         )
+
+        let importancePenalty = importancePenaltyScore(
+            regionA: regionA,
+            regionB: regionB,
+            weight: weights.importancePenalty,
+            importanceCache: importanceCache
+        )
+
+        let totalScore = clamp01(baseScore - importancePenalty)
 
         let increasesFragmentation = increasesFragmentation(
             regionA: regionA,
@@ -109,6 +126,8 @@ nonisolated enum MergeScoringEngine {
             increasesFragmentation: increasesFragmentation,
             colourCompatibility: colourCompatibility,
             totalScore: totalScore,
+            baseScore: baseScore,
+            importancePenalty: importancePenalty,
             minimumMergeScore: parameters.minimumMergeScore,
             weights: weights,
             sizeBenefit: sizeBenefit,
@@ -129,6 +148,8 @@ nonisolated enum MergeScoringEngine {
             detailPreservation: detailPreservation,
             mergedShapeBenefit: mergedShapeBenefit,
             placementSuitabilityBenefit: placementSuitabilityBenefit,
+            importancePenalty: importancePenalty,
+            baseScore: baseScore,
             totalScore: totalScore,
             accepted: accepted,
             primaryReason: primaryReason
@@ -139,9 +160,17 @@ nonisolated enum MergeScoringEngine {
     static func scoreAll(
         candidates: [MergeCandidate],
         palette: [PaletteColour],
-        parameters: ColouringOptimisationParameters
+        parameters: ColouringOptimisationParameters,
+        importanceCache: ImportanceCache? = nil
     ) -> [MergeScore] {
-        candidates.map { score(candidate: $0, palette: palette, parameters: parameters) }
+        candidates.map {
+            score(
+                candidate: $0,
+                palette: palette,
+                parameters: parameters,
+                importanceCache: importanceCache
+            )
+        }
     }
 
     #if DEBUG
@@ -561,6 +590,24 @@ nonisolated enum MergeScoringEngine {
         return clamp01(1 - max(significanceA, significanceB))
     }
 
+    /// Subtractive penalty from average `visualImportance` of the pair.
+    ///
+    /// Uses only `visualImportance` — never noise, compactness, elongation, or
+    /// other Simplification metrics. Missing cache entries contribute 0.
+    private static func importancePenaltyScore(
+        regionA: EnrichedRegion,
+        regionB: EnrichedRegion,
+        weight: Double,
+        importanceCache: ImportanceCache?
+    ) -> Double {
+        guard weight > 0, let cache = importanceCache else { return 0 }
+
+        let importanceA = cache.importance(for: regionA.id)?.visualImportance ?? 0
+        let importanceB = cache.importance(for: regionB.id)?.visualImportance ?? 0
+        let averageImportance = (importanceA + importanceB) / 2.0
+        return clamp01(averageImportance) * weight
+    }
+
     // MARK: - Estimated merged geometry
 
     /// Deterministic union estimate used only for scoring (not applied to labels).
@@ -636,6 +683,8 @@ nonisolated enum MergeScoringEngine {
         increasesFragmentation: Bool,
         colourCompatibility: Double,
         totalScore: Double,
+        baseScore: Double,
+        importancePenalty: Double,
         minimumMergeScore: Double,
         weights: MergeRuleWeights,
         sizeBenefit: Double,
@@ -652,6 +701,13 @@ nonisolated enum MergeScoringEngine {
             }
             if increasesFragmentation {
                 return .increasedFragmentation
+            }
+            // Importance tipped an otherwise-acceptable base score below threshold.
+            if importancePenalty > 0,
+               baseScore >= minimumMergeScore,
+               totalScore < minimumMergeScore
+            {
+                return .highImportanceRegionProtected
             }
             if visualImpactPenalty >= 0.75, detailPreservation < 0.35 {
                 return .detailPreservationConcern

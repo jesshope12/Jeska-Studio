@@ -96,6 +96,14 @@ struct GenerationDiagnostics: Sendable, Equatable {
     let simplificationHighestImportance: Double?
     let simplificationLowestImportance: Double?
 
+    // MARK: - Importance-aware merge scoring (Phase 3.6.1)
+
+    let importanceAveragePenalty: Double
+    let importanceHighestPenalty: Double
+    let importanceLowestPenalty: Double
+    let mergesRejectedDueToImportance: Int
+    let mergesAcceptedDespiteHighImportance: Int
+
     // MARK: - Number placement quality (Engine 4)
 
     let placementPrimaryCount: Int

@@ -27,6 +27,7 @@ nonisolated enum MergeQualityReason: String, Sendable, Equatable, CaseIterable, 
     case reducedReadability
     case increasedFragmentation
     case detailPreservationConcern
+    case highImportanceRegionProtected
 
     var id: String { rawValue }
 
@@ -44,7 +45,8 @@ nonisolated enum MergeQualityReason: String, Sendable, Equatable, CaseIterable, 
              .belowMinimumScore,
              .reducedReadability,
              .increasedFragmentation,
-             .detailPreservationConcern:
+             .detailPreservationConcern,
+             .highImportanceRegionProtected:
             false
         }
     }
@@ -75,6 +77,8 @@ nonisolated enum MergeQualityReason: String, Sendable, Equatable, CaseIterable, 
             "Increased fragmentation"
         case .detailPreservationConcern:
             "Detail preservation concern"
+        case .highImportanceRegionProtected:
+            "High importance region protected"
         }
     }
 }
@@ -93,6 +97,7 @@ nonisolated struct MergeQualityReasonCounts: Sendable, Equatable {
     let reducedReadability: Int
     let increasedFragmentation: Int
     let detailPreservationConcern: Int
+    let highImportanceRegionProtected: Int
 
     static let zero = MergeQualityReasonCounts(
         reducedTinyRegion: 0,
@@ -106,7 +111,8 @@ nonisolated struct MergeQualityReasonCounts: Sendable, Equatable {
         belowMinimumScore: 0,
         reducedReadability: 0,
         increasedFragmentation: 0,
-        detailPreservationConcern: 0
+        detailPreservationConcern: 0,
+        highImportanceRegionProtected: 0
     )
 
     var totalAcceptedReasons: Int {
@@ -125,6 +131,7 @@ nonisolated struct MergeQualityReasonCounts: Sendable, Equatable {
             + reducedReadability
             + increasedFragmentation
             + detailPreservationConcern
+            + highImportanceRegionProtected
     }
 
     static func counting(_ reasons: [MergeQualityReason]) -> MergeQualityReasonCounts {
@@ -148,7 +155,9 @@ nonisolated struct MergeQualityReasonCounts: Sendable, Equatable {
             belowMinimumScore: belowMinimumScore + (reason == .belowMinimumScore ? 1 : 0),
             reducedReadability: reducedReadability + (reason == .reducedReadability ? 1 : 0),
             increasedFragmentation: increasedFragmentation + (reason == .increasedFragmentation ? 1 : 0),
-            detailPreservationConcern: detailPreservationConcern + (reason == .detailPreservationConcern ? 1 : 0)
+            detailPreservationConcern: detailPreservationConcern + (reason == .detailPreservationConcern ? 1 : 0),
+            highImportanceRegionProtected: highImportanceRegionProtected
+                + (reason == .highImportanceRegionProtected ? 1 : 0)
         )
     }
 
@@ -165,7 +174,9 @@ nonisolated struct MergeQualityReasonCounts: Sendable, Equatable {
             belowMinimumScore: belowMinimumScore + other.belowMinimumScore,
             reducedReadability: reducedReadability + other.reducedReadability,
             increasedFragmentation: increasedFragmentation + other.increasedFragmentation,
-            detailPreservationConcern: detailPreservationConcern + other.detailPreservationConcern
+            detailPreservationConcern: detailPreservationConcern + other.detailPreservationConcern,
+            highImportanceRegionProtected: highImportanceRegionProtected
+                + other.highImportanceRegionProtected
         )
     }
 }

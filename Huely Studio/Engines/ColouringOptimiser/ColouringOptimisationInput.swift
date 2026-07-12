@@ -17,10 +17,13 @@ nonisolated struct ColouringOptimisationInput: Sendable {
     let palette: [PaletteColour]
     let quantisedImage: CGImage
     let parameters: ColouringOptimisationParameters
+    /// Optional Phase 3.6 analysis. When nil, merge scoring skips importance.
+    let importanceCache: ImportanceCache?
 
     init(
         segmentationResult: SmartSegmentationResult,
-        parameters: ColouringOptimisationParameters = .preset(for: .classic)
+        parameters: ColouringOptimisationParameters = .preset(for: .classic),
+        importanceCache: ImportanceCache? = nil
     ) {
         self.labelMap = segmentationResult.labelMap
         self.regions = segmentationResult.regions
@@ -29,5 +32,6 @@ nonisolated struct ColouringOptimisationInput: Sendable {
         self.palette = segmentationResult.palette
         self.quantisedImage = segmentationResult.quantisedImage
         self.parameters = parameters
+        self.importanceCache = importanceCache
     }
 }

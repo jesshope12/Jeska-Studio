@@ -8,7 +8,8 @@
 import CoreGraphics
 import Foundation
 
-/// DEBUG verification for the Phase 3.6 Simplification Engine (analysis only).
+/// DEBUG verification for the Phase 3.6 Simplification Engine and
+/// Phase 3.6.1 importance-aware merge scoring integration.
 nonisolated enum SimplificationVerification {
     enum VerificationError: Error, CustomStringConvertible {
         case missingAnalysis(regionID: UInt32)
@@ -20,6 +21,10 @@ nonisolated enum SimplificationVerification {
         case nonDeterministic
         case labelMapMutated
         case metricOutOfRange(regionID: UInt32, field: String, value: Double)
+        case importanceDidNotInfluenceScoring
+        case scoringNotDeterministic
+        case optimisationFailedWithoutAnalysis
+        case scoringUnstableBetweenRuns
 
         var description: String {
             switch self {
@@ -41,6 +46,14 @@ nonisolated enum SimplificationVerification {
                 "SimplificationEngine mutated the source label map."
             case let .metricOutOfRange(regionID, field, value):
                 "Region \(regionID) \(field)=\(value) is outside the expected range."
+            case .importanceDidNotInfluenceScoring:
+                "High visualImportance must reduce merge score versus low importance."
+            case .scoringNotDeterministic:
+                "Importance-aware merge scoring was non-deterministic."
+            case .optimisationFailedWithoutAnalysis:
+                "Colouring optimiser must succeed when ImportanceCache is unavailable."
+            case .scoringUnstableBetweenRuns:
+                "Importance-aware merge scores must be stable across identical runs."
             }
         }
     }
@@ -51,6 +64,10 @@ nonisolated enum SimplificationVerification {
         try verifyNoLabelMutation()
         try verifyMetricRanges()
         try verifyNoDuplicateIdentifiers()
+        try verifyImportanceInfluencesMergeScoring()
+        try verifyImportanceAwareScoringDeterminism()
+        try verifyScoringStableBetweenRuns()
+        try verifyOptimisationSucceedsWithoutAnalysis()
     }
 
     // MARK: - Tests
@@ -164,6 +181,195 @@ nonisolated enum SimplificationVerification {
             }
             seen.insert(id)
         }
+    }
+
+    // MARK: - Phase 3.6.1 importance-aware scoring
+
+    /// High visualImportance must lower totalScore versus low importance.
+    private static func verifyImportanceInfluencesMergeScoring() throws {
+        let candidate = makeScoringCandidate()
+        let lowCache = makeImportanceCache(
+            importanceA: 0.05,
+            importanceB: 0.05
+        )
+        let highCache = makeImportanceCache(
+            importanceA: 0.95,
+            importanceB: 0.95
+        )
+
+        let lowScore = MergeScoringEngine.score(
+            candidate: candidate,
+            palette: scoringPalette,
+            parameters: .classic,
+            importanceCache: lowCache
+        )
+        let highScore = MergeScoringEngine.score(
+            candidate: candidate,
+            palette: scoringPalette,
+            parameters: .classic,
+            importanceCache: highCache
+        )
+
+        guard highScore.importancePenalty > lowScore.importancePenalty,
+              highScore.totalScore < lowScore.totalScore,
+              abs(highScore.baseScore - lowScore.baseScore) < 0.000_001
+        else {
+            throw VerificationError.importanceDidNotInfluenceScoring
+        }
+    }
+
+    /// Identical inputs must produce identical importance-aware scores.
+    private static func verifyImportanceAwareScoringDeterminism() throws {
+        let candidate = makeScoringCandidate()
+        let cache = makeImportanceCache(importanceA: 0.72, importanceB: 0.41)
+
+        let first = MergeScoringEngine.score(
+            candidate: candidate,
+            palette: scoringPalette,
+            parameters: .classic,
+            importanceCache: cache
+        )
+        let second = MergeScoringEngine.score(
+            candidate: candidate,
+            palette: scoringPalette,
+            parameters: .classic,
+            importanceCache: cache
+        )
+
+        guard first == second else {
+            throw VerificationError.scoringNotDeterministic
+        }
+    }
+
+    /// Scoring remains stable across independent runs of the same fixtures.
+    private static func verifyScoringStableBetweenRuns() throws {
+        let candidate = makeScoringCandidate()
+        let cache = makeImportanceCache(importanceA: 0.55, importanceB: 0.60)
+
+        var scores: [MergeScore] = []
+        for _ in 0..<3 {
+            scores.append(
+                MergeScoringEngine.score(
+                    candidate: candidate,
+                    palette: scoringPalette,
+                    parameters: .masterpiece,
+                    importanceCache: cache
+                )
+            )
+        }
+
+        guard scores.allSatisfy({ $0 == scores[0] }) else {
+            throw VerificationError.scoringUnstableBetweenRuns
+        }
+    }
+
+    /// Engine 3 must still optimise when analysis / cache is unavailable.
+    private static func verifyOptimisationSucceedsWithoutAnalysis() throws {
+        let fixture = try makeFixture()
+        let input = ColouringOptimisationInput(
+            segmentationResult: fixture,
+            parameters: .classic,
+            importanceCache: nil
+        )
+        let result = try ColouringOptimiserEngine().process(input)
+
+        guard result.regionCount > 0,
+              result.optimisationReport.importanceScoring.averageImportancePenalty == 0,
+              result.optimisationReport.importanceScoring.mergesRejectedDueToImportance == 0
+        else {
+            throw VerificationError.optimisationFailedWithoutAnalysis
+        }
+
+        // Explicit nil-cache score must match omitted-cache score.
+        let candidate = makeScoringCandidate()
+        let withNil = MergeScoringEngine.score(
+            candidate: candidate,
+            palette: scoringPalette,
+            parameters: .classic,
+            importanceCache: nil
+        )
+        let omitted = MergeScoringEngine.score(
+            candidate: candidate,
+            palette: scoringPalette,
+            parameters: .classic
+        )
+        guard withNil == omitted, withNil.importancePenalty == 0 else {
+            throw VerificationError.optimisationFailedWithoutAnalysis
+        }
+    }
+
+    // MARK: - Scoring fixtures
+
+    private static let scoringPalette: [PaletteColour] = [
+        PaletteColour(index: 1, red: 200, green: 40, blue: 40),
+    ]
+
+    private static func makeScoringCandidate() -> MergeCandidate {
+        MergeCandidate(
+            regionA: EnrichedRegion(
+                region: PaintableRegion(
+                    id: 1,
+                    paletteIndex: 1,
+                    pixelCount: 40,
+                    boundingBox: CGRect(x: 0, y: 0, width: 8, height: 5),
+                    centroid: CGPoint(x: 3.5, y: 2),
+                    neighborRegionIDs: [2]
+                ),
+                shapeMetrics: RegionShapeMetrics(
+                    perimeter: 26,
+                    thinnessRatio: 17,
+                    compactness: 0.45,
+                    boundingBoxAspectRatio: 1.6
+                )
+            ),
+            regionB: EnrichedRegion(
+                region: PaintableRegion(
+                    id: 2,
+                    paletteIndex: 1,
+                    pixelCount: 600,
+                    boundingBox: CGRect(x: 0, y: 5, width: 24, height: 25),
+                    centroid: CGPoint(x: 11.5, y: 17),
+                    neighborRegionIDs: [1]
+                ),
+                shapeMetrics: RegionShapeMetrics(
+                    perimeter: 110,
+                    thinnessRatio: 20,
+                    compactness: 0.68,
+                    boundingBoxAspectRatio: 1.0
+                )
+            ),
+            sharedBoundaryLength: 8
+        )
+    }
+
+    private static func makeImportanceCache(
+        importanceA: Double,
+        importanceB: Double
+    ) -> ImportanceCache {
+        ImportanceCache(
+            importances: [
+                makeImportance(regionID: 1, visualImportance: importanceA),
+                makeImportance(regionID: 2, visualImportance: importanceB),
+            ],
+            shapes: [:]
+        )
+    }
+
+    private static func makeImportance(
+        regionID: UInt32,
+        visualImportance: Double
+    ) -> RegionImportance {
+        RegionImportance(
+            regionID: regionID,
+            visualImportance: visualImportance,
+            edgeStrength: 0.5,
+            colourContrast: 0.5,
+            compactness: 0.5,
+            elongation: 1.0,
+            perimeterAreaRatio: 1.0,
+            isolationScore: 0.2,
+            noiseProbability: 0.1
+        )
     }
 
     // MARK: - Fixture

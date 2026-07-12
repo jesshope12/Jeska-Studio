@@ -142,6 +142,14 @@ nonisolated enum DifficultyVerification {
         else {
             throw VerificationError.detailWeightOrdering
         }
+
+        guard relax.optimisationParameters.ruleWeights.importancePenalty
+                < classic.optimisationParameters.ruleWeights.importancePenalty,
+              classic.optimisationParameters.ruleWeights.importancePenalty
+                < masterpiece.optimisationParameters.ruleWeights.importancePenalty
+        else {
+            throw VerificationError.detailWeightOrdering
+        }
     }
 
     private static func verifyPlacementBehaviour() throws {

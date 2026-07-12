@@ -9,7 +9,7 @@ import Foundation
 
 /// Deterministic lookup cache for Phase 3.6 simplification analysis.
 ///
-/// Future phases query measurements without recalculating analysis.
+/// Engine 3 queries `visualImportance` for importance-aware merge scoring.
 nonisolated struct ImportanceCache: Sendable, Equatable {
     private let importanceByID: [UInt32: RegionImportance]
     private let shapeByID: [UInt32: ShapeQuality]

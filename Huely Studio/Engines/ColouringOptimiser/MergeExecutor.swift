@@ -38,7 +38,8 @@ nonisolated enum MergeExecutor {
         candidates: [MergeCandidate],
         palette: [PaletteColour],
         quantisedImage: CGImage,
-        parameters: ColouringOptimisationParameters
+        parameters: ColouringOptimisationParameters,
+        importanceCache: ImportanceCache? = nil
     ) throws -> PassResult {
         guard labelMap.labels.count == labelMap.width * labelMap.height else {
             throw ColouringOptimisationError.dimensionMismatch
@@ -48,7 +49,8 @@ nonisolated enum MergeExecutor {
         let scored = scoreAndOrder(
             candidates: candidates,
             palette: palette,
-            parameters: parameters
+            parameters: parameters,
+            importanceCache: importanceCache
         )
 
         let mergeResult = try RegionMergeEngine.apply(
@@ -95,7 +97,8 @@ nonisolated enum MergeExecutor {
     static func scoreAndOrder(
         candidates: [MergeCandidate],
         palette: [PaletteColour],
-        parameters: ColouringOptimisationParameters
+        parameters: ColouringOptimisationParameters,
+        importanceCache: ImportanceCache? = nil
     ) -> [ScoredMergeCandidate] {
         let scored = candidates.map { candidate in
             ScoredMergeCandidate(
@@ -103,7 +106,8 @@ nonisolated enum MergeExecutor {
                 score: MergeScoringEngine.score(
                     candidate: candidate,
                     palette: palette,
-                    parameters: parameters
+                    parameters: parameters,
+                    importanceCache: importanceCache
                 )
             )
         }

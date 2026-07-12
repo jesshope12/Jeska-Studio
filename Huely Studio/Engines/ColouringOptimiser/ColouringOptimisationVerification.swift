@@ -2175,6 +2175,8 @@ nonisolated enum ColouringOptimisationVerification {
             detailPreservation: total,
             mergedShapeBenefit: total,
             placementSuitabilityBenefit: total,
+            importancePenalty: 0.0,
+            baseScore: total,
             totalScore: total,
             accepted: true,
             primaryReason: .balancedQualityGain
@@ -2191,6 +2193,8 @@ nonisolated enum ColouringOptimisationVerification {
             detailPreservation: total,
             mergedShapeBenefit: total,
             placementSuitabilityBenefit: total,
+            importancePenalty: 0.0,
+            baseScore: total,
             totalScore: total,
             accepted: false,
             primaryReason: .excessiveColourDifference
@@ -3036,6 +3040,14 @@ nonisolated enum ColouringOptimisationVerification {
 
         guard ColouringOptimisationParameters.relax.ruleWeights.detailPreservation
             < ColouringOptimisationParameters.masterpiece.ruleWeights.detailPreservation
+        else {
+            throw VerificationError.detailPreservationOrdering
+        }
+
+        guard ColouringOptimisationParameters.relax.ruleWeights.importancePenalty
+            < ColouringOptimisationParameters.classic.ruleWeights.importancePenalty,
+              ColouringOptimisationParameters.classic.ruleWeights.importancePenalty
+            < ColouringOptimisationParameters.masterpiece.ruleWeights.importancePenalty
         else {
             throw VerificationError.detailPreservationOrdering
         }

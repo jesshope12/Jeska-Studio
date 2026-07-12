@@ -9,9 +9,9 @@ import Foundation
 
 /// Configurable weights applied when scoring merge candidates.
 ///
-/// Each weight is normalised to the range 0.0–1.0. The scoring engine
-/// combines weighted rule values to decide whether a merge improves
-/// the colouring experience. Weights across a preset sum to 1.0.
+/// Benefit / inverted-penalty weights are normalised to the range 0.0–1.0 and
+/// sum to ≈ 1.0 for presets. `importancePenalty` is a separate subtractive
+/// scale applied after the weighted sum (Phase 3.6.1).
 nonisolated struct MergeRuleWeights: Sendable, Equatable {
     let sizeBenefit: Double
     let sharedEdgeStrength: Double
@@ -21,8 +21,11 @@ nonisolated struct MergeRuleWeights: Sendable, Equatable {
     let detailPreservation: Double
     let mergedShapeBenefit: Double
     let placementSuitabilityBenefit: Double
+    /// Scale for subtractive `visualImportance` penalty (not part of `total`).
+    let importancePenalty: Double
 
-    /// Sum of all weights (expected ≈ 1.0 for presets).
+    /// Sum of additive rule weights (expected ≈ 1.0 for presets).
+    /// Excludes `importancePenalty`, which is applied after the weighted sum.
     var total: Double {
         sizeBenefit
             + sharedEdgeStrength
