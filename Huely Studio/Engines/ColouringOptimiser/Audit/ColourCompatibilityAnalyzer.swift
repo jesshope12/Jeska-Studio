@@ -21,6 +21,7 @@ nonisolated enum ColourCompatibilityAnalyzer {
         parameters: ColouringOptimisationParameters
     ) -> [ColourCompatibilitySample] {
         let maximumPaletteDistance = parameters.maximumPaletteDistance
+        let strategy = parameters.colourCompatibilityStrategy
 
         return scored.map { entry in
             let regionA = entry.candidate.regionA
@@ -55,6 +56,10 @@ nonisolated enum ColourCompatibilityAnalyzer {
                 distance = Int.max
             }
 
+            let storedDistance = distance == Int.max
+                ? maximumPaletteDistance + 1
+                : distance
+
             let hsvA = hsv(red: redA, green: greenA, blue: blueA)
             let hsvB = hsv(red: redB, green: greenB, blue: blueB)
             let hueDifference = circularHueDifferenceDegrees(hsvA.hue, hsvB.hue)
@@ -62,6 +67,20 @@ nonisolated enum ColourCompatibilityAnalyzer {
             let brightnessDifference = abs(hsvA.value - hsvB.value)
 
             let compatibility = entry.score.colourCompatibility
+            let legacy = ColourCompatibilityModel.compatibility(
+                strategy: .legacyLinear,
+                rgbDistance: storedDistance,
+                paletteIndexA: indexA,
+                paletteIndexB: indexB,
+                maximumPaletteDistance: maximumPaletteDistance
+            )
+            let perceptual = ColourCompatibilityModel.compatibility(
+                strategy: .perceptualCalibrated,
+                rgbDistance: storedDistance,
+                paletteIndexA: indexA,
+                paletteIndexB: indexB,
+                maximumPaletteDistance: maximumPaletteDistance
+            )
 
             return ColourCompatibilitySample(
                 candidateID: candidateID,
@@ -76,9 +95,12 @@ nonisolated enum ColourCompatibilityAnalyzer {
                 redB: redB,
                 greenB: greenB,
                 blueB: blueB,
-                rgbDistance: distance == Int.max ? maximumPaletteDistance + 1 : distance,
+                rgbDistance: storedDistance,
                 paletteDistance: maximumPaletteDistance,
+                strategy: strategy,
                 normalisedCompatibility: compatibility,
+                legacyCompatibility: legacy,
+                perceptualCompatibility: perceptual,
                 hueDifference: hueDifference,
                 saturationDifference: saturationDifference,
                 brightnessDifference: brightnessDifference,
@@ -88,9 +110,10 @@ nonisolated enum ColourCompatibilityAnalyzer {
         }
     }
 
-    /// True when `sample.normalisedCompatibility` matches the scoring formula.
+    /// True when `sample.normalisedCompatibility` matches the active strategy formula.
     static func normalisationMatchesScore(_ sample: ColourCompatibilitySample) -> Bool {
         let expected = expectedNormalisedCompatibility(
+            strategy: sample.strategy,
             rgbDistance: sample.rgbDistance,
             paletteIndexA: sample.paletteIndexA,
             paletteIndexB: sample.paletteIndexB,
@@ -99,19 +122,37 @@ nonisolated enum ColourCompatibilityAnalyzer {
         return abs(expected - sample.normalisedCompatibility) < 0.000_1
     }
 
-    /// Replicates `MergeScoringEngine` colour-compatibility normalisation.
+    /// Replicates colour-compatibility normalisation for the given strategy.
+    static func expectedNormalisedCompatibility(
+        strategy: ColourCompatibilityStrategy,
+        rgbDistance: Int,
+        paletteIndexA: Int,
+        paletteIndexB: Int,
+        maximumPaletteDistance: Int
+    ) -> Double {
+        ColourCompatibilityModel.compatibility(
+            strategy: strategy,
+            rgbDistance: rgbDistance,
+            paletteIndexA: paletteIndexA,
+            paletteIndexB: paletteIndexB,
+            maximumPaletteDistance: maximumPaletteDistance
+        )
+    }
+
+    /// Legacy overload kept for call sites that only exercise the linear model.
     static func expectedNormalisedCompatibility(
         rgbDistance: Int,
         paletteIndexA: Int,
         paletteIndexB: Int,
         maximumPaletteDistance: Int
     ) -> Double {
-        if paletteIndexA == paletteIndexB {
-            return 1
-        }
-        guard maximumPaletteDistance > 0 else { return 0 }
-        guard rgbDistance <= maximumPaletteDistance else { return 0 }
-        return clamp01(1 - Double(rgbDistance) / Double(maximumPaletteDistance))
+        expectedNormalisedCompatibility(
+            strategy: .legacyLinear,
+            rgbDistance: rgbDistance,
+            paletteIndexA: paletteIndexA,
+            paletteIndexB: paletteIndexB,
+            maximumPaletteDistance: maximumPaletteDistance
+        )
     }
 
     // MARK: - Colour math (diagnostics)
@@ -162,9 +203,5 @@ nonisolated enum ColourCompatibilityAnalyzer {
     static func circularHueDifferenceDegrees(_ a: Double, _ b: Double) -> Double {
         let raw = abs(a - b).truncatingRemainder(dividingBy: 360)
         return min(raw, 360 - raw)
-    }
-
-    private static func clamp01(_ value: Double) -> Double {
-        min(max(value, 0), 1)
     }
 }

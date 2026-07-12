@@ -333,7 +333,8 @@ nonisolated struct ColouringOptimiserEngine: ColouringOptimising {
         let colourCompatibilityCalibration = ColourCompatibilityCalibrationReport.generating(
             samples: colourCompatibilitySamples,
             statistics: colourCompatibilityStatistics,
-            maximumPaletteDistance: input.parameters.maximumPaletteDistance
+            maximumPaletteDistance: input.parameters.maximumPaletteDistance,
+            activeStrategy: input.parameters.colourCompatibilityStrategy
         )
 
         #if DEBUG
@@ -686,6 +687,7 @@ nonisolated struct ColouringOptimiserEngine: ColouringOptimising {
     ) {
         var lines = [
             "=== Stage 3.6.C Colour Compatibility Calibration ===",
+            "active strategy: \(report.activeStrategy.displayName)",
             "maximumPaletteDistance: \(report.maximumPaletteDistance)",
             String(
                 format: "average accepted compatibility: %.4f",
@@ -694,6 +696,11 @@ nonisolated struct ColouringOptimiserEngine: ColouringOptimising {
             String(
                 format: "average rejected compatibility: %.4f",
                 report.averageRejectedCompatibility
+            ),
+            String(
+                format: "legacy avg: %.4f · perceptual avg: %.4f",
+                report.legacySnapshot.averageCompatibility,
+                report.perceptualSnapshot.averageCompatibility
             ),
             String(
                 format: "suggested threshold range (observation only): %.2f–%.2f",

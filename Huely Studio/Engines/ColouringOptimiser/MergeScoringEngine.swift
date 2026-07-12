@@ -46,7 +46,8 @@ nonisolated enum MergeScoringEngine {
             regionA: regionA,
             regionB: regionB,
             palette: palette,
-            maximumPaletteDistance: parameters.maximumPaletteDistance
+            maximumPaletteDistance: parameters.maximumPaletteDistance,
+            strategy: parameters.colourCompatibilityStrategy
         )
 
         let shapeImprovement = shapeImprovementScore(
@@ -432,12 +433,13 @@ nonisolated enum MergeScoringEngine {
         return clamp01(Double(sharedBoundaryLength) / Double(smallerPerimeter))
     }
 
-    /// Same palette index scores 1. Distant colours score 0 beyond the threshold.
+    /// Same palette index scores 1. Distant colours score 0 beyond the strategy gate.
     private static func colourCompatibilityScore(
         regionA: EnrichedRegion,
         regionB: EnrichedRegion,
         palette: [PaletteColour],
-        maximumPaletteDistance: Int
+        maximumPaletteDistance: Int,
+        strategy: ColourCompatibilityStrategy
     ) -> Double {
         let indexA = regionA.region.paletteIndex
         let indexB = regionB.region.paletteIndex
@@ -454,11 +456,13 @@ nonisolated enum MergeScoringEngine {
         }
 
         let distance = rgbDistance(colourA, colourB)
-        guard distance <= maximumPaletteDistance else {
-            return 0
-        }
-
-        return clamp01(1 - Double(distance) / Double(maximumPaletteDistance))
+        return ColourCompatibilityModel.compatibility(
+            strategy: strategy,
+            rgbDistance: distance,
+            paletteIndexA: indexA,
+            paletteIndexB: indexB,
+            maximumPaletteDistance: maximumPaletteDistance
+        )
     }
 
     /// High when either region is thin or poorly compact.

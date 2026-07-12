@@ -130,7 +130,10 @@ nonisolated enum MergeDecisionAuditor {
     /// Infers a stable difficulty label from optimisation parameters.
     static func difficultyLabel(for parameters: ColouringOptimisationParameters) -> String {
         for difficulty in Difficulty.allCases {
-            if ColouringOptimisationParameters.preset(for: difficulty) == parameters {
+            let preset = ColouringOptimisationParameters.preset(for: difficulty)
+            if preset.with(
+                colourCompatibilityStrategy: parameters.colourCompatibilityStrategy
+            ) == parameters {
                 return difficulty.displayName
             }
         }

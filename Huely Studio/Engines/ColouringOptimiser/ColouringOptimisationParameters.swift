@@ -56,6 +56,54 @@ nonisolated struct ColouringOptimisationParameters: Sendable, Equatable {
     /// Values above 1 disable quality-target stopping.
     let targetOptimisationQuality: Double
     let ruleWeights: MergeRuleWeights
+    /// Phase 3.6.D colour-compatibility model. Defaults to legacy linear so
+    /// Difficulty presets and existing benchmarks remain unchanged.
+    let colourCompatibilityStrategy: ColourCompatibilityStrategy
+
+    init(
+        minimumPaintablePixels: Int,
+        maximumThinnessRatio: Double,
+        minimumCompactness: Double,
+        minimumSharedBoundaryPixels: Int,
+        maximumPaletteDistance: Int,
+        minimumMergeScore: Double,
+        maximumMergesPerPass: Int,
+        maximumPasses: Int,
+        targetOptimisationQuality: Double,
+        ruleWeights: MergeRuleWeights,
+        colourCompatibilityStrategy: ColourCompatibilityStrategy = .legacyLinear
+    ) {
+        self.minimumPaintablePixels = minimumPaintablePixels
+        self.maximumThinnessRatio = maximumThinnessRatio
+        self.minimumCompactness = minimumCompactness
+        self.minimumSharedBoundaryPixels = minimumSharedBoundaryPixels
+        self.maximumPaletteDistance = maximumPaletteDistance
+        self.minimumMergeScore = minimumMergeScore
+        self.maximumMergesPerPass = maximumMergesPerPass
+        self.maximumPasses = maximumPasses
+        self.targetOptimisationQuality = targetOptimisationQuality
+        self.ruleWeights = ruleWeights
+        self.colourCompatibilityStrategy = colourCompatibilityStrategy
+    }
+
+    /// Returns a copy with only the colour-compatibility strategy replaced.
+    func with(
+        colourCompatibilityStrategy: ColourCompatibilityStrategy
+    ) -> ColouringOptimisationParameters {
+        ColouringOptimisationParameters(
+            minimumPaintablePixels: minimumPaintablePixels,
+            maximumThinnessRatio: maximumThinnessRatio,
+            minimumCompactness: minimumCompactness,
+            minimumSharedBoundaryPixels: minimumSharedBoundaryPixels,
+            maximumPaletteDistance: maximumPaletteDistance,
+            minimumMergeScore: minimumMergeScore,
+            maximumMergesPerPass: maximumMergesPerPass,
+            maximumPasses: maximumPasses,
+            targetOptimisationQuality: targetOptimisationQuality,
+            ruleWeights: ruleWeights,
+            colourCompatibilityStrategy: colourCompatibilityStrategy
+        )
+    }
 
     // MARK: - Difficulty presets (sourced from DifficultyEngine)
 

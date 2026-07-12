@@ -36,6 +36,10 @@ struct GeneratorWorkspace: View {
                 difficultyControls
 
                 if PipelineProfiling.isEnabled {
+                    colourCompatibilityStrategyControls
+                }
+
+                if PipelineProfiling.isEnabled {
                     GenerationDiagnosticsPanel(
                         diagnostics: viewModel.generationDiagnostics,
                         history: viewModel.generationDiagnosticsHistory,
@@ -225,6 +229,29 @@ struct GeneratorWorkspace: View {
             .frame(maxWidth: 360, alignment: .leading)
 
             Text(viewModel.difficulty.detail)
+                .font(Typography.caption)
+                .foregroundStyle(Theme.Colors.subtleText)
+        }
+    }
+
+    private var colourCompatibilityStrategyControls: some View {
+        VStack(alignment: .leading, spacing: Theme.Spacing.xs) {
+            Text("Colour Compatibility (A/B)")
+                .font(Typography.body)
+
+            Picker(
+                "Colour Compatibility",
+                selection: $viewModel.colourCompatibilityStrategy
+            ) {
+                ForEach(ColourCompatibilityStrategy.allCases) { strategy in
+                    Text(strategy.displayName).tag(strategy)
+                }
+            }
+            .pickerStyle(.segmented)
+            .disabled(viewModel.artwork == nil)
+            .frame(maxWidth: 420, alignment: .leading)
+
+            Text(viewModel.colourCompatibilityStrategy.shortDescription)
                 .font(Typography.caption)
                 .foregroundStyle(Theme.Colors.subtleText)
         }

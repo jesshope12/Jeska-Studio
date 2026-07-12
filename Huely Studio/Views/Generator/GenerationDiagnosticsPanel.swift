@@ -263,6 +263,7 @@ struct GenerationDiagnosticsPanel: View {
             }
 
             section("Colour Compatibility Analysis") {
+                row("Strategy", diagnostics.colourCompatibilityStrategy.displayName)
                 row(
                     "Avg RGB distance",
                     String(format: "%.1f", diagnostics.colourCompatibilityAverageRGBDistance)
@@ -292,7 +293,30 @@ struct GenerationDiagnosticsPanel: View {
                     String(format: "%.4f", diagnostics.colourCompatibilityAverageRejected)
                 )
 
-                Text("Categories")
+                Text("A/B Strategy Comparison")
+                    .font(Typography.caption)
+                    .foregroundStyle(Theme.Colors.subtleText)
+                    .padding(.top, 2)
+                row(
+                    "Legacy avg / acc / rej",
+                    String(
+                        format: "%.3f · %.3f · %.3f",
+                        diagnostics.colourCompatibilityLegacyAverage,
+                        diagnostics.colourCompatibilityLegacyAcceptedAverage,
+                        diagnostics.colourCompatibilityLegacyRejectedAverage
+                    )
+                )
+                row(
+                    "Perceptual avg / acc / rej",
+                    String(
+                        format: "%.3f · %.3f · %.3f",
+                        diagnostics.colourCompatibilityPerceptualAverage,
+                        diagnostics.colourCompatibilityPerceptualAcceptedAverage,
+                        diagnostics.colourCompatibilityPerceptualRejectedAverage
+                    )
+                )
+
+                Text("Active Categories")
                     .font(Typography.caption)
                     .foregroundStyle(Theme.Colors.subtleText)
                     .padding(.top, 2)
@@ -300,6 +324,25 @@ struct GenerationDiagnosticsPanel: View {
                     row(
                         "\(entry.category.displayName) (\(entry.category.rangeLabel))",
                         String(format: "%d · %.0f%%", entry.count, entry.percentage)
+                    )
+                }
+
+                Text("Legacy vs Perceptual categories")
+                    .font(Typography.caption)
+                    .foregroundStyle(Theme.Colors.subtleText)
+                    .padding(.top, 2)
+                ForEach(ColourCompatibilityCategory.allCases) { category in
+                    let legacy = diagnostics.colourCompatibilityLegacyCategories
+                        .first { $0.category == category }
+                    let perceptual = diagnostics.colourCompatibilityPerceptualCategories
+                        .first { $0.category == category }
+                    row(
+                        category.displayName,
+                        String(
+                            format: "L %.0f%% · P %.0f%%",
+                            legacy?.percentage ?? 0,
+                            perceptual?.percentage ?? 0
+                        )
                     )
                 }
 
@@ -311,6 +354,26 @@ struct GenerationDiagnosticsPanel: View {
                     row(
                         band.label,
                         "\(band.totalCount) · \(band.acceptedCount)/\(band.rejectedCount)"
+                    )
+                }
+
+                Text("Histogram comparison (legacy / perceptual totals)")
+                    .font(Typography.caption)
+                    .foregroundStyle(Theme.Colors.subtleText)
+                    .padding(.top, 2)
+                ForEach(
+                    Array(
+                        zip(
+                            diagnostics.colourCompatibilityLegacyHistogram,
+                            diagnostics.colourCompatibilityPerceptualHistogram
+                        ).enumerated()
+                    ),
+                    id: \.offset
+                ) { _, pair in
+                    let (legacyBand, perceptualBand) = pair
+                    row(
+                        legacyBand.label,
+                        "\(legacyBand.totalCount) / \(perceptualBand.totalCount)"
                     )
                 }
 
@@ -666,6 +729,7 @@ struct GenerationDiagnosticsPanel: View {
                 percentage: 3.0
             ),
         ],
+        colourCompatibilityStrategy: .legacyLinear,
         colourCompatibilityAverageRGBDistance: 96.4,
         colourCompatibilityMedianRGBDistance: 112.0,
         colourCompatibilityAverage: 0.18,
@@ -694,15 +758,59 @@ struct GenerationDiagnosticsPanel: View {
             ColourCompatibilityCategoryCount(category: .veryPoor, count: 14500, percentage: 78.8),
         ],
         colourCompatibilityCalibrationObservations: [
-            "Average accepted compatibility: 0.820 · average rejected: 0.040",
-            "Compatibility is clustered near zero (76% of candidates at 0.00) — RGB distance gate may be overly strict relative to perception.",
-            "Score normalisation matches the RGB-distance formula for every sample.",
-            "Suggested threshold exploration range (observation only): 0.05–0.82 — do not apply automatically.",
+            "Active strategy: Legacy Linear",
+            "Perceptual vs Legacy average compatibility delta: +0.220 (observation only).",
         ],
         colourCompatibilitySuggestedThresholdLower: 0.05,
         colourCompatibilitySuggestedThresholdUpper: 0.82,
         colourCompatibilityClusteredNearZero: true,
         colourCompatibilityNormalisationCorrect: true,
+        colourCompatibilityLegacyAverage: 0.18,
+        colourCompatibilityPerceptualAverage: 0.40,
+        colourCompatibilityLegacyAcceptedAverage: 0.82,
+        colourCompatibilityPerceptualAcceptedAverage: 0.88,
+        colourCompatibilityLegacyRejectedAverage: 0.04,
+        colourCompatibilityPerceptualRejectedAverage: 0.28,
+        colourCompatibilityLegacyCategories: [
+            ColourCompatibilityCategoryCount(category: .excellent, count: 1200, percentage: 6.5),
+            ColourCompatibilityCategoryCount(category: .veryGood, count: 800, percentage: 4.3),
+            ColourCompatibilityCategoryCount(category: .good, count: 500, percentage: 2.7),
+            ColourCompatibilityCategoryCount(category: .fair, count: 700, percentage: 3.8),
+            ColourCompatibilityCategoryCount(category: .poor, count: 700, percentage: 3.8),
+            ColourCompatibilityCategoryCount(category: .veryPoor, count: 14500, percentage: 78.8),
+        ],
+        colourCompatibilityPerceptualCategories: [
+            ColourCompatibilityCategoryCount(category: .excellent, count: 2800, percentage: 15.2),
+            ColourCompatibilityCategoryCount(category: .veryGood, count: 1600, percentage: 8.7),
+            ColourCompatibilityCategoryCount(category: .good, count: 1400, percentage: 7.6),
+            ColourCompatibilityCategoryCount(category: .fair, count: 2200, percentage: 12.0),
+            ColourCompatibilityCategoryCount(category: .poor, count: 2400, percentage: 13.0),
+            ColourCompatibilityCategoryCount(category: .veryPoor, count: 8000, percentage: 43.5),
+        ],
+        colourCompatibilityLegacyHistogram: [
+            ColourCompatibilityHistogramBand(lowerBound: 0.90, upperBound: 1.00, totalCount: 1200, acceptedCount: 1100, rejectedCount: 100),
+            ColourCompatibilityHistogramBand(lowerBound: 0.80, upperBound: 0.90, totalCount: 800, acceptedCount: 600, rejectedCount: 200),
+            ColourCompatibilityHistogramBand(lowerBound: 0.70, upperBound: 0.80, totalCount: 500, acceptedCount: 300, rejectedCount: 200),
+            ColourCompatibilityHistogramBand(lowerBound: 0.60, upperBound: 0.70, totalCount: 400, acceptedCount: 200, rejectedCount: 200),
+            ColourCompatibilityHistogramBand(lowerBound: 0.50, upperBound: 0.60, totalCount: 300, acceptedCount: 100, rejectedCount: 200),
+            ColourCompatibilityHistogramBand(lowerBound: 0.40, upperBound: 0.50, totalCount: 250, acceptedCount: 40, rejectedCount: 210),
+            ColourCompatibilityHistogramBand(lowerBound: 0.30, upperBound: 0.40, totalCount: 200, acceptedCount: 0, rejectedCount: 200),
+            ColourCompatibilityHistogramBand(lowerBound: 0.20, upperBound: 0.30, totalCount: 250, acceptedCount: 0, rejectedCount: 250),
+            ColourCompatibilityHistogramBand(lowerBound: 0.10, upperBound: 0.20, totalCount: 500, acceptedCount: 0, rejectedCount: 500),
+            ColourCompatibilityHistogramBand(lowerBound: 0.00, upperBound: 0.10, totalCount: 14000, acceptedCount: 0, rejectedCount: 14000),
+        ],
+        colourCompatibilityPerceptualHistogram: [
+            ColourCompatibilityHistogramBand(lowerBound: 0.90, upperBound: 1.00, totalCount: 2800, acceptedCount: 1200, rejectedCount: 1600),
+            ColourCompatibilityHistogramBand(lowerBound: 0.80, upperBound: 0.90, totalCount: 1600, acceptedCount: 800, rejectedCount: 800),
+            ColourCompatibilityHistogramBand(lowerBound: 0.70, upperBound: 0.80, totalCount: 1400, acceptedCount: 500, rejectedCount: 900),
+            ColourCompatibilityHistogramBand(lowerBound: 0.60, upperBound: 0.70, totalCount: 1200, acceptedCount: 300, rejectedCount: 900),
+            ColourCompatibilityHistogramBand(lowerBound: 0.50, upperBound: 0.60, totalCount: 1000, acceptedCount: 200, rejectedCount: 800),
+            ColourCompatibilityHistogramBand(lowerBound: 0.40, upperBound: 0.50, totalCount: 1000, acceptedCount: 100, rejectedCount: 900),
+            ColourCompatibilityHistogramBand(lowerBound: 0.30, upperBound: 0.40, totalCount: 1200, acceptedCount: 50, rejectedCount: 1150),
+            ColourCompatibilityHistogramBand(lowerBound: 0.20, upperBound: 0.30, totalCount: 1400, acceptedCount: 0, rejectedCount: 1400),
+            ColourCompatibilityHistogramBand(lowerBound: 0.10, upperBound: 0.20, totalCount: 1800, acceptedCount: 0, rejectedCount: 1800),
+            ColourCompatibilityHistogramBand(lowerBound: 0.00, upperBound: 0.10, totalCount: 5000, acceptedCount: 0, rejectedCount: 5000),
+        ],
         placementPrimaryCount: 720,
         placementFallbackCount: 140,
         placementAverageQualityScore: 0.812,
@@ -817,6 +925,7 @@ struct GenerationDiagnosticsPanel: View {
                             percentage: 3.0
                         ),
                     ],
+                    colourCompatibilityStrategy: .legacyLinear,
                     colourCompatibilityAverageRGBDistance: 88.2,
                     colourCompatibilityMedianRGBDistance: 98.0,
                     colourCompatibilityAverage: 0.24,
@@ -824,35 +933,25 @@ struct GenerationDiagnosticsPanel: View {
                     colourCompatibilityHighest: 1.0,
                     colourCompatibilityAverageAccepted: 0.78,
                     colourCompatibilityAverageRejected: 0.06,
-                    colourCompatibilityHistogram: [
-                        ColourCompatibilityHistogramBand(lowerBound: 0.90, upperBound: 1.00, totalCount: 600, acceptedCount: 550, rejectedCount: 50),
-                        ColourCompatibilityHistogramBand(lowerBound: 0.80, upperBound: 0.90, totalCount: 400, acceptedCount: 300, rejectedCount: 100),
-                        ColourCompatibilityHistogramBand(lowerBound: 0.70, upperBound: 0.80, totalCount: 300, acceptedCount: 200, rejectedCount: 100),
-                        ColourCompatibilityHistogramBand(lowerBound: 0.60, upperBound: 0.70, totalCount: 250, acceptedCount: 150, rejectedCount: 100),
-                        ColourCompatibilityHistogramBand(lowerBound: 0.50, upperBound: 0.60, totalCount: 200, acceptedCount: 100, rejectedCount: 100),
-                        ColourCompatibilityHistogramBand(lowerBound: 0.40, upperBound: 0.50, totalCount: 150, acceptedCount: 50, rejectedCount: 100),
-                        ColourCompatibilityHistogramBand(lowerBound: 0.30, upperBound: 0.40, totalCount: 150, acceptedCount: 30, rejectedCount: 120),
-                        ColourCompatibilityHistogramBand(lowerBound: 0.20, upperBound: 0.30, totalCount: 200, acceptedCount: 0, rejectedCount: 200),
-                        ColourCompatibilityHistogramBand(lowerBound: 0.10, upperBound: 0.20, totalCount: 350, acceptedCount: 0, rejectedCount: 350),
-                        ColourCompatibilityHistogramBand(lowerBound: 0.00, upperBound: 0.10, totalCount: 5600, acceptedCount: 0, rejectedCount: 5600),
-                    ],
-                    colourCompatibilityCategories: [
-                        ColourCompatibilityCategoryCount(category: .excellent, count: 600, percentage: 7.3),
-                        ColourCompatibilityCategoryCount(category: .veryGood, count: 400, percentage: 4.9),
-                        ColourCompatibilityCategoryCount(category: .good, count: 300, percentage: 3.7),
-                        ColourCompatibilityCategoryCount(category: .fair, count: 450, percentage: 5.5),
-                        ColourCompatibilityCategoryCount(category: .poor, count: 500, percentage: 6.1),
-                        ColourCompatibilityCategoryCount(category: .veryPoor, count: 5950, percentage: 72.6),
-                    ],
+                    colourCompatibilityHistogram: ColourCompatibilityStatistics.empty.histogram,
+                    colourCompatibilityCategories: ColourCompatibilityStatistics.empty.categoryCounts,
                     colourCompatibilityCalibrationObservations: [
-                        "Average accepted compatibility: 0.780 · average rejected: 0.060",
-                        "Compatibility is clustered near zero (68% of candidates at 0.00).",
-                        "Score normalisation matches the RGB-distance formula for every sample.",
+                        "Active strategy: Legacy Linear",
                     ],
                     colourCompatibilitySuggestedThresholdLower: 0.06,
                     colourCompatibilitySuggestedThresholdUpper: 0.78,
                     colourCompatibilityClusteredNearZero: true,
                     colourCompatibilityNormalisationCorrect: true,
+                    colourCompatibilityLegacyAverage: 0.24,
+                    colourCompatibilityPerceptualAverage: 0.44,
+                    colourCompatibilityLegacyAcceptedAverage: 0.78,
+                    colourCompatibilityPerceptualAcceptedAverage: 0.85,
+                    colourCompatibilityLegacyRejectedAverage: 0.06,
+                    colourCompatibilityPerceptualRejectedAverage: 0.30,
+                    colourCompatibilityLegacyCategories: ColourCompatibilityStatistics.empty.categoryCounts,
+                    colourCompatibilityPerceptualCategories: ColourCompatibilityStatistics.empty.categoryCounts,
+                    colourCompatibilityLegacyHistogram: ColourCompatibilityStatistics.empty.histogram,
+                    colourCompatibilityPerceptualHistogram: ColourCompatibilityStatistics.empty.histogram,
                     placementPrimaryCount: 430,
                     placementFallbackCount: 90,
                     placementAverageQualityScore: 0.790,

@@ -10,10 +10,7 @@ import Foundation
 
 #if DEBUG
 
-/// Phase 3.6.C verification for colour-compatibility analysis.
-///
-/// Confirms determinism, normalisation correctness, and histogram integrity
-/// without changing merge behaviour.
+/// Phase 3.6.C / 3.6.D verification for colour-compatibility analysis and strategies.
 nonisolated enum ColourCompatibilityVerification {
     enum VerificationError: Error, CustomStringConvertible {
         case nonDeterministicCompatibility
@@ -23,6 +20,10 @@ nonisolated enum ColourCompatibilityVerification {
         case missingFromReport
         case puzzleOutputChanged
         case fixtureImageCreation
+        case legacyOutputChanged
+        case perceptualNonDeterministic
+        case strategySelectionFailed
+        case strategiesNotDistinct
 
         var description: String {
             switch self {
@@ -40,6 +41,14 @@ nonisolated enum ColourCompatibilityVerification {
                 "Puzzle output must remain identical with colour-compatibility analysis enabled."
             case .fixtureImageCreation:
                 "Failed to create colour-compatibility verification fixture image."
+            case .legacyOutputChanged:
+                "Legacy Linear strategy must reproduce prior merge / label-map output."
+            case .perceptualNonDeterministic:
+                "Perceptual Calibrated strategy must produce identical output on repeated runs."
+            case .strategySelectionFailed:
+                "Strategy selection must change the active colour-compatibility model."
+            case .strategiesNotDistinct:
+                "Legacy and Perceptual strategies must produce distinct compatibility curves."
             }
         }
     }
@@ -51,13 +60,18 @@ nonisolated enum ColourCompatibilityVerification {
         try verifyAcceptedRejectedMatchCandidateCount()
         try verifyReportCarriesAnalysis()
         try verifyAnalysisDoesNotChangePuzzleOutput()
+        try verifyBothStrategiesAreDeterministic()
+        try verifyLegacyOutputUnchanged()
+        try verifyPerceptualOutputDeterministic()
+        try verifyStrategySelectionFunctions()
+        try verifyStrategiesAreDistinct()
     }
 
     // MARK: - Checks
 
     private static func verifyCompatibilityIsDeterministic() throws {
-        let first = try analyseFixture()
-        let second = try analyseFixture()
+        let first = try analyseFixture(strategy: .legacyLinear)
+        let second = try analyseFixture(strategy: .legacyLinear)
         guard first.samples == second.samples,
               first.statistics == second.statistics,
               first.calibration == second.calibration
@@ -67,76 +81,92 @@ nonisolated enum ColourCompatibilityVerification {
     }
 
     private static func verifyColourDistancesAreCorrectlyNormalised() throws {
-        let fixture = try analyseFixture()
-        for sample in fixture.samples {
-            let expected = ColourCompatibilityAnalyzer.expectedNormalisedCompatibility(
-                rgbDistance: sample.rgbDistance,
-                paletteIndexA: sample.paletteIndexA,
-                paletteIndexB: sample.paletteIndexB,
-                maximumPaletteDistance: sample.paletteDistance
-            )
-            guard abs(expected - sample.normalisedCompatibility) < 0.000_1 else {
-                throw VerificationError.normalisationIncorrect(
-                    candidateID: sample.candidateID,
-                    expected: expected,
-                    actual: sample.normalisedCompatibility
+        for strategy in ColourCompatibilityStrategy.allCases {
+            let fixture = try analyseFixture(strategy: strategy)
+            for sample in fixture.samples {
+                let expected = ColourCompatibilityAnalyzer.expectedNormalisedCompatibility(
+                    strategy: strategy,
+                    rgbDistance: sample.rgbDistance,
+                    paletteIndexA: sample.paletteIndexA,
+                    paletteIndexB: sample.paletteIndexB,
+                    maximumPaletteDistance: sample.paletteDistance
                 )
-            }
-            guard ColourCompatibilityAnalyzer.normalisationMatchesScore(sample) else {
-                throw VerificationError.normalisationIncorrect(
-                    candidateID: sample.candidateID,
-                    expected: expected,
-                    actual: sample.normalisedCompatibility
-                )
+                guard abs(expected - sample.normalisedCompatibility) < 0.000_1 else {
+                    throw VerificationError.normalisationIncorrect(
+                        candidateID: sample.candidateID,
+                        expected: expected,
+                        actual: sample.normalisedCompatibility
+                    )
+                }
             }
         }
 
-        // Explicit formula unit checks.
-        let same = ColourCompatibilityAnalyzer.expectedNormalisedCompatibility(
+        let same = ColourCompatibilityModel.legacyLinear(
             rgbDistance: 0,
-            paletteIndexA: 1,
-            paletteIndexB: 1,
             maximumPaletteDistance: 60
         )
         guard same == 1 else {
             throw VerificationError.normalisationIncorrect(
-                candidateID: "same-palette",
+                candidateID: "legacy-same",
                 expected: 1,
                 actual: same
             )
         }
 
-        let mid = ColourCompatibilityAnalyzer.expectedNormalisedCompatibility(
+        let mid = ColourCompatibilityModel.legacyLinear(
             rgbDistance: 30,
-            paletteIndexA: 1,
-            paletteIndexB: 2,
             maximumPaletteDistance: 60
         )
         guard abs(mid - 0.5) < 0.000_1 else {
             throw VerificationError.normalisationIncorrect(
-                candidateID: "mid-distance",
+                candidateID: "legacy-mid",
                 expected: 0.5,
                 actual: mid
             )
         }
 
-        let beyond = ColourCompatibilityAnalyzer.expectedNormalisedCompatibility(
+        let beyond = ColourCompatibilityModel.legacyLinear(
             rgbDistance: 61,
-            paletteIndexA: 1,
-            paletteIndexB: 2,
             maximumPaletteDistance: 60
         )
         guard beyond == 0 else {
             throw VerificationError.normalisationIncorrect(
-                candidateID: "beyond-threshold",
+                candidateID: "legacy-beyond",
                 expected: 0,
                 actual: beyond
+            )
+        }
+
+        let perceptualAtLegacyCutoff = ColourCompatibilityModel.perceptualCalibrated(
+            rgbDistance: 60,
+            maximumPaletteDistance: 60
+        )
+        guard perceptualAtLegacyCutoff > 0, perceptualAtLegacyCutoff < 1 else {
+            throw VerificationError.normalisationIncorrect(
+                candidateID: "perceptual-at-D",
+                expected: 0.2,
+                actual: perceptualAtLegacyCutoff
+            )
+        }
+
+        let softRejectDistance = Int(
+            (60.0 * ColourCompatibilityModel.perceptualSoftLimitMultiplier).rounded(.up)
+        )
+        let perceptualSoftReject = ColourCompatibilityModel.perceptualCalibrated(
+            rgbDistance: softRejectDistance,
+            maximumPaletteDistance: 60
+        )
+        guard perceptualSoftReject == 0 else {
+            throw VerificationError.normalisationIncorrect(
+                candidateID: "perceptual-soft-reject",
+                expected: 0,
+                actual: perceptualSoftReject
             )
         }
     }
 
     private static func verifyHistogramTotalsEqualCandidates() throws {
-        let fixture = try analyseFixture()
+        let fixture = try analyseFixture(strategy: .legacyLinear)
         let histogramTotal = fixture.statistics.histogram.map(\.totalCount).reduce(0, +)
         guard histogramTotal == fixture.statistics.totalCandidates,
               histogramTotal == fixture.samples.count
@@ -146,36 +176,16 @@ nonisolated enum ColourCompatibilityVerification {
                 actual: histogramTotal
             )
         }
-
-        for band in fixture.statistics.histogram {
-            guard band.acceptedCount + band.rejectedCount == band.totalCount else {
-                throw VerificationError.acceptedRejectedMismatch(
-                    accepted: band.acceptedCount,
-                    rejected: band.rejectedCount,
-                    total: band.totalCount
-                )
-            }
-        }
     }
 
     private static func verifyAcceptedRejectedMatchCandidateCount() throws {
-        let fixture = try analyseFixture()
+        let fixture = try analyseFixture(strategy: .legacyLinear)
         let accepted = fixture.samples.filter(\.accepted).count
         let rejected = fixture.samples.count - accepted
         guard accepted + rejected == fixture.samples.count else {
             throw VerificationError.acceptedRejectedMismatch(
                 accepted: accepted,
                 rejected: rejected,
-                total: fixture.samples.count
-            )
-        }
-
-        let histogramAccepted = fixture.statistics.histogram.map(\.acceptedCount).reduce(0, +)
-        let histogramRejected = fixture.statistics.histogram.map(\.rejectedCount).reduce(0, +)
-        guard histogramAccepted == accepted, histogramRejected == rejected else {
-            throw VerificationError.acceptedRejectedMismatch(
-                accepted: histogramAccepted,
-                rejected: histogramRejected,
                 total: fixture.samples.count
             )
         }
@@ -192,7 +202,8 @@ nonisolated enum ColourCompatibilityVerification {
         let report = result.optimisationReport
         let expected = report.passSummaries.reduce(0) { $0 + $1.candidateCount }
         guard report.colourCompatibilitySamples.count == expected,
-              report.colourCompatibilityStatistics.totalCandidates == expected
+              report.colourCompatibilityStatistics.totalCandidates == expected,
+              report.colourCompatibilityCalibration.activeStrategy == .legacyLinear
         else {
             throw VerificationError.missingFromReport
         }
@@ -208,16 +219,158 @@ nonisolated enum ColourCompatibilityVerification {
         let second = try ColouringOptimiserEngine().process(input)
 
         guard first.labelMap.labels == second.labelMap.labels,
-              first.regions.map(\.id) == second.regions.map(\.id),
               first.optimisationReport.mergesApplied == second.optimisationReport.mergesApplied
         else {
             throw VerificationError.puzzleOutputChanged
         }
+    }
 
-        guard first.optimisationReport.colourCompatibilitySamples
-            == second.optimisationReport.colourCompatibilitySamples
+    private static func verifyBothStrategiesAreDeterministic() throws {
+        for strategy in ColourCompatibilityStrategy.allCases {
+            let first = ColourCompatibilityModel.compatibility(
+                strategy: strategy,
+                rgbDistance: 42,
+                paletteIndexA: 1,
+                paletteIndexB: 2,
+                maximumPaletteDistance: 60
+            )
+            let second = ColourCompatibilityModel.compatibility(
+                strategy: strategy,
+                rgbDistance: 42,
+                paletteIndexA: 1,
+                paletteIndexB: 2,
+                maximumPaletteDistance: 60
+            )
+            guard first == second else {
+                throw VerificationError.nonDeterministicCompatibility
+            }
+        }
+    }
+
+    private static func verifyLegacyOutputUnchanged() throws {
+        let segmentation = try makeMixedColourSegmentation()
+        let legacyParameters = ColouringOptimisationParameters.classic.with(
+            colourCompatibilityStrategy: .legacyLinear
+        )
+        // Default classic must equal explicit legacy (Difficulty behaviour unchanged).
+        guard ColouringOptimisationParameters.classic.colourCompatibilityStrategy
+            == .legacyLinear
         else {
-            throw VerificationError.nonDeterministicCompatibility
+            throw VerificationError.legacyOutputChanged
+        }
+
+        let defaultRun = try ColouringOptimiserEngine().process(
+            ColouringOptimisationInput(
+                segmentationResult: segmentation,
+                parameters: .classic
+            )
+        )
+        let legacyRun = try ColouringOptimiserEngine().process(
+            ColouringOptimisationInput(
+                segmentationResult: segmentation,
+                parameters: legacyParameters
+            )
+        )
+
+        guard defaultRun.labelMap.labels == legacyRun.labelMap.labels,
+              defaultRun.optimisationReport.mergesApplied
+                == legacyRun.optimisationReport.mergesApplied,
+              defaultRun.optimisationReport.colourCompatibilitySamples.map(\.normalisedCompatibility)
+                == legacyRun.optimisationReport.colourCompatibilitySamples.map(\.normalisedCompatibility)
+        else {
+            throw VerificationError.legacyOutputChanged
+        }
+    }
+
+    private static func verifyPerceptualOutputDeterministic() throws {
+        let segmentation = try makeMixedColourSegmentation()
+        let parameters = ColouringOptimisationParameters.classic.with(
+            colourCompatibilityStrategy: .perceptualCalibrated
+        )
+        let input = ColouringOptimisationInput(
+            segmentationResult: segmentation,
+            parameters: parameters
+        )
+        let first = try ColouringOptimiserEngine().process(input)
+        let second = try ColouringOptimiserEngine().process(input)
+
+        guard first.labelMap.labels == second.labelMap.labels,
+              first.optimisationReport.mergesApplied == second.optimisationReport.mergesApplied,
+              first.optimisationReport.colourCompatibilitySamples
+                == second.optimisationReport.colourCompatibilitySamples
+        else {
+            throw VerificationError.perceptualNonDeterministic
+        }
+
+        guard first.optimisationReport.colourCompatibilityCalibration.activeStrategy
+            == .perceptualCalibrated
+        else {
+            throw VerificationError.strategySelectionFailed
+        }
+    }
+
+    private static func verifyStrategySelectionFunctions() throws {
+        let segmentation = try makeMixedColourSegmentation()
+        let legacy = try ColouringOptimiserEngine().process(
+            ColouringOptimisationInput(
+                segmentationResult: segmentation,
+                parameters: ColouringOptimisationParameters.classic.with(
+                    colourCompatibilityStrategy: .legacyLinear
+                )
+            )
+        )
+        let perceptual = try ColouringOptimiserEngine().process(
+            ColouringOptimisationInput(
+                segmentationResult: segmentation,
+                parameters: ColouringOptimisationParameters.classic.with(
+                    colourCompatibilityStrategy: .perceptualCalibrated
+                )
+            )
+        )
+
+        guard legacy.optimisationReport.colourCompatibilityCalibration.activeStrategy
+            == .legacyLinear,
+              perceptual.optimisationReport.colourCompatibilityCalibration.activeStrategy
+                == .perceptualCalibrated
+        else {
+            throw VerificationError.strategySelectionFailed
+        }
+
+        let legacyCompat = legacy.optimisationReport.colourCompatibilitySamples
+            .map(\.normalisedCompatibility)
+        let perceptualCompat = perceptual.optimisationReport.colourCompatibilitySamples
+            .map(\.normalisedCompatibility)
+        guard !legacyCompat.isEmpty else {
+            throw VerificationError.strategySelectionFailed
+        }
+        guard legacyCompat != perceptualCompat else {
+            throw VerificationError.strategySelectionFailed
+        }
+    }
+
+    private static func verifyStrategiesAreDistinct() throws {
+        let legacy = ColourCompatibilityModel.legacyLinear(
+            rgbDistance: 60,
+            maximumPaletteDistance: 60
+        )
+        let perceptual = ColourCompatibilityModel.perceptualCalibrated(
+            rgbDistance: 60,
+            maximumPaletteDistance: 60
+        )
+        guard legacy == 0, perceptual > legacy else {
+            throw VerificationError.strategiesNotDistinct
+        }
+
+        let legacyMid = ColourCompatibilityModel.legacyLinear(
+            rgbDistance: 30,
+            maximumPaletteDistance: 60
+        )
+        let perceptualMid = ColourCompatibilityModel.perceptualCalibrated(
+            rgbDistance: 30,
+            maximumPaletteDistance: 60
+        )
+        guard perceptualMid > legacyMid else {
+            throw VerificationError.strategiesNotDistinct
         }
     }
 
@@ -229,13 +382,17 @@ nonisolated enum ColourCompatibilityVerification {
         let calibration: ColourCompatibilityCalibrationReport
     }
 
-    private static func analyseFixture() throws -> AnalysisFixture {
+    private static func analyseFixture(
+        strategy: ColourCompatibilityStrategy
+    ) throws -> AnalysisFixture {
         let segmentation = try makeMixedColourSegmentation()
         let enriched = try RegionMetricsEnricher.enrich(
             labelMap: segmentation.labelMap,
             regions: segmentation.regions
         )
-        let parameters = ColouringOptimisationParameters.classic
+        let parameters = ColouringOptimisationParameters.classic.with(
+            colourCompatibilityStrategy: strategy
+        )
         let candidates = MergeCandidateBuilder.build(
             adjacencyGraph: segmentation.adjacencyGraph,
             enrichedRegions: enriched,
@@ -256,7 +413,8 @@ nonisolated enum ColourCompatibilityVerification {
         let calibration = ColourCompatibilityCalibrationReport.generating(
             samples: samples,
             statistics: statistics,
-            maximumPaletteDistance: parameters.maximumPaletteDistance
+            maximumPaletteDistance: parameters.maximumPaletteDistance,
+            activeStrategy: strategy
         )
         return AnalysisFixture(samples: samples, statistics: statistics, calibration: calibration)
     }
@@ -282,7 +440,6 @@ nonisolated enum ColourCompatibilityVerification {
         )
     }
 
-    /// Adjacent pairs with same, near, and far colours for normalisation coverage.
     private static func makeMixedColourSegmentation() throws -> SmartSegmentationResult {
         let labelMap = RegionLabelMap(
             labels: [

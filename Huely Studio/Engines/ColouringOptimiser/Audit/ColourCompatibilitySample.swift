@@ -73,8 +73,14 @@ nonisolated struct ColourCompatibilitySample: Sendable, Equatable, Identifiable 
     let rgbDistance: Int
     /// Difficulty `maximumPaletteDistance` threshold used by scoring.
     let paletteDistance: Int
-    /// Normalised compatibility from `MergeScore.colourCompatibility` (0…1).
+    /// Active strategy used when this sample was scored.
+    let strategy: ColourCompatibilityStrategy
+    /// Normalised compatibility from `MergeScore.colourCompatibility` (active strategy).
     let normalisedCompatibility: Double
+    /// Compatibility under legacy linear (diagnostic A/B; may differ from active).
+    let legacyCompatibility: Double
+    /// Compatibility under perceptual calibrated (diagnostic A/B; may differ from active).
+    let perceptualCompatibility: Double
     /// Absolute circular hue difference in degrees (0…180).
     let hueDifference: Double
     /// Absolute saturation difference (0…1).

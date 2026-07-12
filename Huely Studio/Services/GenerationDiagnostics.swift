@@ -121,8 +121,9 @@ struct GenerationDiagnostics: Sendable, Equatable {
     let mergeDecisionAverageSizeScore: Double
     let mergeDecisionRejectionBreakdown: [MergeDecisionRejectionBreakdownEntry]
 
-    // MARK: - Colour Compatibility Analysis (Phase 3.6.C)
+    // MARK: - Colour Compatibility Analysis (Phase 3.6.C / 3.6.D)
 
+    let colourCompatibilityStrategy: ColourCompatibilityStrategy
     let colourCompatibilityAverageRGBDistance: Double
     let colourCompatibilityMedianRGBDistance: Double
     let colourCompatibilityAverage: Double
@@ -137,6 +138,16 @@ struct GenerationDiagnostics: Sendable, Equatable {
     let colourCompatibilitySuggestedThresholdUpper: Double
     let colourCompatibilityClusteredNearZero: Bool
     let colourCompatibilityNormalisationCorrect: Bool
+    let colourCompatibilityLegacyAverage: Double
+    let colourCompatibilityPerceptualAverage: Double
+    let colourCompatibilityLegacyAcceptedAverage: Double
+    let colourCompatibilityPerceptualAcceptedAverage: Double
+    let colourCompatibilityLegacyRejectedAverage: Double
+    let colourCompatibilityPerceptualRejectedAverage: Double
+    let colourCompatibilityLegacyCategories: [ColourCompatibilityCategoryCount]
+    let colourCompatibilityPerceptualCategories: [ColourCompatibilityCategoryCount]
+    let colourCompatibilityLegacyHistogram: [ColourCompatibilityHistogramBand]
+    let colourCompatibilityPerceptualHistogram: [ColourCompatibilityHistogramBand]
 
     // MARK: - Number placement quality (Engine 4)
 

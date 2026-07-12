@@ -65,11 +65,19 @@ nonisolated struct ColourCompatibilityStatistics: Sendable, Equatable {
     )
 
     static func aggregating(_ samples: [ColourCompatibilitySample]) -> ColourCompatibilityStatistics {
+        aggregating(samples, compatibility: \.normalisedCompatibility)
+    }
+
+    /// Aggregates using an alternate compatibility key (legacy / perceptual A/B).
+    static func aggregating(
+        _ samples: [ColourCompatibilitySample],
+        compatibility: KeyPath<ColourCompatibilitySample, Double>
+    ) -> ColourCompatibilityStatistics {
         guard !samples.isEmpty else { return .empty }
 
         let total = samples.count
         let distances = samples.map(\.rgbDistance)
-        let compatibilities = samples.map(\.normalisedCompatibility)
+        let compatibilities = samples.map { $0[keyPath: compatibility] }
 
         let averageRGBDistance = Double(distances.reduce(0, +)) / Double(total)
         let medianRGBDistance = median(of: distances)
@@ -84,14 +92,14 @@ nonisolated struct ColourCompatibilityStatistics: Sendable, Equatable {
             averageAcceptedCompatibility = 0
         } else {
             averageAcceptedCompatibility =
-                accepted.map(\.normalisedCompatibility).reduce(0, +) / Double(accepted.count)
+                accepted.map { $0[keyPath: compatibility] }.reduce(0, +) / Double(accepted.count)
         }
         let averageRejectedCompatibility: Double
         if rejected.isEmpty {
             averageRejectedCompatibility = 0
         } else {
             averageRejectedCompatibility =
-                rejected.map(\.normalisedCompatibility).reduce(0, +) / Double(rejected.count)
+                rejected.map { $0[keyPath: compatibility] }.reduce(0, +) / Double(rejected.count)
         }
 
         return ColourCompatibilityStatistics(
@@ -103,8 +111,8 @@ nonisolated struct ColourCompatibilityStatistics: Sendable, Equatable {
             highestCompatibility: highestCompatibility,
             averageAcceptedCompatibility: averageAcceptedCompatibility,
             averageRejectedCompatibility: averageRejectedCompatibility,
-            histogram: makeHistogram(from: samples),
-            categoryCounts: makeCategoryCounts(from: samples, total: total)
+            histogram: makeHistogram(from: samples, compatibility: compatibility),
+            categoryCounts: makeCategoryCounts(from: samples, compatibility: compatibility, total: total)
         )
     }
 
@@ -137,11 +145,12 @@ nonisolated struct ColourCompatibilityStatistics: Sendable, Equatable {
     }
 
     private static func makeHistogram(
-        from samples: [ColourCompatibilitySample]
+        from samples: [ColourCompatibilitySample],
+        compatibility: KeyPath<ColourCompatibilitySample, Double>
     ) -> [ColourCompatibilityHistogramBand] {
         histogramBounds.map { lower, upper in
             let inBand = samples.filter { sample in
-                belongs(sample.normalisedCompatibility, lower: lower, upper: upper)
+                belongs(sample[keyPath: compatibility], lower: lower, upper: upper)
             }
             let acceptedCount = inBand.filter(\.accepted).count
             return ColourCompatibilityHistogramBand(
@@ -164,10 +173,13 @@ nonisolated struct ColourCompatibilityStatistics: Sendable, Equatable {
 
     private static func makeCategoryCounts(
         from samples: [ColourCompatibilitySample],
+        compatibility: KeyPath<ColourCompatibilitySample, Double>,
         total: Int
     ) -> [ColourCompatibilityCategoryCount] {
         ColourCompatibilityCategory.allCases.map { category in
-            let count = samples.filter { $0.category == category }.count
+            let count = samples.filter {
+                ColourCompatibilityCategory.categorising($0[keyPath: compatibility]) == category
+            }.count
             let percentage = total > 0 ? Double(count) / Double(total) * 100.0 : 0
             return ColourCompatibilityCategoryCount(
                 category: category,

@@ -7,10 +7,50 @@
 
 import Foundation
 
+/// Side-by-side snapshot of one compatibility strategy for A/B diagnostics.
+nonisolated struct ColourCompatibilityStrategySnapshot: Sendable, Equatable {
+    let strategy: ColourCompatibilityStrategy
+    let averageCompatibility: Double
+    let averageAcceptedCompatibility: Double
+    let averageRejectedCompatibility: Double
+    let lowestCompatibility: Double
+    let highestCompatibility: Double
+    let zeroCompatibilityShare: Double
+    let histogram: [ColourCompatibilityHistogramBand]
+    let categoryCounts: [ColourCompatibilityCategoryCount]
+
+    static func from(
+        strategy: ColourCompatibilityStrategy,
+        statistics: ColourCompatibilityStatistics
+    ) -> ColourCompatibilityStrategySnapshot {
+        let zeroBand = statistics.histogram.last { abs($0.lowerBound) < .ulpOfOne }
+        let zeroShare: Double
+        if statistics.totalCandidates > 0, let zeroBand {
+            // Approximate near-zero share from the 0.00–0.10 band plus exact zeros
+            // is handled by callers; here use lowest-band share as a proxy when needed.
+            zeroShare = Double(zeroBand.totalCount) / Double(statistics.totalCandidates)
+        } else {
+            zeroShare = 0
+        }
+        return ColourCompatibilityStrategySnapshot(
+            strategy: strategy,
+            averageCompatibility: statistics.averageCompatibility,
+            averageAcceptedCompatibility: statistics.averageAcceptedCompatibility,
+            averageRejectedCompatibility: statistics.averageRejectedCompatibility,
+            lowestCompatibility: statistics.lowestCompatibility,
+            highestCompatibility: statistics.highestCompatibility,
+            zeroCompatibilityShare: zeroShare,
+            histogram: statistics.histogram,
+            categoryCounts: statistics.categoryCounts
+        )
+    }
+}
+
 /// Developer-facing calibration observations for colour compatibility.
 ///
 /// Contains observations only — never modifies thresholds or scoring.
 nonisolated struct ColourCompatibilityCalibrationReport: Sendable, Equatable {
+    let activeStrategy: ColourCompatibilityStrategy
     let averageAcceptedCompatibility: Double
     let averageRejectedCompatibility: Double
     /// Suggested lower bound for future threshold exploration (observation only).
@@ -19,16 +59,21 @@ nonisolated struct ColourCompatibilityCalibrationReport: Sendable, Equatable {
     let suggestedThresholdRangeUpper: Double
     /// True when a large share of candidates sit at or near zero compatibility.
     let clusteredNearZero: Bool
-    /// True when scored compatibility matches the RGB-distance normalisation formula.
+    /// True when scored compatibility matches the active strategy formula.
     let normalisationAppearsCorrect: Bool
     /// Human-readable observation bullets for the diagnostics panel / console.
     let observations: [String]
-    /// Share of candidates with compatibility == 0 (0…1).
+    /// Share of candidates with compatibility == 0 (0…1) under the active strategy.
     let zeroCompatibilityShare: Double
     /// Current `maximumPaletteDistance` used during the run.
     let maximumPaletteDistance: Int
+    /// Legacy linear A/B snapshot (compatibility values only; accept/reject from active run).
+    let legacySnapshot: ColourCompatibilityStrategySnapshot
+    /// Perceptual calibrated A/B snapshot.
+    let perceptualSnapshot: ColourCompatibilityStrategySnapshot
 
     static let empty = ColourCompatibilityCalibrationReport(
+        activeStrategy: .legacyLinear,
         averageAcceptedCompatibility: 0,
         averageRejectedCompatibility: 0,
         suggestedThresholdRangeLower: 0,
@@ -37,17 +82,42 @@ nonisolated struct ColourCompatibilityCalibrationReport: Sendable, Equatable {
         normalisationAppearsCorrect: true,
         observations: ["No colour-compatibility samples were recorded."],
         zeroCompatibilityShare: 0,
-        maximumPaletteDistance: 0
+        maximumPaletteDistance: 0,
+        legacySnapshot: .from(strategy: .legacyLinear, statistics: .empty),
+        perceptualSnapshot: .from(strategy: .perceptualCalibrated, statistics: .empty)
     )
 
     /// Builds an observation-only calibration summary from analysed samples.
     static func generating(
         samples: [ColourCompatibilitySample],
         statistics: ColourCompatibilityStatistics,
-        maximumPaletteDistance: Int
+        maximumPaletteDistance: Int,
+        activeStrategy: ColourCompatibilityStrategy = .legacyLinear
     ) -> ColourCompatibilityCalibrationReport {
+        let legacyStats = ColourCompatibilityStatistics.aggregating(
+            samples,
+            compatibility: \.legacyCompatibility
+        )
+        let perceptualStats = ColourCompatibilityStatistics.aggregating(
+            samples,
+            compatibility: \.perceptualCompatibility
+        )
+        let legacySnapshot = snapshot(
+            strategy: .legacyLinear,
+            statistics: legacyStats,
+            samples: samples,
+            keyPath: \.legacyCompatibility
+        )
+        let perceptualSnapshot = snapshot(
+            strategy: .perceptualCalibrated,
+            statistics: perceptualStats,
+            samples: samples,
+            keyPath: \.perceptualCompatibility
+        )
+
         guard !samples.isEmpty else {
             return ColourCompatibilityCalibrationReport(
+                activeStrategy: activeStrategy,
                 averageAcceptedCompatibility: 0,
                 averageRejectedCompatibility: 0,
                 suggestedThresholdRangeLower: 0,
@@ -56,7 +126,9 @@ nonisolated struct ColourCompatibilityCalibrationReport: Sendable, Equatable {
                 normalisationAppearsCorrect: true,
                 observations: ["No colour-compatibility samples were recorded."],
                 zeroCompatibilityShare: 0,
-                maximumPaletteDistance: maximumPaletteDistance
+                maximumPaletteDistance: maximumPaletteDistance,
+                legacySnapshot: legacySnapshot,
+                perceptualSnapshot: perceptualSnapshot
             )
         }
 
@@ -71,8 +143,6 @@ nonisolated struct ColourCompatibilityCalibrationReport: Sendable, Equatable {
         let acceptedCompat = statistics.averageAcceptedCompatibility
         let rejectedCompat = statistics.averageRejectedCompatibility
 
-        // Observation-only suggested exploration window: between mean rejected
-        // (floor) and mean accepted (ceiling), clamped to a sensible band.
         let suggestedLower: Double
         let suggestedUpper: Double
         if acceptedCompat > 0, rejectedCompat >= 0 {
@@ -87,16 +157,36 @@ nonisolated struct ColourCompatibilityCalibrationReport: Sendable, Equatable {
         }
 
         var observations: [String] = []
+        observations.append("Active strategy: \(activeStrategy.displayName)")
         observations.append(
             String(
-                format: "Average accepted compatibility: %.3f · average rejected: %.3f",
+                format: "Active — avg %.3f · accepted %.3f · rejected %.3f",
+                statistics.averageCompatibility,
                 acceptedCompat,
                 rejectedCompat
             )
         )
         observations.append(
             String(
-                format: "RGB distance — average %.1f · median %.1f (threshold ≤ %d)",
+                format: "Legacy Linear — avg %.3f · accepted %.3f · rejected %.3f · zero-band %.0f%%",
+                legacySnapshot.averageCompatibility,
+                legacySnapshot.averageAcceptedCompatibility,
+                legacySnapshot.averageRejectedCompatibility,
+                legacySnapshot.zeroCompatibilityShare * 100
+            )
+        )
+        observations.append(
+            String(
+                format: "Perceptual Calibrated — avg %.3f · accepted %.3f · rejected %.3f · zero-band %.0f%%",
+                perceptualSnapshot.averageCompatibility,
+                perceptualSnapshot.averageAcceptedCompatibility,
+                perceptualSnapshot.averageRejectedCompatibility,
+                perceptualSnapshot.zeroCompatibilityShare * 100
+            )
+        )
+        observations.append(
+            String(
+                format: "RGB distance — average %.1f · median %.1f (budget D ≤ %d)",
                 statistics.averageRGBDistance,
                 statistics.medianRGBDistance,
                 maximumPaletteDistance
@@ -106,26 +196,34 @@ nonisolated struct ColourCompatibilityCalibrationReport: Sendable, Equatable {
         if clusteredNearZero {
             observations.append(
                 String(
-                    format: "Compatibility is clustered near zero (%.0f%% of candidates at 0.00) — RGB distance gate may be overly strict relative to perception.",
+                    format: "Active compatibility is clustered near zero (%.0f%% at 0.00).",
                     zeroShare * 100
                 )
             )
         } else {
             observations.append(
                 String(
-                    format: "Compatibility is not heavily clustered at zero (%.0f%% at 0.00).",
+                    format: "Active compatibility is not heavily clustered at zero (%.0f%% at 0.00).",
                     zeroShare * 100
                 )
             )
         }
 
+        let lift = perceptualSnapshot.averageCompatibility - legacySnapshot.averageCompatibility
+        observations.append(
+            String(
+                format: "Perceptual vs Legacy average compatibility delta: %+.3f (observation only — regenerate with each strategy to compare merge outcomes).",
+                lift
+            )
+        )
+
         if normalisationAppearsCorrect {
             observations.append(
-                "Score normalisation matches the RGB-distance formula for every sample."
+                "Score normalisation matches the active strategy formula for every sample."
             )
         } else {
             observations.append(
-                "Normalisation mismatch detected — scored compatibility diverges from RGB-distance formula on one or more samples."
+                "Normalisation mismatch detected — scored compatibility diverges from the active strategy formula."
             )
         }
 
@@ -133,7 +231,7 @@ nonisolated struct ColourCompatibilityCalibrationReport: Sendable, Equatable {
         let excellent = statistics.categoryCounts.first { $0.category == .excellent }?.percentage ?? 0
         observations.append(
             String(
-                format: "Category mix — Excellent %.0f%% · Very Poor %.0f%%",
+                format: "Active category mix — Excellent %.0f%% · Very Poor %.0f%%",
                 excellent,
                 veryPoor
             )
@@ -146,14 +244,12 @@ nonisolated struct ColourCompatibilityCalibrationReport: Sendable, Equatable {
                 suggestedUpper
             )
         )
-
-        if acceptedCompat > 0, rejectedCompat > 0, acceptedCompat - rejectedCompat < 0.15 {
-            observations.append(
-                "Accepted and rejected compatibility means are close — colour gate may not be the primary separator among near-threshold candidates."
-            )
-        }
+        observations.append(
+            "No automatic strategy recommendation — regenerate the same image under each strategy to judge puzzle quality."
+        )
 
         return ColourCompatibilityCalibrationReport(
+            activeStrategy: activeStrategy,
             averageAcceptedCompatibility: acceptedCompat,
             averageRejectedCompatibility: rejectedCompat,
             suggestedThresholdRangeLower: suggestedLower,
@@ -162,7 +258,30 @@ nonisolated struct ColourCompatibilityCalibrationReport: Sendable, Equatable {
             normalisationAppearsCorrect: normalisationAppearsCorrect,
             observations: observations,
             zeroCompatibilityShare: zeroShare,
-            maximumPaletteDistance: maximumPaletteDistance
+            maximumPaletteDistance: maximumPaletteDistance,
+            legacySnapshot: legacySnapshot,
+            perceptualSnapshot: perceptualSnapshot
+        )
+    }
+
+    private static func snapshot(
+        strategy: ColourCompatibilityStrategy,
+        statistics: ColourCompatibilityStatistics,
+        samples: [ColourCompatibilitySample],
+        keyPath: KeyPath<ColourCompatibilitySample, Double>
+    ) -> ColourCompatibilityStrategySnapshot {
+        let zeroCount = samples.filter { $0[keyPath: keyPath] == 0 }.count
+        let zeroShare = samples.isEmpty ? 0 : Double(zeroCount) / Double(samples.count)
+        return ColourCompatibilityStrategySnapshot(
+            strategy: strategy,
+            averageCompatibility: statistics.averageCompatibility,
+            averageAcceptedCompatibility: statistics.averageAcceptedCompatibility,
+            averageRejectedCompatibility: statistics.averageRejectedCompatibility,
+            lowestCompatibility: statistics.lowestCompatibility,
+            highestCompatibility: statistics.highestCompatibility,
+            zeroCompatibilityShare: zeroShare,
+            histogram: statistics.histogram,
+            categoryCounts: statistics.categoryCounts
         )
     }
 }

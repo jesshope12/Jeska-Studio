@@ -76,6 +76,14 @@ final class GeneratorViewModel {
         }
     }
 
+    /// Phase 3.6.D colour-compatibility model override (developer A/B).
+    /// Defaults to legacy so Difficulty behaviour and prior benchmarks stay intact.
+    var colourCompatibilityStrategy: ColourCompatibilityStrategy = .legacyLinear {
+        didSet {
+            scheduleQuantisation()
+        }
+    }
+
     /// True while any pipeline stage is running.
     var isGenerating: Bool {
         isQuantising
@@ -279,11 +287,15 @@ final class GeneratorViewModel {
                 simplificationResult = simplification
 
                 // Difficulty Engine — single source of truth for Engines 3 & 4 behaviour.
+                // Colour-compatibility strategy is an A/B overlay only (Phase 3.6.D).
                 let difficultyProfile = DifficultyEngine.profile(for: difficulty)
+                let optimisationParameters = difficultyProfile.optimisationParameters.with(
+                    colourCompatibilityStrategy: colourCompatibilityStrategy
+                )
 
                 let optimisationInput = ColouringOptimisationInput(
                     segmentationResult: segmentation,
-                    parameters: difficultyProfile.optimisationParameters,
+                    parameters: optimisationParameters,
                     importanceCache: simplification.cache
                 )
                 let optimisationMeasured = try await PipelineProfiler.measureDetached {
@@ -453,6 +465,7 @@ final class GeneratorViewModel {
                         mergeDecisionAverageBoundaryScore: report.mergeDecisionStatistics.averageBoundaryScore,
                         mergeDecisionAverageSizeScore: report.mergeDecisionStatistics.averageSizeScore,
                         mergeDecisionRejectionBreakdown: report.mergeDecisionStatistics.rejectionBreakdown,
+                        colourCompatibilityStrategy: report.colourCompatibilityCalibration.activeStrategy,
                         colourCompatibilityAverageRGBDistance: report.colourCompatibilityStatistics.averageRGBDistance,
                         colourCompatibilityMedianRGBDistance: report.colourCompatibilityStatistics.medianRGBDistance,
                         colourCompatibilityAverage: report.colourCompatibilityStatistics.averageCompatibility,
@@ -467,6 +480,16 @@ final class GeneratorViewModel {
                         colourCompatibilitySuggestedThresholdUpper: report.colourCompatibilityCalibration.suggestedThresholdRangeUpper,
                         colourCompatibilityClusteredNearZero: report.colourCompatibilityCalibration.clusteredNearZero,
                         colourCompatibilityNormalisationCorrect: report.colourCompatibilityCalibration.normalisationAppearsCorrect,
+                        colourCompatibilityLegacyAverage: report.colourCompatibilityCalibration.legacySnapshot.averageCompatibility,
+                        colourCompatibilityPerceptualAverage: report.colourCompatibilityCalibration.perceptualSnapshot.averageCompatibility,
+                        colourCompatibilityLegacyAcceptedAverage: report.colourCompatibilityCalibration.legacySnapshot.averageAcceptedCompatibility,
+                        colourCompatibilityPerceptualAcceptedAverage: report.colourCompatibilityCalibration.perceptualSnapshot.averageAcceptedCompatibility,
+                        colourCompatibilityLegacyRejectedAverage: report.colourCompatibilityCalibration.legacySnapshot.averageRejectedCompatibility,
+                        colourCompatibilityPerceptualRejectedAverage: report.colourCompatibilityCalibration.perceptualSnapshot.averageRejectedCompatibility,
+                        colourCompatibilityLegacyCategories: report.colourCompatibilityCalibration.legacySnapshot.categoryCounts,
+                        colourCompatibilityPerceptualCategories: report.colourCompatibilityCalibration.perceptualSnapshot.categoryCounts,
+                        colourCompatibilityLegacyHistogram: report.colourCompatibilityCalibration.legacySnapshot.histogram,
+                        colourCompatibilityPerceptualHistogram: report.colourCompatibilityCalibration.perceptualSnapshot.histogram,
                         placementPrimaryCount: placement.placementReport.primaryCount,
                         placementFallbackCount: placement.placementReport.fallbackCount,
                         placementAverageQualityScore: placement.placementReport.averageQualityScore,
@@ -587,7 +610,7 @@ final class GeneratorViewModel {
         Passes: \(diagnostics.optimisationPassCount) · Candidates: \(diagnostics.candidatesEvaluated) · Merged: \(diagnostics.candidatesMerged)
         Importance scoring: avg penalty \(String(format: "%.4f", diagnostics.importanceAveragePenalty)) · rejected \(diagnostics.mergesRejectedDueToImportance) · accepted high \(diagnostics.mergesAcceptedDespiteHighImportance)
         Merge Decision Audit: analysed \(diagnostics.mergeDecisionCandidatesAnalysed) · accepted \(diagnostics.mergeDecisionAccepted) · rejected \(diagnostics.mergeDecisionRejected) · rate \(String(format: "%.1f%%", diagnostics.mergeDecisionAcceptanceRate))
-        Colour Compatibility: avg \(String(format: "%.3f", diagnostics.colourCompatibilityAverage)) · RGB Δ avg \(String(format: "%.1f", diagnostics.colourCompatibilityAverageRGBDistance)) med \(String(format: "%.1f", diagnostics.colourCompatibilityMedianRGBDistance)) · accepted avg \(String(format: "%.3f", diagnostics.colourCompatibilityAverageAccepted)) · rejected avg \(String(format: "%.3f", diagnostics.colourCompatibilityAverageRejected)) · near-zero \(diagnostics.colourCompatibilityClusteredNearZero)
+        Colour Compatibility: \(diagnostics.colourCompatibilityStrategy.displayName) · avg \(String(format: "%.3f", diagnostics.colourCompatibilityAverage)) · RGB Δ avg \(String(format: "%.1f", diagnostics.colourCompatibilityAverageRGBDistance)) · legacy avg \(String(format: "%.3f", diagnostics.colourCompatibilityLegacyAverage)) · perceptual avg \(String(format: "%.3f", diagnostics.colourCompatibilityPerceptualAverage))
         Palette: \(diagnostics.finalPaletteSize) · Labels: \(diagnostics.labelCount) · Export: \(GenerationDiagnostics.formatBytes(diagnostics.exportPackageByteCount))
         """
     }
