@@ -48,7 +48,8 @@ struct GeneratorWorkspace: View {
                 if BenchmarkSuite.isEnabled {
                     BenchmarkPanel(
                         report: viewModel.benchmarkReport,
-                        mergeQualitySummary: viewModel.mergeQualityBenchmarkSummary
+                        mergeQualitySummary: viewModel.mergeQualityBenchmarkSummary,
+                        numberPlacementSummary: viewModel.numberPlacementBenchmarkSummary
                     )
                 }
 

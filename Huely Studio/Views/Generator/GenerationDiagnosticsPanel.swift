@@ -99,6 +99,36 @@ struct GenerationDiagnosticsPanel: View {
                 row("Rejected · fragmentation", "\(diagnostics.mergeRejectedByFragmentationGate)")
             }
 
+            section("Number Placement Quality") {
+                row(
+                    "Primary / fallback",
+                    "\(diagnostics.placementPrimaryCount) / \(diagnostics.placementFallbackCount)"
+                )
+                row(
+                    "Avg quality",
+                    String(format: "%.3f", diagnostics.placementAverageQualityScore)
+                )
+                row(
+                    "Avg clearance",
+                    String(format: "%.2f", diagnostics.placementAverageClearance)
+                )
+                row(
+                    "Avg centre distance",
+                    String(format: "%.2f", diagnostics.placementAverageCentreDistance)
+                )
+                row(
+                    "Avg readability",
+                    String(format: "%.3f", diagnostics.placementAverageReadabilityScore)
+                )
+                row("Candidates evaluated", "\(diagnostics.placementCandidatesEvaluated)")
+                row("Candidates pruned", "\(diagnostics.placementCandidatesPruned)")
+                row("Low clearance", "\(diagnostics.placementLowClearanceCount)")
+                row(
+                    "Placement time",
+                    GenerationDiagnostics.formatSeconds(diagnostics.numberPlacementSeconds)
+                )
+            }
+
             section("Output") {
                 row("Palette size", "\(diagnostics.finalPaletteSize)")
                 row("Labels", "\(diagnostics.labelCount)")
@@ -323,6 +353,15 @@ struct GenerationDiagnosticsPanel: View {
         tinyRegionsAfter: 62,
         thinSliverRegionsBefore: 210,
         thinSliverRegionsAfter: 74,
+        placementPrimaryCount: 720,
+        placementFallbackCount: 140,
+        placementAverageQualityScore: 0.812,
+        placementAverageClearance: 3.4,
+        placementAverageCentreDistance: 2.1,
+        placementAverageReadabilityScore: 0.68,
+        placementCandidatesEvaluated: 42_000,
+        placementCandidatesPruned: 180_000,
+        placementLowClearanceCount: 48,
         finalPaletteSize: 16,
         labelCount: 860,
         exportPackageByteCount: 128_000
@@ -365,6 +404,15 @@ struct GenerationDiagnosticsPanel: View {
                     tinyRegionsAfter: 38,
                     thinSliverRegionsBefore: 90,
                     thinSliverRegionsAfter: 31,
+                    placementPrimaryCount: 430,
+                    placementFallbackCount: 90,
+                    placementAverageQualityScore: 0.790,
+                    placementAverageClearance: 2.8,
+                    placementAverageCentreDistance: 1.9,
+                    placementAverageReadabilityScore: 0.64,
+                    placementCandidatesEvaluated: 18_000,
+                    placementCandidatesPruned: 62_000,
+                    placementLowClearanceCount: 22,
                     finalPaletteSize: 12,
                     labelCount: 520,
                     exportPackageByteCount: 64_000

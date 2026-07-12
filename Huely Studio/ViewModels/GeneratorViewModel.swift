@@ -39,6 +39,8 @@ final class GeneratorViewModel {
     private(set) var benchmarkReport: BenchmarkReport?
     /// Phase 3.3 merge-quality benchmark comparison summary (nil when disabled).
     private(set) var mergeQualityBenchmarkSummary: MergeQualityBenchmark.ComparisonSummary?
+    /// Phase 3.4 number-placement benchmark comparison summary (nil when disabled).
+    private(set) var numberPlacementBenchmarkSummary: NumberPlacementBenchmark.ComparisonSummary?
     /// Duration of the most recent image import, if measured.
     private(set) var lastImageLoadDuration: TimeInterval?
 
@@ -93,6 +95,7 @@ final class GeneratorViewModel {
         if BenchmarkSuite.isEnabled {
             benchmarkReport = BenchmarkManager.validateSuite()
             mergeQualityBenchmarkSummary = MergeQualityBenchmark.validate()
+            numberPlacementBenchmarkSummary = NumberPlacementBenchmark.validate()
         }
         #if DEBUG
         Self.runSegmentationVerificationIfNeeded()
@@ -385,6 +388,15 @@ final class GeneratorViewModel {
                         tinyRegionsAfter: regionQualityReport?.tinyCount ?? 0,
                         thinSliverRegionsBefore: preOptimisationQuality?.thinSliverCount ?? 0,
                         thinSliverRegionsAfter: regionQualityReport?.thinSliverCount ?? 0,
+                        placementPrimaryCount: placement.placementReport.primaryCount,
+                        placementFallbackCount: placement.placementReport.fallbackCount,
+                        placementAverageQualityScore: placement.placementReport.averageQualityScore,
+                        placementAverageClearance: placement.placementReport.averageClearance,
+                        placementAverageCentreDistance: placement.placementReport.averageCentreDistance,
+                        placementAverageReadabilityScore: placement.placementReport.averageReadabilityScore,
+                        placementCandidatesEvaluated: placement.placementReport.candidatesEvaluated,
+                        placementCandidatesPruned: placement.placementReport.candidatesPruned,
+                        placementLowClearanceCount: placement.placementReport.regionsWithLowClearance,
                         finalPaletteSize: export.package.palette.count,
                         labelCount: export.package.regions.count,
                         exportPackageByteCount: export.jsonData.count

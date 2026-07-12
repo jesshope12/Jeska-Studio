@@ -17,12 +17,26 @@ nonisolated struct NumberPlacementParameters: Sendable, Equatable {
     let clearanceWeight: Double
     /// Weight for proximity to the region visual centre when scoring candidates.
     let centreWeight: Double
+    /// Weight for local readability (clearance relative to region size).
+    let readabilityWeight: Double
     /// Regions at or below this pixel count always use fallback placement.
     let smallRegionPixelThreshold: Int
+    /// When max clearance is at least this value, prune candidates below it.
+    let minimumPrimaryClearance: Int
+    /// When true, evaluate only local clearance plateaus after clearance pruning.
+    let enablePlateauPruning: Bool
+
+    /// Sum of scoring weights (expected ≈ 1.0 for defaults).
+    var weightSum: Double {
+        clearanceWeight + centreWeight + readabilityWeight
+    }
 
     static let `default` = NumberPlacementParameters(
-        clearanceWeight: 0.65,
-        centreWeight: 0.35,
-        smallRegionPixelThreshold: 4
+        clearanceWeight: 0.55,
+        centreWeight: 0.30,
+        readabilityWeight: 0.15,
+        smallRegionPixelThreshold: 4,
+        minimumPrimaryClearance: 1,
+        enablePlateauPruning: true
     )
 }

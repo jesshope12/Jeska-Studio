@@ -72,6 +72,18 @@ struct GenerationDiagnostics: Sendable, Equatable {
     let thinSliverRegionsBefore: Int
     let thinSliverRegionsAfter: Int
 
+    // MARK: - Number placement quality (Engine 4)
+
+    let placementPrimaryCount: Int
+    let placementFallbackCount: Int
+    let placementAverageQualityScore: Double
+    let placementAverageClearance: Double
+    let placementAverageCentreDistance: Double
+    let placementAverageReadabilityScore: Double
+    let placementCandidatesEvaluated: Int
+    let placementCandidatesPruned: Int
+    let placementLowClearanceCount: Int
+
     // MARK: - Output metrics
 
     let finalPaletteSize: Int

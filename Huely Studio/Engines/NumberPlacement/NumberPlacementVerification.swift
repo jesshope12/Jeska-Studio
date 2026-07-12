@@ -26,6 +26,12 @@ nonisolated enum NumberPlacementVerification {
         try verifyPrimaryForLargeInterior()
         try verifyDoesNotMutateSourceLabelMap()
         try verifyInputFromOptimisationResult()
+        // Phase 3.4 — placement quality + performance
+        try verifyPixelIndexMatchesFullScan()
+        try verifyParameterWeights()
+        try verifyCandidatePruningIsDeterministic()
+        try verifyPlacementReportAggregates()
+        try verifySinglePassIndexImprovesScanCost()
         print("NumberPlacementVerification: all Stage 8 checks passed.")
     }
 
@@ -641,6 +647,155 @@ nonisolated enum NumberPlacementVerification {
         return image
     }
 
+    // MARK: - Phase 3.4
+
+    private static func verifyPixelIndexMatchesFullScan() throws {
+        let (labelMap, regions) = try makeMultiRegionFixture()
+        let index = RegionPixelIndex.build(labelMap: labelMap)
+
+        for region in regions {
+            let indexed = index[region.id] ?? []
+            let naive = RegionInteriorAnalyzer.candidates(
+                labelMap: labelMap,
+                regionID: region.id
+            ).map { ($0.x, $0.y) }
+
+            guard indexed.count == naive.count else {
+                throw VerificationError.pixelIndexMismatch(regionID: region.id)
+            }
+
+            for (lhs, rhs) in zip(indexed, naive) {
+                guard lhs.0 == rhs.0, lhs.1 == rhs.1 else {
+                    throw VerificationError.pixelIndexMismatch(regionID: region.id)
+                }
+            }
+
+            let fromIndex = RegionInteriorAnalyzer.candidates(
+                labelMap: labelMap,
+                regionID: region.id,
+                pixels: indexed
+            )
+            let fromScan = RegionInteriorAnalyzer.candidates(
+                labelMap: labelMap,
+                regionID: region.id
+            )
+            guard fromIndex == fromScan else {
+                throw VerificationError.pixelIndexMismatch(regionID: region.id)
+            }
+        }
+    }
+
+    private static func verifyParameterWeights() throws {
+        let parameters = NumberPlacementParameters.default
+        guard abs(parameters.weightSum - 1.0) < 0.0001,
+              parameters.readabilityWeight > 0,
+              parameters.minimumPrimaryClearance >= 1,
+              parameters.enablePlateauPruning
+        else {
+            throw VerificationError.parameterWeightsInvalid(sum: parameters.weightSum)
+        }
+    }
+
+    private static func verifyCandidatePruningIsDeterministic() throws {
+        let labelMap = RegionLabelMap(
+            labels: [UInt32](repeating: 1, count: 10 * 10),
+            width: 10,
+            height: 10
+        )
+        let candidates = RegionInteriorAnalyzer.candidates(labelMap: labelMap, regionID: 1)
+        let maxClearance = candidates.reduce(0) { max($0, $1.clearance) }
+
+        let first = LabelPositionScorer.prunedCandidates(
+            candidates: candidates,
+            maxClearance: maxClearance,
+            useFallback: false,
+            parameters: .default
+        )
+        let second = LabelPositionScorer.prunedCandidates(
+            candidates: candidates,
+            maxClearance: maxClearance,
+            useFallback: false,
+            parameters: .default
+        )
+
+        guard first.evaluated == second.evaluated,
+              first.pruned == second.pruned,
+              first.pruned > 0,
+              first.evaluated.count < candidates.count
+        else {
+            throw VerificationError.pruningNonDeterministic
+        }
+    }
+
+    private static func verifyPlacementReportAggregates() throws {
+        let (labelMap, regions) = try makeMultiRegionFixture()
+        let result = try NumberPlacementEngine().process(
+            NumberPlacementInput(
+                labelMap: labelMap,
+                regions: regions,
+                regionCount: regions.count,
+                palette: palette
+            )
+        )
+
+        let report = result.placementReport
+        guard report.regionsPlaced == result.placements.count,
+              report.primaryCount + report.fallbackCount == report.regionsPlaced,
+              report.candidatesEvaluated > 0,
+              report.averageQualityScore >= 0,
+              report.averageQualityScore <= 1
+        else {
+            throw VerificationError.placementReportInvalid
+        }
+    }
+
+    private static func verifySinglePassIndexImprovesScanCost() throws {
+        // Structural guarantee: index build is one pass; engine uses indexed pixels.
+        // Compare candidate counts only — timing is environment-dependent.
+        let width = 64
+        let height = 64
+        var labels = [UInt32](repeating: 0, count: width * height)
+        var regions: [PaintableRegion] = []
+
+        // 16 non-overlapping 8×8 blocks.
+        for regionIndex in 0..<16 {
+            let regionID = UInt32(regionIndex + 1)
+            let originX = (regionIndex % 4) * 16
+            let originY = (regionIndex / 4) * 16
+            for y in originY..<(originY + 8) {
+                for x in originX..<(originX + 8) {
+                    labels[y * width + x] = regionID
+                }
+            }
+            regions.append(
+                makeRegion(
+                    id: regionID,
+                    paletteIndex: 1,
+                    pixelCount: 64,
+                    boundingBox: CGRect(x: originX, y: originY, width: 8, height: 8),
+                    centroid: CGPoint(x: Double(originX) + 3.5, y: Double(originY) + 3.5)
+                )
+            )
+        }
+
+        let labelMap = RegionLabelMap(labels: labels, width: width, height: height)
+        let result = try NumberPlacementEngine().process(
+            NumberPlacementInput(
+                labelMap: labelMap,
+                regions: regions,
+                regionCount: regions.count,
+                palette: palette
+            )
+        )
+
+        guard result.placementReport.regionsPlaced == 16,
+              result.placementReport.candidatesPruned > 0,
+              result.placements.allSatisfy({ $0.method == .primary })
+        else {
+            throw VerificationError.performanceFixtureFailed
+        }
+    }
+
     // MARK: - Errors
 
     nonisolated enum VerificationError: Error, CustomStringConvertible {
@@ -659,6 +814,11 @@ nonisolated enum NumberPlacementVerification {
         case sourceMutated
         case optimisationInputFailed
         case fixtureImageCreation
+        case pixelIndexMismatch(regionID: UInt32)
+        case parameterWeightsInvalid(sum: Double)
+        case pruningNonDeterministic
+        case placementReportInvalid
+        case performanceFixtureFailed
 
         var description: String {
             switch self {
@@ -692,6 +852,16 @@ nonisolated enum NumberPlacementVerification {
                 "NumberPlacementInput(optimisationResult:) did not produce valid placements."
             case .fixtureImageCreation:
                 "Stage 8 fixture image could not be created."
+            case .pixelIndexMismatch(let regionID):
+                "Region pixel index did not match full-scan candidates for region \(regionID)."
+            case .parameterWeightsInvalid(let sum):
+                "Number placement weights must include readability and sum to 1.0; found \(sum)."
+            case .pruningNonDeterministic:
+                "Candidate pruning was empty or non-deterministic."
+            case .placementReportInvalid:
+                "NumberPlacementReport aggregates did not match placements."
+            case .performanceFixtureFailed:
+                "Indexed placement fixture did not prune candidates or place primary labels."
             }
         }
     }

@@ -22,6 +22,7 @@ nonisolated enum RegionInteriorAnalyzer {
 
     /// Collects every pixel belonging to `regionID` and assigns clearance.
     ///
+    /// Prefer `candidates(labelMap:pixels:)` when a `RegionPixelIndex` is available.
     /// Candidates are returned in deterministic row-major order `(y, x)`.
     static func candidates(
         labelMap: RegionLabelMap,
@@ -38,13 +39,30 @@ nonisolated enum RegionInteriorAnalyzer {
             }
         }
 
+        return candidates(labelMap: labelMap, regionID: regionID, pixels: pixels)
+    }
+
+    /// Assigns clearance to a pre-collected, row-major pixel list.
+    static func candidates(
+        labelMap: RegionLabelMap,
+        regionID: UInt32,
+        pixels: [(x: Int, y: Int)]
+    ) -> [Candidate] {
         guard !pixels.isEmpty else { return [] }
 
-        let clearance = computeClearance(labelMap: labelMap, regionID: regionID, pixels: pixels)
+        let clearanceByKey = computeClearance(
+            labelMap: labelMap,
+            regionID: regionID,
+            pixels: pixels
+        )
 
         return pixels.map { pixel in
-            let index = pixel.y * labelMap.width + pixel.x
-            return Candidate(x: pixel.x, y: pixel.y, clearance: clearance[index])
+            let key = pixel.y * labelMap.width + pixel.x
+            return Candidate(
+                x: pixel.x,
+                y: pixel.y,
+                clearance: clearanceByKey[key] ?? 0
+            )
         }
     }
 
@@ -52,26 +70,26 @@ nonisolated enum RegionInteriorAnalyzer {
 
     /// Multi-source BFS from boundary pixels inward.
     ///
-    /// Boundary pixels (adjacent to a different label, unassigned, or image edge)
-    /// receive clearance 0. Each inward step increments clearance by 1.
+    /// Uses a compact dictionary keyed by flat label-map index so memory scales
+    /// with region size rather than full image size. Clearance values are
+    /// identical to a full-image buffer implementation.
     private static func computeClearance(
         labelMap: RegionLabelMap,
         regionID: UInt32,
         pixels: [(x: Int, y: Int)]
-    ) -> [Int] {
+    ) -> [Int: Int] {
         let width = labelMap.width
         let height = labelMap.height
-        let pixelCount = width * height
 
-        // -1 = not in region / unvisited interior; >= 0 = assigned clearance.
-        var clearance = [Int](repeating: -1, count: pixelCount)
+        var clearanceByKey: [Int: Int] = [:]
+        clearanceByKey.reserveCapacity(pixels.count)
         var queue: [(x: Int, y: Int)] = []
         queue.reserveCapacity(pixels.count)
 
         for pixel in pixels {
-            let index = pixel.y * width + pixel.x
+            let key = pixel.y * width + pixel.x
             if isBoundaryPixel(labelMap: labelMap, x: pixel.x, y: pixel.y, regionID: regionID) {
-                clearance[index] = 0
+                clearanceByKey[key] = 0
                 queue.append(pixel)
             }
         }
@@ -80,16 +98,17 @@ nonisolated enum RegionInteriorAnalyzer {
         // finite images) — treat every pixel as clearance 0 so scoring still runs.
         if queue.isEmpty {
             for pixel in pixels {
-                clearance[pixel.y * width + pixel.x] = 0
+                clearanceByKey[pixel.y * width + pixel.x] = 0
             }
-            return clearance
+            return clearanceByKey
         }
 
         var head = 0
         while head < queue.count {
             let current = queue[head]
             head += 1
-            let currentClearance = clearance[current.y * width + current.x]
+            let currentKey = current.y * width + current.x
+            let currentClearance = clearanceByKey[currentKey] ?? 0
 
             let neighbors = [
                 (current.x - 1, current.y),
@@ -102,24 +121,23 @@ nonisolated enum RegionInteriorAnalyzer {
                 guard nx >= 0, ny >= 0, nx < width, ny < height else { continue }
                 guard labelMap.label(atX: nx, y: ny) == regionID else { continue }
 
-                let neighborIndex = ny * width + nx
-                if clearance[neighborIndex] >= 0 { continue }
+                let neighborKey = ny * width + nx
+                if clearanceByKey[neighborKey] != nil { continue }
 
-                clearance[neighborIndex] = currentClearance + 1
+                clearanceByKey[neighborKey] = currentClearance + 1
                 queue.append((nx, ny))
             }
         }
 
-        // Any remaining unvisited region pixels (disconnected from boundary seed
-        // due to unexpected topology) fall back to clearance 0.
+        // Any remaining unvisited region pixels fall back to clearance 0.
         for pixel in pixels {
-            let index = pixel.y * width + pixel.x
-            if clearance[index] < 0 {
-                clearance[index] = 0
+            let key = pixel.y * width + pixel.x
+            if clearanceByKey[key] == nil {
+                clearanceByKey[key] = 0
             }
         }
 
-        return clearance
+        return clearanceByKey
     }
 
     private static func isBoundaryPixel(

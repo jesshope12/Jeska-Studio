@@ -11,6 +11,7 @@ import SwiftUI
 struct BenchmarkPanel: View {
     let report: BenchmarkReport?
     var mergeQualitySummary: MergeQualityBenchmark.ComparisonSummary?
+    var numberPlacementSummary: NumberPlacementBenchmark.ComparisonSummary?
 
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
@@ -57,6 +58,25 @@ struct BenchmarkPanel: View {
                         mergeQualitySummary.suiteValid ? "Yes" : "No"
                     )
                     ForEach(Array(mergeQualitySummary.messages.enumerated()), id: \.offset) { _, message in
+                        Text(message)
+                            .font(Typography.caption)
+                            .foregroundStyle(Theme.Colors.subtleText)
+                    }
+                }
+            }
+
+            if let numberPlacementSummary {
+                Divider()
+                section("Number Placement (3.4)") {
+                    row(
+                        "Quality factors",
+                        numberPlacementSummary.qualityFactorsEnabled ? "Enabled" : "Disabled"
+                    )
+                    row(
+                        "Perf optimisations",
+                        numberPlacementSummary.performanceOptimisationsEnabled ? "Enabled" : "Disabled"
+                    )
+                    ForEach(Array(numberPlacementSummary.messages.enumerated()), id: \.offset) { _, message in
                         Text(message)
                             .font(Typography.caption)
                             .foregroundStyle(Theme.Colors.subtleText)
@@ -166,6 +186,16 @@ struct BenchmarkPanel: View {
             qualityFactorsEnabled: true,
             messages: [
                 "Merge quality factors: mergedShapeBenefit, placementSuitabilityBenefit, fragmentation gate.",
+            ]
+        ),
+        numberPlacementSummary: NumberPlacementBenchmark.ComparisonSummary(
+            suiteValid: true,
+            suiteBenchmarkCount: 11,
+            suiteCategoryCount: 11,
+            qualityFactorsEnabled: true,
+            performanceOptimisationsEnabled: true,
+            messages: [
+                "Placement quality factors: clearance, centre proximity, readability; plateau pruning enabled.",
             ]
         )
     )

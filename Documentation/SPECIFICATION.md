@@ -91,6 +91,7 @@ Huely Studio progressively transforms one source image through a pipeline of spe
 - ✓ Interactive Region Inspector
 - ✓ Benchmark Artwork Suite
 - ✓ Merge Quality Improvements
+- ✓ Number Placement Optimisation
 
 
 

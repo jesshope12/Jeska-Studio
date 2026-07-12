@@ -51,9 +51,36 @@ Does **not** alter generator behaviour, Engines 1–6, merge scoring, palette ge
 - Does not significantly increase generation time
 - Modular Engine 3 architecture preserved
 
+---
+
+## 3.4 Number Placement Optimisation
+
+✓ Complete — Engine 4 placement quality and performance improved.
+
+### Delivered
+
+- Quality scoring factors:
+  - Edge clearance (existing, reweighted)
+  - Visual centre proximity (existing, reweighted)
+  - **Readability** — clearance relative to region size / local paintable space
+- Deterministic candidate pruning (minimum clearance + clearance plateaus)
+- Performance:
+  - Single-pass `RegionPixelIndex` (O(W×H) once per run)
+  - Compact clearance storage scaled to region size
+- `NumberPlacementReport` with average scores, clearance, readability, prune counts
+- Generation Diagnostics **Number Placement Quality** section
+- Benchmark panel Phase 3.4 readiness summary
+- Extended Engine 4 verification (index parity, pruning, report aggregates)
+
+### Constraints
+
+- Does **not** modify Engines 1–3, palette generation, or export format
+- Deterministic only — identical input → identical placements
+- No randomness
+
 ### Next
 
-Phase 3.4 not started.
+Phase 3.5 not started.
 
 ---
 

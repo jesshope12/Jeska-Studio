@@ -18,4 +18,22 @@ nonisolated struct NumberPlacementResult: Sendable {
     let labelMap: RegionLabelMap
     let regions: [PaintableRegion]
     let palette: [PaletteColour]
+    /// Aggregate placement-quality diagnostics for this run.
+    let placementReport: NumberPlacementReport
+
+    init(
+        placements: [RegionLabelPlacement],
+        regionCount: Int,
+        labelMap: RegionLabelMap,
+        regions: [PaintableRegion],
+        palette: [PaletteColour],
+        placementReport: NumberPlacementReport? = nil
+    ) {
+        self.placements = placements
+        self.regionCount = regionCount
+        self.labelMap = labelMap
+        self.regions = regions
+        self.palette = palette
+        self.placementReport = placementReport ?? NumberPlacementReport.make(from: placements)
+    }
 }

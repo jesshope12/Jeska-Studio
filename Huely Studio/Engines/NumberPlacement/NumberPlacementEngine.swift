@@ -15,9 +15,9 @@ where Input == NumberPlacementInput, Output == NumberPlacementResult {}
 /// Stage 8 — Number Placement Engine.
 ///
 /// For each region:
-/// 1. Collect interior candidate pixels (`RegionInteriorAnalyzer`)
-/// 2. Score candidates for edge clearance and centre proximity (`LabelPositionScorer`)
-/// 3. Prefer maximum clearance, then closest to the visual centre
+/// 1. Collect interior candidate pixels (`RegionInteriorAnalyzer` via pixel index)
+/// 2. Prune and score candidates (`LabelPositionScorer`)
+/// 3. Prefer clearance, centre proximity, and local readability
 /// 4. Fall back deterministically for tiny / fully-boundary regions
 ///
 /// Upstream Engine 2/3 output is never mutated. Placement is fully deterministic.
@@ -27,6 +27,7 @@ nonisolated struct NumberPlacementEngine: NumberPlacing {
 
         let sourceLabels = input.labelMap.labels
         let sortedRegions = input.regions.sorted { $0.id < $1.id }
+        let pixelIndex = RegionPixelIndex.build(labelMap: input.labelMap)
 
         var placements: [RegionLabelPlacement] = []
         placements.reserveCapacity(sortedRegions.count)
@@ -35,6 +36,7 @@ nonisolated struct NumberPlacementEngine: NumberPlacing {
             let placement = try placeLabel(
                 for: region,
                 labelMap: input.labelMap,
+                pixels: pixelIndex[region.id] ?? [],
                 parameters: input.parameters
             )
             placements.append(placement)
@@ -46,12 +48,15 @@ nonisolated struct NumberPlacementEngine: NumberPlacing {
             "NumberPlacementEngine must not mutate the source label map."
         )
 
+        let report = NumberPlacementReport.make(from: placements)
+
         return NumberPlacementResult(
             placements: placements,
             regionCount: placements.count,
             labelMap: input.labelMap,
             regions: input.regions,
-            palette: input.palette
+            palette: input.palette,
+            placementReport: report
         )
     }
 
@@ -60,11 +65,13 @@ nonisolated struct NumberPlacementEngine: NumberPlacing {
     private func placeLabel(
         for region: PaintableRegion,
         labelMap: RegionLabelMap,
+        pixels: [(x: Int, y: Int)],
         parameters: NumberPlacementParameters
     ) throws -> RegionLabelPlacement {
         let candidates = RegionInteriorAnalyzer.candidates(
             labelMap: labelMap,
-            regionID: region.id
+            regionID: region.id,
+            pixels: pixels
         )
 
         guard !candidates.isEmpty else {
@@ -79,6 +86,7 @@ nonisolated struct NumberPlacementEngine: NumberPlacing {
         guard let selection = LabelPositionScorer.selectBest(
             candidates: candidates,
             centre: centre,
+            regionPixelCount: region.pixelCount,
             parameters: parameters
         ) else {
             throw NumberPlacementError.missingRegionPixels(regionID: region.id)
@@ -103,7 +111,12 @@ nonisolated struct NumberPlacementEngine: NumberPlacing {
             paletteIndex: region.paletteIndex,
             position: position,
             qualityScore: selection.qualityScore,
-            method: selection.method
+            method: selection.method,
+            clearance: selection.candidate.clearance,
+            centreDistance: selection.centreDistance,
+            readabilityScore: selection.readabilityScore,
+            candidatesEvaluated: selection.candidatesEvaluated,
+            candidatesPruned: selection.candidatesPruned
         )
     }
 
@@ -121,8 +134,10 @@ nonisolated struct NumberPlacementEngine: NumberPlacing {
         let parameters = input.parameters
         guard parameters.clearanceWeight >= 0,
               parameters.centreWeight >= 0,
-              (parameters.clearanceWeight + parameters.centreWeight) > 0,
-              parameters.smallRegionPixelThreshold >= 1
+              parameters.readabilityWeight >= 0,
+              parameters.weightSum > 0,
+              parameters.smallRegionPixelThreshold >= 1,
+              parameters.minimumPrimaryClearance >= 0
         else {
             throw NumberPlacementError.invalidParameters
         }
