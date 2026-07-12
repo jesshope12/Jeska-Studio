@@ -12,6 +12,20 @@ nonisolated struct MergeDecision: Sendable, Equatable {
     let absorbedRegionID: UInt32
     let survivingRegionID: UInt32
     let mergeScore: Double
+    /// Deterministic primary quality reason for this applied merge.
+    let primaryReason: MergeQualityReason
+
+    init(
+        absorbedRegionID: UInt32,
+        survivingRegionID: UInt32,
+        mergeScore: Double,
+        primaryReason: MergeQualityReason = .balancedQualityGain
+    ) {
+        self.absorbedRegionID = absorbedRegionID
+        self.survivingRegionID = survivingRegionID
+        self.mergeScore = mergeScore
+        self.primaryReason = primaryReason
+    }
 }
 
 /// Why the multi-pass optimiser stopped.
@@ -64,6 +78,32 @@ nonisolated struct OptimisationPassSummary: Sendable, Equatable {
     let regionsAfter: Int
     /// Regions removed this pass (`regionsBefore - regionsAfter`).
     let improvementAchieved: Int
+    /// Score-gate and conflict rejection funnel for this pass.
+    let rejectionSummary: MergeRejectionSummary
+    /// Primary-reason histogram for every scored candidate this pass.
+    let reasonCounts: MergeQualityReasonCounts
+
+    init(
+        passIndex: Int,
+        candidateCount: Int,
+        acceptedCandidateCount: Int,
+        mergesApplied: Int,
+        regionsBefore: Int,
+        regionsAfter: Int,
+        improvementAchieved: Int,
+        rejectionSummary: MergeRejectionSummary = .zero,
+        reasonCounts: MergeQualityReasonCounts = .zero
+    ) {
+        self.passIndex = passIndex
+        self.candidateCount = candidateCount
+        self.acceptedCandidateCount = acceptedCandidateCount
+        self.mergesApplied = mergesApplied
+        self.regionsBefore = regionsBefore
+        self.regionsAfter = regionsAfter
+        self.improvementAchieved = improvementAchieved
+        self.rejectionSummary = rejectionSummary
+        self.reasonCounts = reasonCounts
+    }
 }
 
 /// Summary of optimisation actions performed by Engine 3.
@@ -74,6 +114,10 @@ nonisolated struct OptimisationReport: Sendable, Equatable {
     let regionsAfter: Int
     let passSummaries: [OptimisationPassSummary]
     let stopReason: OptimisationStopReason
+    /// Aggregated rejection funnel across all passes.
+    let rejectionSummary: MergeRejectionSummary
+    /// Aggregated primary-reason histogram across all scored candidates.
+    let reasonCounts: MergeQualityReasonCounts
 
     var numberOfMergesApplied: Int {
         mergesApplied.count
@@ -91,7 +135,9 @@ nonisolated struct OptimisationReport: Sendable, Equatable {
         regionsBefore: Int,
         regionsAfter: Int,
         passSummaries: [OptimisationPassSummary] = [],
-        stopReason: OptimisationStopReason = .maximumPassesReached
+        stopReason: OptimisationStopReason = .maximumPassesReached,
+        rejectionSummary: MergeRejectionSummary = .zero,
+        reasonCounts: MergeQualityReasonCounts = .zero
     ) {
         self.mergesApplied = mergesApplied
         self.passesCompleted = passesCompleted
@@ -99,5 +145,7 @@ nonisolated struct OptimisationReport: Sendable, Equatable {
         self.regionsAfter = regionsAfter
         self.passSummaries = passSummaries
         self.stopReason = stopReason
+        self.rejectionSummary = rejectionSummary
+        self.reasonCounts = reasonCounts
     }
 }

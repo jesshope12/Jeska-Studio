@@ -11,7 +11,7 @@ import Foundation
 ///
 /// Each weight is normalised to the range 0.0–1.0. The scoring engine
 /// combines weighted rule values to decide whether a merge improves
-/// the colouring experience.
+/// the colouring experience. Weights across a preset sum to 1.0.
 nonisolated struct MergeRuleWeights: Sendable, Equatable {
     let sizeBenefit: Double
     let sharedEdgeStrength: Double
@@ -19,6 +19,20 @@ nonisolated struct MergeRuleWeights: Sendable, Equatable {
     let shapeImprovement: Double
     let visualImpactPenalty: Double
     let detailPreservation: Double
+    let mergedShapeBenefit: Double
+    let placementSuitabilityBenefit: Double
+
+    /// Sum of all weights (expected ≈ 1.0 for presets).
+    var total: Double {
+        sizeBenefit
+            + sharedEdgeStrength
+            + colourCompatibility
+            + shapeImprovement
+            + visualImpactPenalty
+            + detailPreservation
+            + mergedShapeBenefit
+            + placementSuitabilityBenefit
+    }
 }
 
 /// Configuration for Engine 3: Colouring Optimiser.
@@ -61,12 +75,14 @@ nonisolated struct ColouringOptimisationParameters: Sendable, Equatable {
         maximumPasses: 8,
         targetOptimisationQuality: 1.01,
         ruleWeights: MergeRuleWeights(
-            sizeBenefit: 0.30,
-            sharedEdgeStrength: 0.20,
+            sizeBenefit: 0.25,
+            sharedEdgeStrength: 0.18,
             colourCompatibility: 0.20,
-            shapeImprovement: 0.15,
+            shapeImprovement: 0.12,
             visualImpactPenalty: 0.05,
-            detailPreservation: 0.10
+            detailPreservation: 0.08,
+            mergedShapeBenefit: 0.07,
+            placementSuitabilityBenefit: 0.05
         )
     )
 
@@ -81,12 +97,14 @@ nonisolated struct ColouringOptimisationParameters: Sendable, Equatable {
         maximumPasses: 5,
         targetOptimisationQuality: 1.01,
         ruleWeights: MergeRuleWeights(
-            sizeBenefit: 0.20,
-            sharedEdgeStrength: 0.20,
+            sizeBenefit: 0.15,
+            sharedEdgeStrength: 0.18,
             colourCompatibility: 0.20,
-            shapeImprovement: 0.15,
+            shapeImprovement: 0.12,
             visualImpactPenalty: 0.10,
-            detailPreservation: 0.15
+            detailPreservation: 0.10,
+            mergedShapeBenefit: 0.08,
+            placementSuitabilityBenefit: 0.07
         )
     )
 
@@ -101,12 +119,14 @@ nonisolated struct ColouringOptimisationParameters: Sendable, Equatable {
         maximumPasses: 2,
         targetOptimisationQuality: 1.01,
         ruleWeights: MergeRuleWeights(
-            sizeBenefit: 0.10,
-            sharedEdgeStrength: 0.15,
+            sizeBenefit: 0.08,
+            sharedEdgeStrength: 0.12,
             colourCompatibility: 0.20,
-            shapeImprovement: 0.10,
+            shapeImprovement: 0.08,
             visualImpactPenalty: 0.15,
-            detailPreservation: 0.30
+            detailPreservation: 0.22,
+            mergedShapeBenefit: 0.08,
+            placementSuitabilityBenefit: 0.07
         )
     )
 }

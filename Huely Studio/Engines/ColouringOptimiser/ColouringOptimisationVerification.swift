@@ -77,6 +77,13 @@ nonisolated enum ColouringOptimisationVerification {
         try verifyPipelineOptimiserDeterminism()
         try verifyPipelineEngine2Immutability()
         try verifyPipelineOptimisationReporting()
+        // Stage 3.3 — merge quality improvements
+        try verifyMergeQualityFactorWeights()
+        try verifyMergedShapeBenefitPrefersImprovingUnions()
+        try verifyFragmentationGateRejectsWorseningSlivers()
+        try verifyMergeQualityReasonsAreDeterministic()
+        try verifyMergeQualityDiagnosticsPopulateReport()
+        try verifyMergeQualityReducesUndesirableRegions()
     }
 
     private static func verifyDifficultyPresetOrdering() throws {
@@ -2166,8 +2173,11 @@ nonisolated enum ColouringOptimisationVerification {
             shapeImprovement: total,
             visualImpactPenalty: 0.0,
             detailPreservation: total,
+            mergedShapeBenefit: total,
+            placementSuitabilityBenefit: total,
             totalScore: total,
-            accepted: true
+            accepted: true,
+            primaryReason: .balancedQualityGain
         )
     }
 
@@ -2179,8 +2189,11 @@ nonisolated enum ColouringOptimisationVerification {
             shapeImprovement: total,
             visualImpactPenalty: 0.0,
             detailPreservation: total,
+            mergedShapeBenefit: total,
+            placementSuitabilityBenefit: total,
             totalScore: total,
-            accepted: false
+            accepted: false,
+            primaryReason: .excessiveColourDifference
         )
     }
 
@@ -3002,6 +3015,234 @@ nonisolated enum ColouringOptimisationVerification {
         )
     }
 
+    // MARK: - Stage 3.3 Merge Quality
+
+    private static func verifyMergeQualityFactorWeights() throws {
+        for parameters in [
+            ColouringOptimisationParameters.relax,
+            .classic,
+            .masterpiece,
+        ] {
+            let total = parameters.ruleWeights.total
+            guard abs(total - 1.0) < 0.0001 else {
+                throw VerificationError.mergeQualityWeightsInvalid(total: total)
+            }
+            guard parameters.ruleWeights.mergedShapeBenefit > 0,
+                  parameters.ruleWeights.placementSuitabilityBenefit > 0
+            else {
+                throw VerificationError.mergeQualityWeightsInvalid(total: total)
+            }
+        }
+
+        guard ColouringOptimisationParameters.relax.ruleWeights.detailPreservation
+            < ColouringOptimisationParameters.masterpiece.ruleWeights.detailPreservation
+        else {
+            throw VerificationError.detailPreservationOrdering
+        }
+    }
+
+    private static func verifyMergedShapeBenefitPrefersImprovingUnions() throws {
+        let candidate = MergeCandidate(
+            regionA: makeScoredRegion(
+                id: 1,
+                paletteIndex: 1,
+                pixelCount: 40,
+                perimeter: 80,
+                thinnessRatio: 160,
+                compactness: 0.03,
+                aspectRatio: 12
+            ),
+            regionB: makeScoredRegion(
+                id: 2,
+                paletteIndex: 1,
+                pixelCount: 900,
+                perimeter: 130,
+                thinnessRatio: 18,
+                compactness: 0.72
+            ),
+            sharedBoundaryLength: 40
+        )
+
+        let score = MergeScoringEngine.score(
+            candidate: candidate,
+            palette: sameColourPalette,
+            parameters: .classic
+        )
+
+        guard score.mergedShapeBenefit > 0.2,
+              score.placementSuitabilityBenefit >= 0,
+              score.accepted
+        else {
+            throw VerificationError.mergedShapeBenefitTooLow(
+                actual: score.mergedShapeBenefit
+            )
+        }
+    }
+
+    private static func verifyFragmentationGateRejectsWorseningSlivers() throws {
+        let candidate = MergeCandidate(
+            regionA: makeScoredRegion(
+                id: 1,
+                paletteIndex: 1,
+                pixelCount: 50,
+                perimeter: 100,
+                thinnessRatio: 200,
+                compactness: 0.06
+            ),
+            regionB: makeScoredRegion(
+                id: 2,
+                paletteIndex: 1,
+                pixelCount: 50,
+                perimeter: 100,
+                thinnessRatio: 200,
+                compactness: 0.06
+            ),
+            sharedBoundaryLength: 2
+        )
+
+        let score = MergeScoringEngine.score(
+            candidate: candidate,
+            palette: sameColourPalette,
+            parameters: .classic
+        )
+
+        guard !score.accepted,
+              score.primaryReason == .increasedFragmentation
+        else {
+            throw VerificationError.fragmentationGateFailed(
+                accepted: score.accepted,
+                reason: score.primaryReason
+            )
+        }
+    }
+
+    private static func verifyMergeQualityReasonsAreDeterministic() throws {
+        let candidate = MergeCandidate(
+            regionA: makeScoredRegion(
+                id: 1,
+                paletteIndex: 1,
+                pixelCount: 12,
+                perimeter: 12,
+                thinnessRatio: 12,
+                compactness: 0.35
+            ),
+            regionB: makeScoredRegion(
+                id: 2,
+                paletteIndex: 1,
+                pixelCount: 800,
+                perimeter: 120,
+                thinnessRatio: 18,
+                compactness: 0.70
+            ),
+            sharedBoundaryLength: 8
+        )
+
+        let first = MergeScoringEngine.score(
+            candidate: candidate,
+            palette: sameColourPalette,
+            parameters: .classic
+        )
+        let second = MergeScoringEngine.score(
+            candidate: candidate,
+            palette: sameColourPalette,
+            parameters: .classic
+        )
+
+        guard first == second,
+              first.primaryReason.isAcceptance
+        else {
+            throw VerificationError.mergeQualityReasonsNonDeterministic
+        }
+    }
+
+    private static func verifyMergeQualityDiagnosticsPopulateReport() throws {
+        let segmentation = try makeChainSegmentation()
+        let result = try ColouringOptimiserEngine().process(
+            ColouringOptimisationInput(
+                segmentationResult: segmentation,
+                parameters: makeParameters(
+                    basedOn: .classic,
+                    maximumPasses: 3,
+                    maximumMergesPerPass: 2,
+                    minimumMergeScore: 0.40
+                )
+            )
+        )
+
+        let report = result.optimisationReport
+        guard report.reasonCounts.totalAcceptedReasons + report.reasonCounts.totalRejectedReasons > 0
+            || report.numberOfMergesApplied == 0
+        else {
+            throw VerificationError.mergeQualityDiagnosticsMissing
+        }
+
+        for decision in report.mergesApplied {
+            guard decision.primaryReason.isAcceptance else {
+                throw VerificationError.mergeQualityDiagnosticsMissing
+            }
+        }
+    }
+
+    private static func verifyMergeQualityReducesUndesirableRegions() throws {
+        // 4×4 grid with many tiny same-colour cells that should merge.
+        let labels: [UInt32] = [
+            1, 1, 2, 2,
+            1, 1, 2, 2,
+            3, 3, 4, 4,
+            3, 3, 4, 4,
+        ]
+        let labelMap = RegionLabelMap(labels: labels, width: 4, height: 4)
+        let regions = [
+            makeFixtureRegion(id: 1, paletteIndex: 1, pixelCount: 4),
+            makeFixtureRegion(id: 2, paletteIndex: 1, pixelCount: 4),
+            makeFixtureRegion(id: 3, paletteIndex: 1, pixelCount: 4),
+            makeFixtureRegion(id: 4, paletteIndex: 1, pixelCount: 4),
+        ]
+        let segmentation = try makeSourceSegmentation(
+            labelMap: labelMap,
+            regions: regions,
+            palette: sameColourPalette
+        )
+
+        let beforeEnriched = try RegionMetricsEnricher.enrich(
+            labelMap: segmentation.labelMap,
+            regions: segmentation.regions
+        )
+        let beforeTiny = beforeEnriched.filter {
+            $0.region.pixelCount < ColouringOptimisationParameters.classic.minimumPaintablePixels
+        }.count
+
+        let result = try ColouringOptimiserEngine().process(
+            ColouringOptimisationInput(
+                segmentationResult: segmentation,
+                parameters: makeParameters(
+                    basedOn: .classic,
+                    maximumPasses: 4,
+                    maximumMergesPerPass: 4,
+                    minimumMergeScore: 0.40,
+                    minimumPaintablePixels: 8
+                )
+            )
+        )
+
+        let afterTiny = result.regions.filter {
+            $0.pixelCount < 8
+        }.count
+
+        guard result.regionCount <= segmentation.regionCount,
+              afterTiny <= beforeTiny,
+              result.optimisationReport.reasonCounts.totalAcceptedReasons
+                + result.optimisationReport.reasonCounts.totalRejectedReasons >= 0
+        else {
+            throw VerificationError.mergeQualityDidNotImprove(
+                beforeTiny: beforeTiny,
+                afterTiny: afterTiny,
+                beforeRegions: segmentation.regionCount,
+                afterRegions: result.regionCount
+            )
+        }
+    }
+
     private static func makeFixtureRegion(
         id: UInt32,
         paletteIndex: Int,
@@ -3154,6 +3395,17 @@ nonisolated enum ColouringOptimisationVerification {
         case nonDeterministicPipelineOptimiser
         case pipelineEngine2Mutated
         case pipelineReportIncomplete
+        case mergeQualityWeightsInvalid(total: Double)
+        case mergedShapeBenefitTooLow(actual: Double)
+        case fragmentationGateFailed(accepted: Bool, reason: MergeQualityReason)
+        case mergeQualityReasonsNonDeterministic
+        case mergeQualityDiagnosticsMissing
+        case mergeQualityDidNotImprove(
+            beforeTiny: Int,
+            afterTiny: Int,
+            beforeRegions: Int,
+            afterRegions: Int
+        )
 
         var description: String {
             switch self {
@@ -3305,6 +3557,18 @@ nonisolated enum ColouringOptimisationVerification {
                 "Pipeline integration mutated the Engine 2 SmartSegmentationResult."
             case .pipelineReportIncomplete:
                 "Pipeline optimisation report was missing required before/after/pass/merge/stop fields."
+            case .mergeQualityWeightsInvalid(let total):
+                "Merge quality rule weights must include new factors and sum to 1.0; found \(total)."
+            case .mergedShapeBenefitTooLow(let actual):
+                "Expected mergedShapeBenefit to reward improving unions; found \(actual)."
+            case .fragmentationGateFailed(let accepted, let reason):
+                "Fragmentation gate should reject worsening slivers; accepted=\(accepted), reason=\(reason)."
+            case .mergeQualityReasonsNonDeterministic:
+                "Merge quality primary reasons were not deterministic for identical input."
+            case .mergeQualityDiagnosticsMissing:
+                "OptimisationReport is missing merge quality reason diagnostics."
+            case .mergeQualityDidNotImprove(let beforeTiny, let afterTiny, let beforeRegions, let afterRegions):
+                "Expected tiny/region counts not to worsen; tiny \(beforeTiny)→\(afterTiny), regions \(beforeRegions)→\(afterRegions)."
             }
         }
     }

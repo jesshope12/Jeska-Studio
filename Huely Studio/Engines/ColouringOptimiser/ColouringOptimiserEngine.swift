@@ -119,6 +119,7 @@ nonisolated struct ColouringOptimiserEngine: ColouringOptimising {
                     executedCount: 0,
                     rejectedByColourGate: 0,
                     rejectedByScoreThreshold: 0,
+                    rejectedByFragmentationGate: 0,
                     rejectedByConflictOrInvalid: 0,
                     regionsAfter: regionsAtPassStart
                 )
@@ -155,6 +156,27 @@ nonisolated struct ColouringOptimiserEngine: ColouringOptimising {
             }
 
             if acceptedCandidateCount == 0 {
+                let rejectionSummary = Self.makeRejectionSummary(
+                    scored: scored,
+                    maximumMergesPerPass: input.parameters.maximumMergesPerPass,
+                    executedCount: 0
+                )
+                let reasonCounts = MergeQualityReasonCounts.counting(
+                    scored.map(\.score.primaryReason)
+                )
+                passSummaries.append(
+                    OptimisationPassSummary(
+                        passIndex: passIndex,
+                        candidateCount: candidates.count,
+                        acceptedCandidateCount: 0,
+                        mergesApplied: 0,
+                        regionsBefore: regionsAtPassStart,
+                        regionsAfter: regionsAtPassStart,
+                        improvementAchieved: 0,
+                        rejectionSummary: rejectionSummary,
+                        reasonCounts: reasonCounts
+                    )
+                )
                 #if DEBUG
                 let audit = Self.makeAcceptancePipelineAuditRow(
                     passIndex: passIndex,
@@ -188,6 +210,15 @@ nonisolated struct ColouringOptimiserEngine: ColouringOptimising {
             let improvementAchieved = regionsAtPassStart - regionsAfterPass
 
             // 6. Record pass statistics.
+            let rejectionSummary = Self.makeRejectionSummary(
+                scored: scored,
+                maximumMergesPerPass: input.parameters.maximumMergesPerPass,
+                executedCount: passResult.decisions.count
+            )
+            let reasonCounts = MergeQualityReasonCounts.counting(
+                scored.map(\.score.primaryReason)
+            )
+
             passSummaries.append(
                 OptimisationPassSummary(
                     passIndex: passIndex,
@@ -196,7 +227,9 @@ nonisolated struct ColouringOptimiserEngine: ColouringOptimising {
                     mergesApplied: passResult.decisions.count,
                     regionsBefore: regionsAtPassStart,
                     regionsAfter: regionsAfterPass,
-                    improvementAchieved: improvementAchieved
+                    improvementAchieved: improvementAchieved,
+                    rejectionSummary: rejectionSummary,
+                    reasonCounts: reasonCounts
                 )
             )
 
@@ -261,7 +294,9 @@ nonisolated struct ColouringOptimiserEngine: ColouringOptimising {
             regionsBefore: regionsBefore,
             regionsAfter: current.regionCount,
             passSummaries: passSummaries,
-            stopReason: stopReason
+            stopReason: stopReason,
+            rejectionSummary: Self.aggregateRejectionSummaries(passSummaries),
+            reasonCounts: Self.aggregateReasonCounts(passSummaries)
         )
 
         return ColouringOptimisationResult(
@@ -277,6 +312,68 @@ nonisolated struct ColouringOptimiserEngine: ColouringOptimising {
         )
     }
 
+    // MARK: - Merge quality diagnostics
+
+    /// Builds a deterministic rejection funnel for one scored pass.
+    private static func makeRejectionSummary(
+        scored: [ScoredMergeCandidate],
+        maximumMergesPerPass: Int,
+        executedCount: Int
+    ) -> MergeRejectionSummary {
+        var rejectedByColourGate = 0
+        var rejectedByScoreThreshold = 0
+        var rejectedByFragmentationGate = 0
+
+        for entry in scored where !entry.score.accepted {
+            switch entry.score.primaryReason {
+            case .excessiveColourDifference:
+                rejectedByColourGate += 1
+            case .increasedFragmentation:
+                rejectedByFragmentationGate += 1
+            default:
+                rejectedByScoreThreshold += 1
+            }
+        }
+
+        let acceptedCount = scored.reduce(0) { count, entry in
+            count + (entry.score.accepted ? 1 : 0)
+        }
+        let rejectedByConflictOrCap = max(acceptedCount - executedCount, 0)
+        _ = maximumMergesPerPass
+
+        return MergeRejectionSummary(
+            rejectedByColourGate: rejectedByColourGate,
+            rejectedByScoreThreshold: rejectedByScoreThreshold,
+            rejectedByFragmentationGate: rejectedByFragmentationGate,
+            rejectedByConflictOrCap: rejectedByConflictOrCap
+        )
+    }
+
+    private static func aggregateRejectionSummaries(
+        _ summaries: [OptimisationPassSummary]
+    ) -> MergeRejectionSummary {
+        summaries.reduce(.zero) { partial, summary in
+            MergeRejectionSummary(
+                rejectedByColourGate: partial.rejectedByColourGate
+                    + summary.rejectionSummary.rejectedByColourGate,
+                rejectedByScoreThreshold: partial.rejectedByScoreThreshold
+                    + summary.rejectionSummary.rejectedByScoreThreshold,
+                rejectedByFragmentationGate: partial.rejectedByFragmentationGate
+                    + summary.rejectionSummary.rejectedByFragmentationGate,
+                rejectedByConflictOrCap: partial.rejectedByConflictOrCap
+                    + summary.rejectionSummary.rejectedByConflictOrCap
+            )
+        }
+    }
+
+    private static func aggregateReasonCounts(
+        _ summaries: [OptimisationPassSummary]
+    ) -> MergeQualityReasonCounts {
+        summaries.reduce(.zero) { partial, summary in
+            partial.merging(summary.reasonCounts)
+        }
+    }
+
     // MARK: - Temporary DEBUG score diagnostics
 
     #if DEBUG
@@ -290,12 +387,12 @@ nonisolated struct ColouringOptimiserEngine: ColouringOptimising {
         let executedCount: Int
         let rejectedByColourGate: Int
         let rejectedByScoreThreshold: Int
+        let rejectedByFragmentationGate: Int
         let rejectedByConflictOrInvalid: Int
         let regionsAfter: Int
     }
 
-    /// Builds a pass audit from scored candidates. Conflict count mirrors
-    /// `MergeExecutor` absorbed-ID skipping without changing merge behaviour.
+    /// Builds a pass audit from scored candidates.
     private static func makeAcceptancePipelineAuditRow(
         passIndex: Int,
         scored: [ScoredMergeCandidate],
@@ -314,46 +411,11 @@ nonisolated struct ColouringOptimiserEngine: ColouringOptimising {
             count + (entry.score.accepted ? 1 : 0)
         }
 
-        // Mutually exclusive rejection buckets for non-accepted candidates.
-        var rejectedByColourGate = 0
-        var rejectedByScoreThreshold = 0
-        for entry in scored where !entry.score.accepted {
-            if entry.score.colourCompatibility <= 0 {
-                rejectedByColourGate += 1
-            } else {
-                // colour OK but not accepted ⇒ totalScore below minimum.
-                rejectedByScoreThreshold += 1
-            }
-        }
-
-        // Simulate MergeExecutor conflict / cap filtering on accepted candidates.
-        var absorbed = Set<UInt32>()
-        var simulatedExecuted = 0
-        var rejectedByConflictOrInvalid = 0
-        for entry in scored where entry.score.accepted {
-            if simulatedExecuted >= maximumMergesPerPass {
-                rejectedByConflictOrInvalid += 1
-                continue
-            }
-
-            let regionAID = entry.candidate.regionA.id
-            let regionBID = entry.candidate.regionB.id
-            if absorbed.contains(regionAID) || absorbed.contains(regionBID) {
-                rejectedByConflictOrInvalid += 1
-                continue
-            }
-
-            let (survivingID, absorbedID) = survivingAndAbsorbedForAudit(
-                regionA: entry.candidate.regionA,
-                regionB: entry.candidate.regionB
-            )
-            _ = survivingID
-            absorbed.insert(absorbedID)
-            simulatedExecuted += 1
-        }
-
-        // Prefer actual executed count from MergeExecutor when available.
-        _ = simulatedExecuted
+        let summary = makeRejectionSummary(
+            scored: scored,
+            maximumMergesPerPass: maximumMergesPerPass,
+            executedCount: executedCount
+        )
 
         return AcceptancePipelineAuditRow(
             passIndex: passIndex,
@@ -362,27 +424,12 @@ nonisolated struct ColouringOptimiserEngine: ColouringOptimising {
             scoreAboveMinimumCount: scoreAboveMinimumCount,
             acceptedCount: acceptedCount,
             executedCount: executedCount,
-            rejectedByColourGate: rejectedByColourGate,
-            rejectedByScoreThreshold: rejectedByScoreThreshold,
-            rejectedByConflictOrInvalid: rejectedByConflictOrInvalid,
+            rejectedByColourGate: summary.rejectedByColourGate,
+            rejectedByScoreThreshold: summary.rejectedByScoreThreshold,
+            rejectedByFragmentationGate: summary.rejectedByFragmentationGate,
+            rejectedByConflictOrInvalid: summary.rejectedByConflictOrCap,
             regionsAfter: regionsAfter
         )
-    }
-
-    private static func survivingAndAbsorbedForAudit(
-        regionA: EnrichedRegion,
-        regionB: EnrichedRegion
-    ) -> (survivingID: UInt32, absorbedID: UInt32) {
-        if regionA.region.pixelCount != regionB.region.pixelCount {
-            if regionA.region.pixelCount > regionB.region.pixelCount {
-                return (regionA.id, regionB.id)
-            }
-            return (regionB.id, regionA.id)
-        }
-        if regionA.id < regionB.id {
-            return (regionA.id, regionB.id)
-        }
-        return (regionB.id, regionA.id)
     }
 
     private static func logAcceptancePipelinePass(_ row: AcceptancePipelineAuditRow) {
@@ -395,6 +442,7 @@ nonisolated struct ColouringOptimiserEngine: ColouringOptimising {
             "merges actually executed: \(row.executedCount)",
             "rejected because of colour gate: \(row.rejectedByColourGate)",
             "rejected because of score threshold: \(row.rejectedByScoreThreshold)",
+            "rejected because of fragmentation gate: \(row.rejectedByFragmentationGate)",
             "rejected because candidate became invalid/conflicted: \(row.rejectedByConflictOrInvalid)",
             "region count after pass: \(row.regionsAfter)",
         ]
@@ -447,9 +495,12 @@ nonisolated struct ColouringOptimiserEngine: ColouringOptimising {
         let totalConflicted = rows.reduce(0) { $0 + $1.rejectedByConflictOrInvalid }
         let totalColourReject = rows.reduce(0) { $0 + $1.rejectedByColourGate }
         let totalScoreReject = rows.reduce(0) { $0 + $1.rejectedByScoreThreshold }
+        let totalFragmentReject = rows.reduce(0) { $0 + $1.rejectedByFragmentationGate }
 
         lines.append("totals — accepted: \(totalAccepted), executed: \(totalExecuted), conflicted: \(totalConflicted)")
-        lines.append("totals — rejected by colour: \(totalColourReject), rejected by score: \(totalScoreReject)")
+        lines.append(
+            "totals — rejected by colour: \(totalColourReject), rejected by score: \(totalScoreReject), rejected by fragmentation: \(totalFragmentReject)"
+        )
         if totalAccepted > totalExecuted {
             lines.append(
                 "accepted candidates discarded later (conflict/cap): \(totalAccepted - totalExecuted)"
@@ -474,8 +525,11 @@ nonisolated struct ColouringOptimiserEngine: ColouringOptimising {
             lines.append("convergence: target optimisation quality reached")
         }
 
-        if totalColourReject >= totalScoreReject {
+        let dominantReject = max(totalColourReject, max(totalScoreReject, totalFragmentReject))
+        if dominantReject == totalColourReject {
             lines.append("dominant limiter across passes: colour gate")
+        } else if dominantReject == totalFragmentReject {
+            lines.append("dominant limiter across passes: fragmentation gate")
         } else {
             lines.append("dominant limiter across passes: score threshold")
         }
@@ -484,7 +538,7 @@ nonisolated struct ColouringOptimiserEngine: ColouringOptimising {
     }
 
     /// Temporary instrumentation — reports candidate score distribution without
-    /// affecting merge decisions. Remove once score thresholds are tuned.
+    /// affecting merge decisions.
     private static func logCandidateScoreDiagnostics(
         passIndex: Int,
         scored: [ScoredMergeCandidate],
@@ -512,6 +566,15 @@ nonisolated struct ColouringOptimiserEngine: ColouringOptimising {
         lines.append("lowest merge score: \(String(format: "%.6f", lowest))")
         lines.append("average merge score: \(String(format: "%.6f", average))")
         lines.append("candidates above minimumMergeScore: \(aboveMinimum)")
+
+        let reasonCounts = MergeQualityReasonCounts.counting(scored.map(\.score.primaryReason))
+        lines.append(
+            "accepted reasons — tiny: \(reasonCounts.reducedTinyRegion), compactness: \(reasonCounts.improvedCompactness), placement: \(reasonCounts.betterNumberPlacement)"
+        )
+        lines.append(
+            "rejected reasons — colour: \(reasonCounts.excessiveColourDifference), score: \(reasonCounts.belowMinimumScore), fragmentation: \(reasonCounts.increasedFragmentation)"
+        )
+
         lines.append("top 10 highest-scoring candidates:")
 
         for (index, entry) in scored.prefix(10).enumerated() {
@@ -520,7 +583,7 @@ nonisolated struct ColouringOptimiserEngine: ColouringOptimising {
             let score = entry.score.totalScore
             let accepted = entry.score.accepted ? "accepted" : "rejected"
             lines.append(
-                "  \(index + 1). regions \(regionA)–\(regionB): \(String(format: "%.6f", score)) (\(accepted))"
+                "  \(index + 1). regions \(regionA)–\(regionB): \(String(format: "%.6f", score)) (\(accepted); \(entry.score.primaryReason.displayName))"
             )
         }
 

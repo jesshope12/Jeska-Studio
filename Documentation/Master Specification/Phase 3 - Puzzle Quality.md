@@ -1,0 +1,75 @@
+# Phase 3 — Puzzle Quality
+
+Status: 🚧 IN PROGRESS
+
+---
+
+## 3.1 Region Quality Heatmap
+
+✓ Complete — Studio diagnostics classify final regions and optionally overlay a heatmap. Analysis-only; does not alter Engines 1–6.
+
+---
+
+## 3.2 Benchmark Artwork Suite
+
+✓ Complete — Permanent development-only benchmarking foundation.
+
+### Delivered
+
+- Committed `Huely Studio/Benchmark Artwork/` category folders with placeholders
+- Deterministic `manifest.json` + `BenchmarkManifest` / `BenchmarkEntry` models
+- `BenchmarkManager` discovery, structure validation, missing-asset reporting
+- `BenchmarkReport` aggregate validation model
+- Studio diagnostics `BenchmarkPanel` (DEBUG / `BenchmarkSuite.isEnabled`)
+
+### Constraints
+
+Does **not** alter generator behaviour, Engines 1–6, merge scoring, palette generation, numbering, exports, or pipeline output.
+
+---
+
+## 3.3 Merge Quality Improvements
+
+✓ Complete — Engine 3 merge scoring and diagnostics improved for puzzle quality.
+
+### Delivered
+
+- Additional deterministic scoring factors:
+  - `mergedShapeBenefit` — estimated post-merge compactness / sliver reduction
+  - `placementSuitabilityBenefit` — estimated number-placement suitability gain
+  - Fragmentation gate — rejects merges that worsen thinness beyond preset limits
+- Structured `MergeQualityReason` accept/reject explanations
+- `OptimisationReport` rejection funnel + reason histograms
+- Generation Diagnostics **Merge Quality** section (before/after tiny & thin/sliver counts)
+- Benchmark panel merge-quality readiness summary
+- Extended Engine 3 verification covering weights, shape benefit, fragmentation gate, and diagnostics
+
+### Constraints
+
+- Deterministic only — no randomness
+- Complements existing colour compatibility and boundary scoring
+- Does not significantly increase generation time
+- Modular Engine 3 architecture preserved
+
+### Next
+
+Phase 3.4 not started.
+
+---
+
+# Future Enhancements
+
+The following items have been identified during Phase 3 development but are intentionally deferred until the appropriate stage.
+
+## Benchmark Runner
+
+Following completion of the core Phase 3 quality metrics, the Benchmark Artwork Suite should be extended into a Benchmark Runner capable of automatically:
+
+- Executing the full benchmark artwork collection
+- Recording generation time
+- Recording puzzle quality metrics
+- Comparing results against previous benchmark runs
+- Highlighting regressions and improvements
+- Producing benchmark reports for engine validation
+
+The Benchmark Runner will build upon the existing Benchmark Artwork Suite and should be implemented after the remaining Phase 3 quality systems have been completed.

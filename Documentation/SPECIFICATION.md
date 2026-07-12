@@ -89,6 +89,8 @@ Huely Studio progressively transforms one source image through a pipeline of spe
 - ✓ Performance Breakdown
 - ✓ Generation History
 - ✓ Interactive Region Inspector
+- ✓ Benchmark Artwork Suite
+- ✓ Merge Quality Improvements
 
 
 
@@ -207,6 +209,8 @@ Future tools include:
 - Merge Visualiser
 - Difficulty Comparison
 - Benchmark Runner
+
+Available developer tools also include the **Benchmark Artwork Suite** (folder + manifest + diagnostics validation). The suite does not run generation; Benchmark Runner remains planned.
 
 All developer tools must be disabled or have zero measurable impact in Release builds.
 

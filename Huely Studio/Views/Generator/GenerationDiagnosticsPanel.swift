@@ -82,6 +82,23 @@ struct GenerationDiagnosticsPanel: View {
                 row("Candidates merged", "\(diagnostics.candidatesMerged)")
             }
 
+            section("Merge Quality") {
+                row(
+                    "Tiny regions",
+                    "\(diagnostics.tinyRegionsBefore) → \(diagnostics.tinyRegionsAfter)"
+                )
+                row(
+                    "Thin / sliver",
+                    "\(diagnostics.thinSliverRegionsBefore) → \(diagnostics.thinSliverRegionsAfter)"
+                )
+                row("Accepted · reduced tiny", "\(diagnostics.mergeAcceptedReducedTiny)")
+                row("Accepted · compactness", "\(diagnostics.mergeAcceptedImprovedCompactness)")
+                row("Accepted · placement", "\(diagnostics.mergeAcceptedBetterPlacement)")
+                row("Rejected · colour", "\(diagnostics.mergeRejectedByColourGate)")
+                row("Rejected · score", "\(diagnostics.mergeRejectedByScoreThreshold)")
+                row("Rejected · fragmentation", "\(diagnostics.mergeRejectedByFragmentationGate)")
+            }
+
             section("Output") {
                 row("Palette size", "\(diagnostics.finalPaletteSize)")
                 row("Labels", "\(diagnostics.labelCount)")
@@ -296,6 +313,16 @@ struct GenerationDiagnosticsPanel: View {
         optimisationPassCount: 6,
         candidatesEvaluated: 18400,
         candidatesMerged: 3340,
+        mergeRejectedByColourGate: 9200,
+        mergeRejectedByScoreThreshold: 4100,
+        mergeRejectedByFragmentationGate: 120,
+        mergeAcceptedReducedTiny: 1800,
+        mergeAcceptedImprovedCompactness: 640,
+        mergeAcceptedBetterPlacement: 420,
+        tinyRegionsBefore: 480,
+        tinyRegionsAfter: 62,
+        thinSliverRegionsBefore: 210,
+        thinSliverRegionsAfter: 74,
         finalPaletteSize: 16,
         labelCount: 860,
         exportPackageByteCount: 128_000
@@ -328,6 +355,16 @@ struct GenerationDiagnosticsPanel: View {
                     optimisationPassCount: 4,
                     candidatesEvaluated: 8200,
                     candidatesMerged: 1580,
+                    mergeRejectedByColourGate: 4100,
+                    mergeRejectedByScoreThreshold: 1800,
+                    mergeRejectedByFragmentationGate: 40,
+                    mergeAcceptedReducedTiny: 700,
+                    mergeAcceptedImprovedCompactness: 260,
+                    mergeAcceptedBetterPlacement: 180,
+                    tinyRegionsBefore: 220,
+                    tinyRegionsAfter: 38,
+                    thinSliverRegionsBefore: 90,
+                    thinSliverRegionsAfter: 31,
                     finalPaletteSize: 12,
                     labelCount: 520,
                     exportPackageByteCount: 64_000

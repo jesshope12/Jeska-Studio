@@ -45,6 +45,13 @@ struct GeneratorWorkspace: View {
                     )
                 }
 
+                if BenchmarkSuite.isEnabled {
+                    BenchmarkPanel(
+                        report: viewModel.benchmarkReport,
+                        mergeQualitySummary: viewModel.mergeQualityBenchmarkSummary
+                    )
+                }
+
                 ArtworkPreviewPair(
                     original: viewModel.artwork?.cgImage,
                     quantised: viewModel.quantisationResult?.quantisedImage,

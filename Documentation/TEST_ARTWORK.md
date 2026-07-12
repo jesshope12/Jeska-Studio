@@ -78,6 +78,7 @@ Recommended local path (not committed):
 - [`ROADMAP.md`](ROADMAP.md) — Development phases
 - [`KNOWN_LIMITATIONS.md`](KNOWN_LIMITATIONS.md) — Observed quality issues after testing
 - [`PROJECT_RULES.md`](PROJECT_RULES.md) — Development rules
+- [`Benchmark Artwork/README.md`](../Huely%20Studio/Benchmark%20Artwork/README.md) — Committed benchmark suite (placeholders + manifest)
 
 ---
 

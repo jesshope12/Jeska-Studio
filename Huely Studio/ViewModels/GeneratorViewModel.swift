@@ -35,6 +35,10 @@ final class GeneratorViewModel {
     private(set) var generationDiagnostics: GenerationDiagnostics?
     /// Newest-first in-memory history of recent generation diagnostics (empty when profiling is off).
     private(set) var generationDiagnosticsHistory: [GenerationDiagnosticsHistoryEntry] = []
+    /// Read-only Benchmark Artwork Suite validation (nil when the suite is disabled).
+    private(set) var benchmarkReport: BenchmarkReport?
+    /// Phase 3.3 merge-quality benchmark comparison summary (nil when disabled).
+    private(set) var mergeQualityBenchmarkSummary: MergeQualityBenchmark.ComparisonSummary?
     /// Duration of the most recent image import, if measured.
     private(set) var lastImageLoadDuration: TimeInterval?
 
@@ -86,6 +90,10 @@ final class GeneratorViewModel {
     private var quantisationTask: Task<Void, Never>?
 
     init() {
+        if BenchmarkSuite.isEnabled {
+            benchmarkReport = BenchmarkManager.validateSuite()
+            mergeQualityBenchmarkSummary = MergeQualityBenchmark.validate()
+        }
         #if DEBUG
         Self.runSegmentationVerificationIfNeeded()
         #endif
@@ -334,6 +342,10 @@ final class GeneratorViewModel {
                 lastGenerationDuration = sumOfStages
 
                 // Analysis-only: never feeds back into engines or export.
+                let preOptimisationQuality = try? RegionQualityAnalyzer.analyze(
+                    labelMap: segmentation.labelMap,
+                    regions: segmentation.regions
+                )
                 regionQualityReport = try? RegionQualityAnalyzer.analyze(
                     labelMap: optimisation.labelMap,
                     regions: optimisation.regions
@@ -342,6 +354,8 @@ final class GeneratorViewModel {
                 if profilingEnabled {
                     let report = optimisation.optimisationReport
                     let candidatesEvaluated = report.passSummaries.reduce(0) { $0 + $1.candidateCount }
+                    let reasons = report.reasonCounts
+                    let rejections = report.rejectionSummary
 
                     let diagnostics = GenerationDiagnostics(
                         imageWidth: image.width,
@@ -361,6 +375,16 @@ final class GeneratorViewModel {
                         optimisationPassCount: report.passesCompleted,
                         candidatesEvaluated: candidatesEvaluated,
                         candidatesMerged: report.numberOfMergesApplied,
+                        mergeRejectedByColourGate: rejections.rejectedByColourGate,
+                        mergeRejectedByScoreThreshold: rejections.rejectedByScoreThreshold,
+                        mergeRejectedByFragmentationGate: rejections.rejectedByFragmentationGate,
+                        mergeAcceptedReducedTiny: reasons.reducedTinyRegion,
+                        mergeAcceptedImprovedCompactness: reasons.improvedCompactness,
+                        mergeAcceptedBetterPlacement: reasons.betterNumberPlacement,
+                        tinyRegionsBefore: preOptimisationQuality?.tinyCount ?? 0,
+                        tinyRegionsAfter: regionQualityReport?.tinyCount ?? 0,
+                        thinSliverRegionsBefore: preOptimisationQuality?.thinSliverCount ?? 0,
+                        thinSliverRegionsAfter: regionQualityReport?.thinSliverCount ?? 0,
                         finalPaletteSize: export.package.palette.count,
                         labelCount: export.package.regions.count,
                         exportPackageByteCount: export.jsonData.count

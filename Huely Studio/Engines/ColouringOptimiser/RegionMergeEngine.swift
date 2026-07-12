@@ -92,7 +92,8 @@ nonisolated enum RegionMergeEngine {
                 MergeDecision(
                     absorbedRegionID: absorbedID,
                     survivingRegionID: survivingID,
-                    mergeScore: entry.score.totalScore
+                    mergeScore: entry.score.totalScore,
+                    primaryReason: entry.score.primaryReason
                 )
             )
         }

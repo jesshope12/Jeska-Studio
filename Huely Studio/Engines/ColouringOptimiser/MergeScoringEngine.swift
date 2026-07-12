@@ -5,6 +5,7 @@
 //  Created by Jessica Hope on 09/07/2026.
 //
 
+import CoreGraphics
 import Foundation
 
 /// Scores adjacent region pairs for merge suitability.
@@ -59,6 +60,27 @@ nonisolated enum MergeScoringEngine {
             minimumPaintablePixels: parameters.minimumPaintablePixels
         )
 
+        let mergedEstimate = estimateMergedMetrics(
+            regionA: regionA,
+            regionB: regionB,
+            sharedBoundaryLength: candidate.sharedBoundaryLength
+        )
+
+        let mergedShapeBenefit = mergedShapeBenefitScore(
+            regionA: regionA,
+            regionB: regionB,
+            mergedMetrics: mergedEstimate,
+            maximumThinnessRatio: parameters.maximumThinnessRatio,
+            minimumCompactness: parameters.minimumCompactness
+        )
+
+        let placementSuitabilityBenefit = placementSuitabilityBenefitScore(
+            regionA: regionA,
+            regionB: regionB,
+            mergedMetrics: mergedEstimate,
+            mergedPixelCount: regionA.region.pixelCount + regionB.region.pixelCount
+        )
+
         let weights = parameters.ruleWeights
         let totalScore = clamp01(
             weights.sizeBenefit * sizeBenefit
@@ -67,10 +89,36 @@ nonisolated enum MergeScoringEngine {
                 + weights.shapeImprovement * shapeImprovement
                 + weights.visualImpactPenalty * (1 - visualImpactPenalty)
                 + weights.detailPreservation * detailPreservation
+                + weights.mergedShapeBenefit * mergedShapeBenefit
+                + weights.placementSuitabilityBenefit * placementSuitabilityBenefit
+        )
+
+        let increasesFragmentation = increasesFragmentation(
+            regionA: regionA,
+            regionB: regionB,
+            mergedMetrics: mergedEstimate,
+            maximumThinnessRatio: parameters.maximumThinnessRatio
         )
 
         let accepted = totalScore >= parameters.minimumMergeScore
             && colourCompatibility > 0
+            && !increasesFragmentation
+
+        let primaryReason = primaryReason(
+            accepted: accepted,
+            increasesFragmentation: increasesFragmentation,
+            colourCompatibility: colourCompatibility,
+            totalScore: totalScore,
+            minimumMergeScore: parameters.minimumMergeScore,
+            weights: weights,
+            sizeBenefit: sizeBenefit,
+            sharedEdgeStrength: sharedEdgeStrength,
+            shapeImprovement: shapeImprovement,
+            visualImpactPenalty: visualImpactPenalty,
+            detailPreservation: detailPreservation,
+            mergedShapeBenefit: mergedShapeBenefit,
+            placementSuitabilityBenefit: placementSuitabilityBenefit
+        )
 
         return MergeScore(
             sizeBenefit: sizeBenefit,
@@ -79,8 +127,11 @@ nonisolated enum MergeScoringEngine {
             shapeImprovement: shapeImprovement,
             visualImpactPenalty: visualImpactPenalty,
             detailPreservation: detailPreservation,
+            mergedShapeBenefit: mergedShapeBenefit,
+            placementSuitabilityBenefit: placementSuitabilityBenefit,
             totalScore: totalScore,
-            accepted: accepted
+            accepted: accepted,
+            primaryReason: primaryReason
         )
     }
 
@@ -306,7 +357,14 @@ nonisolated enum MergeScoringEngine {
             lines.append(
                 "   colourCompatibility: \(String(format: "%.4f", entry.score.colourCompatibility))"
             )
+            lines.append(
+                "   mergedShapeBenefit: \(String(format: "%.4f", entry.score.mergedShapeBenefit))"
+            )
+            lines.append(
+                "   placementSuitabilityBenefit: \(String(format: "%.4f", entry.score.placementSuitabilityBenefit))"
+            )
             lines.append("   totalScore: \(String(format: "%.6f", entry.score.totalScore))")
+            lines.append("   reason: \(entry.score.primaryReason.displayName)")
             lines.append("   accepted: \(entry.score.accepted)")
         }
 
@@ -395,6 +453,60 @@ nonisolated enum MergeScoringEngine {
         )
     }
 
+    /// Rewards merges that are estimated to reduce shape need after union.
+    private static func mergedShapeBenefitScore(
+        regionA: EnrichedRegion,
+        regionB: EnrichedRegion,
+        mergedMetrics: RegionShapeMetrics,
+        maximumThinnessRatio: Double,
+        minimumCompactness: Double
+    ) -> Double {
+        let needBefore = max(
+            shapeNeed(
+                metrics: regionA.shapeMetrics,
+                maximumThinnessRatio: maximumThinnessRatio,
+                minimumCompactness: minimumCompactness
+            ),
+            shapeNeed(
+                metrics: regionB.shapeMetrics,
+                maximumThinnessRatio: maximumThinnessRatio,
+                minimumCompactness: minimumCompactness
+            )
+        )
+        let needAfter = shapeNeed(
+            metrics: mergedMetrics,
+            maximumThinnessRatio: maximumThinnessRatio,
+            minimumCompactness: minimumCompactness
+        )
+        return clamp01(needBefore - needAfter)
+    }
+
+    /// Rewards merges that lift the weaker region's number-placement suitability.
+    private static func placementSuitabilityBenefitScore(
+        regionA: EnrichedRegion,
+        regionB: EnrichedRegion,
+        mergedMetrics: RegionShapeMetrics,
+        mergedPixelCount: Int
+    ) -> Double {
+        let suitabilityA = numberPlacementSuitability(
+            pixelArea: regionA.region.pixelCount,
+            compactness: regionA.shapeMetrics.compactness,
+            aspectRatio: regionA.shapeMetrics.boundingBoxAspectRatio
+        )
+        let suitabilityB = numberPlacementSuitability(
+            pixelArea: regionB.region.pixelCount,
+            compactness: regionB.shapeMetrics.compactness,
+            aspectRatio: regionB.shapeMetrics.boundingBoxAspectRatio
+        )
+        let suitabilityMerged = numberPlacementSuitability(
+            pixelArea: mergedPixelCount,
+            compactness: mergedMetrics.compactness,
+            aspectRatio: mergedMetrics.boundingBoxAspectRatio
+        )
+        let weakerBefore = min(suitabilityA, suitabilityB)
+        return clamp01(suitabilityMerged - weakerBefore)
+    }
+
     private static func shapeNeed(
         metrics: RegionShapeMetrics,
         maximumThinnessRatio: Double,
@@ -447,6 +559,145 @@ nonisolated enum MergeScoringEngine {
         let significanceA = clamp01(Double(regionA.region.pixelCount) / Double(reference))
         let significanceB = clamp01(Double(regionB.region.pixelCount) / Double(reference))
         return clamp01(1 - max(significanceA, significanceB))
+    }
+
+    // MARK: - Estimated merged geometry
+
+    /// Deterministic union estimate used only for scoring (not applied to labels).
+    static func estimateMergedMetrics(
+        regionA: EnrichedRegion,
+        regionB: EnrichedRegion,
+        sharedBoundaryLength: Int
+    ) -> RegionShapeMetrics {
+        let area = max(regionA.region.pixelCount + regionB.region.pixelCount, 1)
+        let perimeter = max(
+            regionA.shapeMetrics.perimeter
+                + regionB.shapeMetrics.perimeter
+                - (2 * sharedBoundaryLength),
+            1
+        )
+        let thinnessRatio = (Double(perimeter) * Double(perimeter)) / Double(area)
+        let compactness = (4.0 * Double.pi * Double(area)) / (Double(perimeter) * Double(perimeter))
+
+        let boxA = regionA.region.boundingBox
+        let boxB = regionB.region.boundingBox
+        let minX = min(boxA.minX, boxB.minX)
+        let minY = min(boxA.minY, boxB.minY)
+        let maxX = max(boxA.maxX, boxB.maxX)
+        let maxY = max(boxA.maxY, boxB.maxY)
+        let width = max(maxX - minX, 1)
+        let height = max(maxY - minY, 1)
+        let aspectRatio = max(width, height) / min(width, height)
+
+        return RegionShapeMetrics(
+            perimeter: perimeter,
+            thinnessRatio: thinnessRatio,
+            compactness: compactness,
+            boundingBoxAspectRatio: aspectRatio
+        )
+    }
+
+    /// True when the estimated merge would create a worse sliver than either input.
+    static func increasesFragmentation(
+        regionA: EnrichedRegion,
+        regionB: EnrichedRegion,
+        mergedMetrics: RegionShapeMetrics,
+        maximumThinnessRatio: Double
+    ) -> Bool {
+        let priorThinness = max(
+            regionA.shapeMetrics.thinnessRatio,
+            regionB.shapeMetrics.thinnessRatio
+        )
+        let threshold = max(maximumThinnessRatio, 1)
+        return mergedMetrics.thinnessRatio > priorThinness * 1.05
+            && mergedMetrics.thinnessRatio > threshold
+    }
+
+    /// Heuristic 0…1 score estimating how easy a digit is to place.
+    ///
+    /// Mirrors Studio `RegionQualityAnalyzer` but lives in Engine 3 so scoring
+    /// never depends on diagnostics services.
+    static func numberPlacementSuitability(
+        pixelArea: Int,
+        compactness: Double,
+        aspectRatio: Double
+    ) -> Double {
+        let areaScore = clamp01(sqrt(Double(max(pixelArea, 0))) / 20.0)
+        let compactScore = clamp01(compactness / 0.7)
+        let aspectScore = clamp01(2.0 / max(aspectRatio, 0.001))
+        return (areaScore * 0.45) + (compactScore * 0.35) + (aspectScore * 0.20)
+    }
+
+    // MARK: - Primary reason selection
+
+    /// Picks a single deterministic reason from gates and weighted contributions.
+    static func primaryReason(
+        accepted: Bool,
+        increasesFragmentation: Bool,
+        colourCompatibility: Double,
+        totalScore: Double,
+        minimumMergeScore: Double,
+        weights: MergeRuleWeights,
+        sizeBenefit: Double,
+        sharedEdgeStrength: Double,
+        shapeImprovement: Double,
+        visualImpactPenalty: Double,
+        detailPreservation: Double,
+        mergedShapeBenefit: Double,
+        placementSuitabilityBenefit: Double
+    ) -> MergeQualityReason {
+        if !accepted {
+            if colourCompatibility <= 0 {
+                return .excessiveColourDifference
+            }
+            if increasesFragmentation {
+                return .increasedFragmentation
+            }
+            if visualImpactPenalty >= 0.75, detailPreservation < 0.35 {
+                return .detailPreservationConcern
+            }
+            if mergedShapeBenefit <= 0.05, placementSuitabilityBenefit <= 0.05, shapeImprovement < 0.2 {
+                return .reducedReadability
+            }
+            if totalScore < minimumMergeScore {
+                return .belowMinimumScore
+            }
+            return .belowMinimumScore
+        }
+
+        // Accepted: choose the largest weighted positive contribution.
+        // Tie-break follows fixed enum / factor order below.
+        struct Contribution {
+            let reason: MergeQualityReason
+            let value: Double
+        }
+
+        let contributions: [Contribution] = [
+            Contribution(reason: .reducedTinyRegion, value: weights.sizeBenefit * sizeBenefit),
+            Contribution(reason: .improvedCompactness, value: weights.mergedShapeBenefit * mergedShapeBenefit),
+            Contribution(
+                reason: .betterNumberPlacement,
+                value: weights.placementSuitabilityBenefit * placementSuitabilityBenefit
+            ),
+            Contribution(reason: .strongSharedBoundary, value: weights.sharedEdgeStrength * sharedEdgeStrength),
+            Contribution(reason: .colourMatch, value: weights.colourCompatibility * colourCompatibility),
+            Contribution(reason: .shapeImprovement, value: weights.shapeImprovement * shapeImprovement),
+        ]
+
+        let best = contributions.max { lhs, rhs in
+            if lhs.value != rhs.value {
+                return lhs.value < rhs.value
+            }
+            // Stable tie-break by CaseIterable order.
+            let lhsIndex = MergeQualityReason.allCases.firstIndex(of: lhs.reason) ?? 0
+            let rhsIndex = MergeQualityReason.allCases.firstIndex(of: rhs.reason) ?? 0
+            return lhsIndex > rhsIndex
+        }
+
+        guard let best, best.value > 0.02 else {
+            return .balancedQualityGain
+        }
+        return best.reason
     }
 
     // MARK: - Helpers

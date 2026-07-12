@@ -15,8 +15,14 @@ nonisolated struct MergeScore: Sendable, Equatable {
     let shapeImprovement: Double
     let visualImpactPenalty: Double
     let detailPreservation: Double
+    /// Estimated post-merge shape improvement (compactness / sliver reduction).
+    let mergedShapeBenefit: Double
+    /// Estimated improvement in number-placement suitability.
+    let placementSuitabilityBenefit: Double
     let totalScore: Double
     let accepted: Bool
+    /// Deterministic primary reason for acceptance or rejection.
+    let primaryReason: MergeQualityReason
 }
 
 /// An adjacent region pair eligible for merge evaluation.

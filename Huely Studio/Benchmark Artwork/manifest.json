@@ -1,0 +1,126 @@
+{
+  "version": "1.0.0",
+  "entries": [
+    {
+      "identifier": "architecture.placeholder",
+      "displayName": "Architecture Placeholder",
+      "category": "Architecture",
+      "filename": "architecture-placeholder.png",
+      "expectedPaletteSize": 16,
+      "expectedDifficulty": "classic",
+      "notes": "Placeholder — replace with final architectural artwork.",
+      "creationDate": "2026-07-12",
+      "version": "1.0.0"
+    },
+    {
+      "identifier": "complex.placeholder",
+      "displayName": "Complex Placeholder",
+      "category": "Complex",
+      "filename": "complex-placeholder.png",
+      "expectedPaletteSize": 24,
+      "expectedDifficulty": "masterpiece",
+      "notes": "Placeholder — replace with high-complexity artwork.",
+      "creationDate": "2026-07-12",
+      "version": "1.0.0"
+    },
+    {
+      "identifier": "flowers.placeholder",
+      "displayName": "Flowers Placeholder",
+      "category": "Flowers",
+      "filename": "flowers-placeholder.png",
+      "expectedPaletteSize": 16,
+      "expectedDifficulty": "classic",
+      "notes": "Placeholder — replace with floral artwork.",
+      "creationDate": "2026-07-12",
+      "version": "1.0.0"
+    },
+    {
+      "identifier": "high-detail.placeholder",
+      "displayName": "High Detail Placeholder",
+      "category": "High Detail",
+      "filename": "high-detail-placeholder.png",
+      "expectedPaletteSize": 24,
+      "expectedDifficulty": "masterpiece",
+      "notes": "Placeholder — replace with high-detail artwork.",
+      "creationDate": "2026-07-12",
+      "version": "1.0.0"
+    },
+    {
+      "identifier": "landscapes.placeholder",
+      "displayName": "Landscapes Placeholder",
+      "category": "Landscapes",
+      "filename": "landscape-placeholder.png",
+      "expectedPaletteSize": 16,
+      "expectedDifficulty": "classic",
+      "notes": "Placeholder — replace with final landscape artwork.",
+      "creationDate": "2026-07-12",
+      "version": "1.0.0"
+    },
+    {
+      "identifier": "low-detail.placeholder",
+      "displayName": "Low Detail Placeholder",
+      "category": "Low Detail",
+      "filename": "low-detail-placeholder.png",
+      "expectedPaletteSize": 8,
+      "expectedDifficulty": "relax",
+      "notes": "Placeholder — replace with low-detail artwork.",
+      "creationDate": "2026-07-12",
+      "version": "1.0.0"
+    },
+    {
+      "identifier": "pets.placeholder",
+      "displayName": "Pets Placeholder",
+      "category": "Pets",
+      "filename": "pets-placeholder.png",
+      "expectedPaletteSize": 12,
+      "expectedDifficulty": "classic",
+      "notes": "Placeholder — replace with pet artwork.",
+      "creationDate": "2026-07-12",
+      "version": "1.0.0"
+    },
+    {
+      "identifier": "portraits.placeholder",
+      "displayName": "Portraits Placeholder",
+      "category": "Portraits",
+      "filename": "portrait-placeholder.png",
+      "expectedPaletteSize": 16,
+      "expectedDifficulty": "classic",
+      "notes": "Placeholder — replace with portrait artwork.",
+      "creationDate": "2026-07-12",
+      "version": "1.0.0"
+    },
+    {
+      "identifier": "simple.placeholder",
+      "displayName": "Simple Placeholder",
+      "category": "Simple",
+      "filename": "simple-placeholder.png",
+      "expectedPaletteSize": 8,
+      "expectedDifficulty": "relax",
+      "notes": "Placeholder — replace with simple artwork.",
+      "creationDate": "2026-07-12",
+      "version": "1.0.0"
+    },
+    {
+      "identifier": "vehicles.placeholder",
+      "displayName": "Vehicles Placeholder",
+      "category": "Vehicles",
+      "filename": "vehicles-placeholder.png",
+      "expectedPaletteSize": 16,
+      "expectedDifficulty": "classic",
+      "notes": "Placeholder — replace with vehicle artwork.",
+      "creationDate": "2026-07-12",
+      "version": "1.0.0"
+    },
+    {
+      "identifier": "wildlife.placeholder",
+      "displayName": "Wildlife Placeholder",
+      "category": "Wildlife",
+      "filename": "wildlife-placeholder.png",
+      "expectedPaletteSize": 16,
+      "expectedDifficulty": "classic",
+      "notes": "Placeholder — replace with wildlife artwork.",
+      "creationDate": "2026-07-12",
+      "version": "1.0.0"
+    }
+  ]
+}

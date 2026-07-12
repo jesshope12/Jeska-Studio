@@ -59,6 +59,19 @@ struct GenerationDiagnostics: Sendable, Equatable {
     let candidatesEvaluated: Int
     let candidatesMerged: Int
 
+    // MARK: - Merge quality diagnostics (Engine 3)
+
+    let mergeRejectedByColourGate: Int
+    let mergeRejectedByScoreThreshold: Int
+    let mergeRejectedByFragmentationGate: Int
+    let mergeAcceptedReducedTiny: Int
+    let mergeAcceptedImprovedCompactness: Int
+    let mergeAcceptedBetterPlacement: Int
+    let tinyRegionsBefore: Int
+    let tinyRegionsAfter: Int
+    let thinSliverRegionsBefore: Int
+    let thinSliverRegionsAfter: Int
+
     // MARK: - Output metrics
 
     let finalPaletteSize: Int
