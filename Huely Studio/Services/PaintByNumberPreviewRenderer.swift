@@ -386,9 +386,9 @@ nonisolated enum PaintByNumberPreviewRenderer {
             throw PreviewError.contextCreationFailed
         }
 
-        // Match CGImage top-left origin used by PixelBuffer / label coordinates.
-        context.translateBy(x: 0, y: CGFloat(height))
-        context.scaleBy(x: 1, y: -1)
+        // Draw without a Y-flip. Bitmap contexts share PixelBuffer's convention:
+        // buffer row 0 is the top of the CGImage / label-map (y = 0). Flipping the
+        // CTM before draw+makeImage previously inverted the entire preview.
         context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
 
         let baseFontSize = recommendedBaseFontSize(imageWidth: width, imageHeight: height)
@@ -419,7 +419,8 @@ nonisolated enum PaintByNumberPreviewRenderer {
             drawLabel(
                 text: placement.text,
                 font: placement.font,
-                at: placement.origin,
+                atTopLeftCenter: placement.center,
+                imageHeight: height,
                 in: context,
                 fill: black,
                 halo: white
@@ -440,7 +441,9 @@ nonisolated enum PaintByNumberPreviewRenderer {
     private struct LabelPlacement {
         let text: String
         let font: CTFont
-        let origin: CGPoint
+        /// Label anchor in top-left image / label-map coordinates.
+        let center: CGPoint
+        /// Axis-aligned glyph box in the same top-left coordinate space.
         let bounds: CGRect
     }
 
@@ -464,16 +467,14 @@ nonisolated enum PaintByNumberPreviewRenderer {
             max(minimumReadableFontSize, idealSize * 0.7)
         ]
 
+        let center = CGPoint(x: region.labelX, y: region.labelY)
+
         for size in candidates {
             let font = CTFontCreateWithName("Helvetica" as CFString, size, nil)
             let lineBounds = measure(text: text, font: font)
-            let origin = CGPoint(
-                x: CGFloat(region.labelX) - (lineBounds.width / 2),
-                y: CGFloat(region.labelY) + (lineBounds.height / 2)
-            )
             let bounds = CGRect(
-                x: origin.x,
-                y: CGFloat(region.labelY) - (lineBounds.height / 2),
+                x: center.x - (lineBounds.width / 2),
+                y: center.y - (lineBounds.height / 2),
                 width: lineBounds.width,
                 height: lineBounds.height
             )
@@ -488,7 +489,7 @@ nonisolated enum PaintByNumberPreviewRenderer {
                 continue
             }
 
-            return LabelPlacement(text: text, font: font, origin: origin, bounds: bounds)
+            return LabelPlacement(text: text, font: font, center: center, bounds: bounds)
         }
 
         return nil
@@ -497,12 +498,14 @@ nonisolated enum PaintByNumberPreviewRenderer {
     private static func drawLabel(
         text: String,
         font: CTFont,
-        at origin: CGPoint,
+        atTopLeftCenter center: CGPoint,
+        imageHeight: Int,
         in context: CGContext,
         fill: CGColor,
         halo: CGColor
     ) {
         // White halo keeps digits readable where lines are dense.
+        // Offsets are in top-left image space (Y down); converted at draw time.
         let haloOffsets: [(CGFloat, CGFloat)] = [
             (-1, 0), (1, 0), (0, -1), (0, 1),
             (-1, -1), (1, -1), (-1, 1), (1, 1)
@@ -513,19 +516,28 @@ nonisolated enum PaintByNumberPreviewRenderer {
                 text,
                 font: font,
                 color: halo,
-                at: CGPoint(x: origin.x + offset.0, y: origin.y + offset.1),
+                atTopLeftCenter: CGPoint(x: center.x + offset.0, y: center.y + offset.1),
+                imageHeight: imageHeight,
                 in: context
             )
         }
 
-        drawText(text, font: font, color: fill, at: origin, in: context)
+        drawText(
+            text,
+            font: font,
+            color: fill,
+            atTopLeftCenter: center,
+            imageHeight: imageHeight,
+            in: context
+        )
     }
 
     private static func drawText(
         _ text: String,
         font: CTFont,
         color: CGColor,
-        at position: CGPoint,
+        atTopLeftCenter center: CGPoint,
+        imageHeight: Int,
         in context: CGContext
     ) {
         let attributes: [CFString: Any] = [
@@ -539,8 +551,18 @@ nonisolated enum PaintByNumberPreviewRenderer {
         )!
         let line = CTLineCreateWithAttributedString(attributed)
 
-        context.textMatrix = CGAffineTransform(scaleX: 1, y: -1)
-        context.textPosition = position
+        var ascent: CGFloat = 0
+        var descent: CGFloat = 0
+        var leading: CGFloat = 0
+        let lineWidth = CTLineGetTypographicBounds(line, &ascent, &descent, &leading)
+
+        // Convert top-left label coords → default CGContext bottom-left coords.
+        let contextCenterY = CGFloat(imageHeight) - center.y
+        let baselineX = center.x - (CGFloat(lineWidth) / 2)
+        let baselineY = contextCenterY - ((ascent - descent) / 2)
+
+        context.textMatrix = .identity
+        context.textPosition = CGPoint(x: baselineX, y: baselineY)
         CTLineDraw(line, context)
     }
 
