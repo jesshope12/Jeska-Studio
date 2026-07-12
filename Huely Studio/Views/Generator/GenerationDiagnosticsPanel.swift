@@ -93,6 +93,7 @@ struct GenerationDiagnosticsPanel: View {
             section("Timings") {
                 row("Quantisation", GenerationDiagnostics.formatSeconds(diagnostics.quantisationSeconds))
                 row("Segmentation", GenerationDiagnostics.formatSeconds(diagnostics.segmentationSeconds))
+                row("Simplification", GenerationDiagnostics.formatSeconds(diagnostics.simplificationSeconds))
                 row("Optimisation", GenerationDiagnostics.formatSeconds(diagnostics.optimisationSeconds))
                 row("Number Placement", GenerationDiagnostics.formatSeconds(diagnostics.numberPlacementSeconds))
                 row("Palette", GenerationDiagnostics.formatSeconds(diagnostics.paletteAssignmentSeconds))
@@ -113,6 +114,45 @@ struct GenerationDiagnosticsPanel: View {
             section("Segmentation") {
                 row("Initial regions", "\(diagnostics.initialRegionCount)")
                 row("Final regions", "\(diagnostics.finalRegionCount)")
+            }
+
+            section("Simplification Analysis") {
+                row(
+                    "Analysis duration",
+                    GenerationDiagnostics.formatSeconds(diagnostics.simplificationSeconds)
+                )
+                row(
+                    "Avg importance",
+                    String(format: "%.3f", diagnostics.simplificationAverageImportance)
+                )
+                row(
+                    "Avg compactness",
+                    String(format: "%.3f", diagnostics.simplificationAverageCompactness)
+                )
+                row(
+                    "Avg noise probability",
+                    String(format: "%.3f", diagnostics.simplificationAverageNoiseProbability)
+                )
+                if let highestID = diagnostics.simplificationHighestImportanceRegionID,
+                   let highest = diagnostics.simplificationHighestImportance
+                {
+                    row(
+                        "Highest importance",
+                        "#\(highestID) · \(String(format: "%.3f", highest))"
+                    )
+                } else {
+                    row("Highest importance", "—")
+                }
+                if let lowestID = diagnostics.simplificationLowestImportanceRegionID,
+                   let lowest = diagnostics.simplificationLowestImportance
+                {
+                    row(
+                        "Lowest importance",
+                        "#\(lowestID) · \(String(format: "%.3f", lowest))"
+                    )
+                } else {
+                    row("Lowest importance", "—")
+                }
             }
 
             section("Optimisation") {
@@ -384,6 +424,7 @@ struct GenerationDiagnosticsPanel: View {
         imageLoadSeconds: 0.12,
         quantisationSeconds: 1.8,
         segmentationSeconds: 14.2,
+        simplificationSeconds: 0.35,
         optimisationSeconds: 31.4,
         numberPlacementSeconds: 0.4,
         paletteAssignmentSeconds: 0.1,
@@ -406,6 +447,13 @@ struct GenerationDiagnosticsPanel: View {
         tinyRegionsAfter: 62,
         thinSliverRegionsBefore: 210,
         thinSliverRegionsAfter: 74,
+        simplificationAverageImportance: 0.612,
+        simplificationAverageCompactness: 0.448,
+        simplificationAverageNoiseProbability: 0.214,
+        simplificationHighestImportanceRegionID: 42,
+        simplificationLowestImportanceRegionID: 1803,
+        simplificationHighestImportance: 0.941,
+        simplificationLowestImportance: 0.082,
         placementPrimaryCount: 720,
         placementFallbackCount: 140,
         placementAverageQualityScore: 0.812,
@@ -445,6 +493,7 @@ struct GenerationDiagnosticsPanel: View {
                     imageLoadSeconds: 0.08,
                     quantisationSeconds: 0.9,
                     segmentationSeconds: 6.1,
+                    simplificationSeconds: 0.18,
                     optimisationSeconds: 12.4,
                     numberPlacementSeconds: 0.2,
                     paletteAssignmentSeconds: 0.05,
@@ -467,6 +516,13 @@ struct GenerationDiagnosticsPanel: View {
                     tinyRegionsAfter: 38,
                     thinSliverRegionsBefore: 90,
                     thinSliverRegionsAfter: 31,
+                    simplificationAverageImportance: 0.548,
+                    simplificationAverageCompactness: 0.512,
+                    simplificationAverageNoiseProbability: 0.168,
+                    simplificationHighestImportanceRegionID: 12,
+                    simplificationLowestImportanceRegionID: 901,
+                    simplificationHighestImportance: 0.902,
+                    simplificationLowestImportance: 0.110,
                     placementPrimaryCount: 430,
                     placementFallbackCount: 90,
                     placementAverageQualityScore: 0.790,

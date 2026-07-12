@@ -19,6 +19,8 @@ final class GeneratorViewModel {
     private(set) var segmentationResult: SmartSegmentationResult?
     /// Engine 3 output used for optimisation statistics.
     private(set) var optimisationResult: ColouringOptimisationResult?
+    /// Phase 3.6 analysis-only simplification result (ignored by Engine 3).
+    private(set) var simplificationResult: SimplificationResult?
     /// Engine 4 output (pass-through into Stage 9/10).
     private(set) var numberPlacementResult: NumberPlacementResult?
     /// Engine 5 output (pass-through into Stage 10).
@@ -88,6 +90,7 @@ final class GeneratorViewModel {
     private let colourQuantisationEngine = KMeansColourQuantisationEngine()
     private let smartSegmentationEngine = ConnectedComponentSmartSegmentationEngine()
     private let colouringOptimiserEngine = ColouringOptimiserEngine()
+    private let simplificationEngine = SimplificationEngine()
     private let numberPlacementEngine = NumberPlacementEngine()
     private let paletteAssignmentEngine = PaletteAssignmentEngine()
     private let exportEngine = ExportEngine()
@@ -178,6 +181,7 @@ final class GeneratorViewModel {
 
     private func clearPipelineOutputs() {
         segmentationResult = nil
+        simplificationResult = nil
         optimisationResult = nil
         numberPlacementResult = nil
         paletteAssignmentResult = nil
@@ -215,6 +219,7 @@ final class GeneratorViewModel {
         let profilingEnabled = PipelineProfiling.isEnabled
         let quantisationEngine = colourQuantisationEngine
         let segmentationEngine = smartSegmentationEngine
+        let simplifyingEngine = simplificationEngine
         let optimiserEngine = colouringOptimiserEngine
         let placementEngine = numberPlacementEngine
         let paletteEngine = paletteAssignmentEngine
@@ -260,6 +265,18 @@ final class GeneratorViewModel {
                 segmentationResult = segmentation
                 isSegmenting = false
                 isOptimising = true
+
+                // Phase 3.6 — analysis only. Engine 3 must ignore this result.
+                let simplificationInput = SimplificationInput(segmentationResult: segmentation)
+                let simplificationMeasured = try await PipelineProfiler.measureDetached {
+                    try simplifyingEngine.process(simplificationInput)
+                }
+                let simplification = simplificationMeasured.value
+                let simplificationSeconds = simplificationMeasured.seconds
+
+                guard !Task.isCancelled else { return }
+
+                simplificationResult = simplification
 
                 // Difficulty Engine — single source of truth for Engines 3 & 4 behaviour.
                 let difficultyProfile = DifficultyEngine.profile(for: difficulty)
@@ -341,6 +358,7 @@ final class GeneratorViewModel {
                 let sumOfStages = loadSeconds
                     + quantisationSeconds
                     + segmentationSeconds
+                    + simplificationSeconds
                     + optimisationSeconds
                     + numberPlacementSeconds
                     + paletteAssignmentSeconds
@@ -385,6 +403,7 @@ final class GeneratorViewModel {
                         imageLoadSeconds: imageLoadDuration,
                         quantisationSeconds: quantisationSeconds,
                         segmentationSeconds: segmentationSeconds,
+                        simplificationSeconds: simplificationSeconds,
                         optimisationSeconds: optimisationSeconds,
                         numberPlacementSeconds: numberPlacementSeconds,
                         paletteAssignmentSeconds: paletteAssignmentSeconds,
@@ -407,6 +426,13 @@ final class GeneratorViewModel {
                         tinyRegionsAfter: regionQualityReport?.tinyCount ?? 0,
                         thinSliverRegionsBefore: preOptimisationQuality?.thinSliverCount ?? 0,
                         thinSliverRegionsAfter: regionQualityReport?.thinSliverCount ?? 0,
+                        simplificationAverageImportance: simplification.averageImportance,
+                        simplificationAverageCompactness: simplification.averageCompactness,
+                        simplificationAverageNoiseProbability: simplification.averageNoiseProbability,
+                        simplificationHighestImportanceRegionID: simplification.highestImportanceRegionID,
+                        simplificationLowestImportanceRegionID: simplification.lowestImportanceRegionID,
+                        simplificationHighestImportance: simplification.highestImportance,
+                        simplificationLowestImportance: simplification.lowestImportance,
                         placementPrimaryCount: placement.placementReport.primaryCount,
                         placementFallbackCount: placement.placementReport.fallbackCount,
                         placementAverageQualityScore: placement.placementReport.averageQualityScore,
@@ -448,6 +474,7 @@ final class GeneratorViewModel {
             clearPipelineOutputs()
         } else if optimisationResult == nil {
             optimisationErrorMessage = message
+            simplificationResult = nil
             optimisationResult = nil
             numberPlacementResult = nil
             paletteAssignmentResult = nil
@@ -508,6 +535,7 @@ final class GeneratorViewModel {
         Load: \(diagnostics.imageLoadSeconds.map(GenerationDiagnostics.formatSeconds) ?? "n/a")
         Quantisation: \(GenerationDiagnostics.formatSeconds(diagnostics.quantisationSeconds))
         Segmentation: \(GenerationDiagnostics.formatSeconds(diagnostics.segmentationSeconds))
+        Simplification: \(GenerationDiagnostics.formatSeconds(diagnostics.simplificationSeconds))
         Optimisation: \(GenerationDiagnostics.formatSeconds(diagnostics.optimisationSeconds))
         Number Placement: \(GenerationDiagnostics.formatSeconds(diagnostics.numberPlacementSeconds))
         Palette: \(GenerationDiagnostics.formatSeconds(diagnostics.paletteAssignmentSeconds))
@@ -536,6 +564,7 @@ final class GeneratorViewModel {
             try PaletteAssignmentVerification.run()
             try ExportVerification.run()
             try DifficultyVerification.run()
+            try SimplificationVerification.run()
         } catch {
             assertionFailure("Pipeline verification failed: \(error)")
         }

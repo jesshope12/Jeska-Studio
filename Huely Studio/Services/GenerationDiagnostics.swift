@@ -39,6 +39,7 @@ struct GenerationDiagnostics: Sendable, Equatable {
 
     let quantisationSeconds: TimeInterval
     let segmentationSeconds: TimeInterval
+    let simplificationSeconds: TimeInterval
     let optimisationSeconds: TimeInterval
     let numberPlacementSeconds: TimeInterval
     let paletteAssignmentSeconds: TimeInterval
@@ -85,6 +86,16 @@ struct GenerationDiagnostics: Sendable, Equatable {
     let thinSliverRegionsBefore: Int
     let thinSliverRegionsAfter: Int
 
+    // MARK: - Simplification analysis (Phase 3.6)
+
+    let simplificationAverageImportance: Double
+    let simplificationAverageCompactness: Double
+    let simplificationAverageNoiseProbability: Double
+    let simplificationHighestImportanceRegionID: UInt32?
+    let simplificationLowestImportanceRegionID: UInt32?
+    let simplificationHighestImportance: Double?
+    let simplificationLowestImportance: Double?
+
     // MARK: - Number placement quality (Engine 4)
 
     let placementPrimaryCount: Int
@@ -109,6 +120,7 @@ struct GenerationDiagnostics: Sendable, Equatable {
         (imageLoadSeconds ?? 0)
             + quantisationSeconds
             + segmentationSeconds
+            + simplificationSeconds
             + optimisationSeconds
             + numberPlacementSeconds
             + paletteAssignmentSeconds
@@ -129,11 +141,12 @@ struct GenerationDiagnostics: Sendable, Equatable {
         var id: String { name }
     }
 
-    /// Engines 1–6 + preview only (excludes image load).
+    /// Pipeline stages + preview only (excludes image load).
     var pipelineStageTimings: [StageTiming] {
         let stages: [(String, TimeInterval)] = [
             ("Quantisation", quantisationSeconds),
             ("Segmentation", segmentationSeconds),
+            ("Simplification", simplificationSeconds),
             ("Optimisation", optimisationSeconds),
             ("Number Placement", numberPlacementSeconds),
             ("Palette", paletteAssignmentSeconds),
@@ -151,10 +164,11 @@ struct GenerationDiagnostics: Sendable, Equatable {
         }
     }
 
-    /// Sum of Engines 1–6 + preview (excludes image load).
+    /// Sum of pipeline stages + preview (excludes image load).
     var pipelineStageTotalSeconds: TimeInterval {
         quantisationSeconds
             + segmentationSeconds
+            + simplificationSeconds
             + optimisationSeconds
             + numberPlacementSeconds
             + paletteAssignmentSeconds

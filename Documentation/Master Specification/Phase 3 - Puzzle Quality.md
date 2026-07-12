@@ -110,7 +110,35 @@ Phase 3.5 — Difficulty Engine.
 
 ### Next
 
-Phase 3.6 not started.
+Phase 3.6 — Intelligent Simplification Foundation.
+
+---
+
+# 3.6 Intelligent Simplification Foundation
+
+✓ Complete — Analysis-only Simplification Engine between Smart Segmentation and Colouring Optimisation.
+
+### Delivered
+
+- `Engines/Simplification/` foundation:
+  - `RegionImportance`, `ShapeQuality`, `NoiseAnalysis`
+  - `RegionImportanceAnalyser`, `ImportanceCache`
+  - `SimplificationEngine` façade + `SimplificationVerification`
+- Pipeline insertion after Engine 2 / before Engine 3
+- Engine 3 receives unchanged `SmartSegmentationResult` and **ignores** analysis
+- Generation Diagnostics **Simplification Analysis** section
+- Deterministic cache lookups: `importance(for:)`, `shapeQuality(for:)`, `noiseProbability(for:)`
+
+### Constraints
+
+- Analysis only — does **not** merge, delete, or alter regions
+- Does **not** change merge scoring, thresholds, difficulty, palette, numbering, or export
+- Existing puzzle output remains byte-for-byte identical (optimiser inputs unchanged)
+- Deterministic only — no randomness
+
+### Next
+
+Future phases may consume `ImportanceCache` for intelligent merge decisions.
 
 ---
 
