@@ -41,6 +41,8 @@ final class GeneratorViewModel {
     private(set) var mergeQualityBenchmarkSummary: MergeQualityBenchmark.ComparisonSummary?
     /// Phase 3.4 number-placement benchmark comparison summary (nil when disabled).
     private(set) var numberPlacementBenchmarkSummary: NumberPlacementBenchmark.ComparisonSummary?
+    /// Phase 3.5 difficulty-engine benchmark comparison summary (nil when disabled).
+    private(set) var difficultyBenchmarkSummary: DifficultyBenchmark.ComparisonSummary?
     /// Duration of the most recent image import, if measured.
     private(set) var lastImageLoadDuration: TimeInterval?
 
@@ -65,7 +67,7 @@ final class GeneratorViewModel {
         }
     }
 
-    /// Controls Engine 3 merge aggressiveness via difficulty presets.
+    /// Controls optimisation / placement behaviour via the Difficulty Engine.
     var difficulty: Difficulty = .classic {
         didSet {
             scheduleQuantisation()
@@ -96,6 +98,7 @@ final class GeneratorViewModel {
             benchmarkReport = BenchmarkManager.validateSuite()
             mergeQualityBenchmarkSummary = MergeQualityBenchmark.validate()
             numberPlacementBenchmarkSummary = NumberPlacementBenchmark.validate()
+            difficultyBenchmarkSummary = DifficultyBenchmark.validate()
         }
         #if DEBUG
         Self.runSegmentationVerificationIfNeeded()
@@ -258,9 +261,12 @@ final class GeneratorViewModel {
                 isSegmenting = false
                 isOptimising = true
 
+                // Difficulty Engine — single source of truth for Engines 3 & 4 behaviour.
+                let difficultyProfile = DifficultyEngine.profile(for: difficulty)
+
                 let optimisationInput = ColouringOptimisationInput(
                     segmentationResult: segmentation,
-                    parameters: .preset(for: difficulty)
+                    parameters: difficultyProfile.optimisationParameters
                 )
                 let optimisationMeasured = try await PipelineProfiler.measureDetached {
                     try optimiserEngine.process(optimisationInput)
@@ -274,7 +280,10 @@ final class GeneratorViewModel {
                 isOptimising = false
                 isPlacingNumbers = true
 
-                let placementInput = NumberPlacementInput(optimisationResult: optimisation)
+                let placementInput = NumberPlacementInput(
+                    optimisationResult: optimisation,
+                    parameters: difficultyProfile.placementParameters
+                )
                 let placementMeasured = try await PipelineProfiler.measureDetached {
                     try placementEngine.process(placementInput)
                 }
@@ -361,6 +370,16 @@ final class GeneratorViewModel {
                     let rejections = report.rejectionSummary
 
                     let diagnostics = GenerationDiagnostics(
+                        difficulty: difficultyProfile.difficulty,
+                        difficultyPrimaryObjective: difficultyProfile.primaryObjective,
+                        difficultyStrategySummary: difficultyProfile.strategySummary,
+                        difficultyMinimumPaintablePixels: difficultyProfile.optimisationParameters.minimumPaintablePixels,
+                        difficultyMinimumMergeScore: difficultyProfile.optimisationParameters.minimumMergeScore,
+                        difficultyMaximumPaletteDistance: difficultyProfile.optimisationParameters.maximumPaletteDistance,
+                        difficultyMaximumPasses: difficultyProfile.optimisationParameters.maximumPasses,
+                        difficultyTargetOptimisationQuality: difficultyProfile.optimisationParameters.targetOptimisationQuality,
+                        difficultyPlacementReadabilityWeight: difficultyProfile.placementParameters.readabilityWeight,
+                        difficultyPlacementMinimumClearance: difficultyProfile.placementParameters.minimumPrimaryClearance,
                         imageWidth: image.width,
                         imageHeight: image.height,
                         imageLoadSeconds: imageLoadDuration,
@@ -481,6 +500,10 @@ final class GeneratorViewModel {
 
         return """
         === Generation Diagnostics ===
+        Difficulty: \(diagnostics.difficulty.displayName)
+        Objective: \(diagnostics.difficultyPrimaryObjective)
+        Strategy: \(diagnostics.difficultyStrategySummary)
+        Merge: score ≥ \(String(format: "%.2f", diagnostics.difficultyMinimumMergeScore)) · tiny < \(diagnostics.difficultyMinimumPaintablePixels)px · passes ≤ \(diagnostics.difficultyMaximumPasses)
         Image: \(diagnostics.imageWidth) × \(diagnostics.imageHeight) (\(diagnostics.totalPixels) px)
         Load: \(diagnostics.imageLoadSeconds.map(GenerationDiagnostics.formatSeconds) ?? "n/a")
         Quantisation: \(GenerationDiagnostics.formatSeconds(diagnostics.quantisationSeconds))
@@ -512,6 +535,7 @@ final class GeneratorViewModel {
             try NumberPlacementVerification.run()
             try PaletteAssignmentVerification.run()
             try ExportVerification.run()
+            try DifficultyVerification.run()
         } catch {
             assertionFailure("Pipeline verification failed: \(error)")
         }

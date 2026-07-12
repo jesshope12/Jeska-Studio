@@ -12,6 +12,19 @@ import Foundation
 /// Built by the Studio ViewModel from engine outputs — engines themselves are
 /// never instrumented.
 struct GenerationDiagnostics: Sendable, Equatable {
+    // MARK: - Difficulty profile (Phase 3.5)
+
+    let difficulty: Difficulty
+    let difficultyPrimaryObjective: String
+    let difficultyStrategySummary: String
+    let difficultyMinimumPaintablePixels: Int
+    let difficultyMinimumMergeScore: Double
+    let difficultyMaximumPaletteDistance: Int
+    let difficultyMaximumPasses: Int
+    let difficultyTargetOptimisationQuality: Double
+    let difficultyPlacementReadabilityWeight: Double
+    let difficultyPlacementMinimumClearance: Int
+
     // MARK: - Image
 
     let imageWidth: Int

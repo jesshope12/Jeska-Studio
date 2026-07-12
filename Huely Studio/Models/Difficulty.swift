@@ -9,8 +9,8 @@ import Foundation
 
 /// The difficulty level for paint-by-number generation.
 ///
-/// Each level produces a different region count and palette complexity
-/// from the same line art and coloured artwork pair.
+/// Each level selects a `DifficultyProfile` from `DifficultyEngine`, producing
+/// a different painting experience from the same artwork.
 nonisolated enum Difficulty: String, CaseIterable, Identifiable, Sendable, Codable {
     case relax
     case classic
@@ -29,11 +29,11 @@ nonisolated enum Difficulty: String, CaseIterable, Identifiable, Sendable, Codab
     var detail: String {
         switch self {
         case .relax:
-            "Fewer regions and colours for a gentle painting experience."
+            "Calm and forgiving — larger regions, less detail, maximum readability."
         case .classic:
-            "Balanced detail suited to most Huely puzzles."
+            "Recommended default — balanced detail and paintability."
         case .masterpiece:
-            "Maximum detail for advanced painters."
+            "Artistic richness — more detail, still enjoyable to paint."
         }
     }
 }

@@ -31,12 +31,13 @@ nonisolated struct NumberPlacementParameters: Sendable, Equatable {
         clearanceWeight + centreWeight + readabilityWeight
     }
 
-    static let `default` = NumberPlacementParameters(
-        clearanceWeight: 0.55,
-        centreWeight: 0.30,
-        readabilityWeight: 0.15,
-        smallRegionPixelThreshold: 4,
-        minimumPrimaryClearance: 1,
-        enablePlateauPruning: true
-    )
+    /// Classic / default placement behaviour (sourced from `DifficultyEngine`).
+    static var `default`: NumberPlacementParameters {
+        preset(for: .classic)
+    }
+
+    /// Engine 4 parameters for `difficulty`, resolved via `DifficultyEngine`.
+    static func preset(for difficulty: Difficulty) -> NumberPlacementParameters {
+        DifficultyEngine.profile(for: difficulty).placementParameters
+    }
 }

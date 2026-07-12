@@ -155,10 +155,11 @@ enum PipelineDiagnostics {
                 let optimisation = try ColouringOptimiserEngine().process(
                     ColouringOptimisationInput(
                         segmentationResult: segmentation,
-                        parameters: .preset(for: .classic)
+                        parameters: DifficultyEngine.profile(for: .classic).optimisationParameters
                     )
                 )
                 record(inspectEngine3Output(optimisation, source: segmentation))
+                record(inspectDifficultyProfile(DifficultyEngine.classic))
             } catch {
                 record(StageReport(
                     stage: "8. Engine 3 optimisation",
@@ -434,6 +435,22 @@ enum PipelineDiagnostics {
                 "source Engine 2 region count unchanged: \(source.regionCount)",
             ],
             passed: passed
+        )
+    }
+
+    private static func inspectDifficultyProfile(_ profile: DifficultyProfile) -> StageReport {
+        let opt = profile.optimisationParameters
+        let place = profile.placementParameters
+        let authorityOK =
+            ColouringOptimisationParameters.preset(for: profile.difficulty) == opt
+            && NumberPlacementParameters.preset(for: profile.difficulty) == place
+
+        return StageReport(
+            stage: "8b. Difficulty Engine profile",
+            details: profile.diagnosticsLines + [
+                "preset authority: \(authorityOK ? "OK" : "MISMATCH")",
+            ],
+            passed: authorityOK && !profile.strategySummary.isEmpty
         )
     }
 

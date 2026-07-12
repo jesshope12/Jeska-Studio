@@ -12,6 +12,7 @@ struct BenchmarkPanel: View {
     let report: BenchmarkReport?
     var mergeQualitySummary: MergeQualityBenchmark.ComparisonSummary?
     var numberPlacementSummary: NumberPlacementBenchmark.ComparisonSummary?
+    var difficultySummary: DifficultyBenchmark.ComparisonSummary?
 
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
@@ -77,6 +78,29 @@ struct BenchmarkPanel: View {
                         numberPlacementSummary.performanceOptimisationsEnabled ? "Enabled" : "Disabled"
                     )
                     ForEach(Array(numberPlacementSummary.messages.enumerated()), id: \.offset) { _, message in
+                        Text(message)
+                            .font(Typography.caption)
+                            .foregroundStyle(Theme.Colors.subtleText)
+                    }
+                }
+            }
+
+            if let difficultySummary {
+                Divider()
+                section("Difficulty Engine (3.5)") {
+                    row(
+                        "Profiles distinct",
+                        difficultySummary.profilesDistinct ? "Yes" : "No"
+                    )
+                    row(
+                        "Engine authority",
+                        difficultySummary.engineIsAuthority ? "Yes" : "No"
+                    )
+                    row(
+                        "Suite ready",
+                        difficultySummary.suiteValid ? "Yes" : "No"
+                    )
+                    ForEach(Array(difficultySummary.messages.enumerated()), id: \.offset) { _, message in
                         Text(message)
                             .font(Typography.caption)
                             .foregroundStyle(Theme.Colors.subtleText)
@@ -196,6 +220,16 @@ struct BenchmarkPanel: View {
             performanceOptimisationsEnabled: true,
             messages: [
                 "Placement quality factors: clearance, centre proximity, readability; plateau pruning enabled.",
+            ]
+        ),
+        difficultySummary: DifficultyBenchmark.ComparisonSummary(
+            suiteValid: true,
+            suiteBenchmarkCount: 11,
+            suiteCategoryCount: 11,
+            profilesDistinct: true,
+            engineIsAuthority: true,
+            messages: [
+                "Difficulty Engine profiles: Relax / Classic / Masterpiece are distinct and deterministic.",
             ]
         )
     )

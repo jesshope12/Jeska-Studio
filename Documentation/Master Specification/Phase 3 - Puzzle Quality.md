@@ -80,7 +80,37 @@ Does **not** alter generator behaviour, Engines 1–6, merge scoring, palette ge
 
 ### Next
 
-Phase 3.5 not started.
+Phase 3.5 — Difficulty Engine.
+
+---
+
+# 3.5 Difficulty Engine
+
+✓ Complete — Dedicated Difficulty Engine is the single source of truth for Relax / Classic / Masterpiece behaviour.
+
+### Delivered
+
+- `DifficultyEngine` + `DifficultyProfile` (optimisation + placement parameter packages)
+- Intentional behavioural differences:
+  - merge aggressiveness / tiny tolerance / colour sensitivity
+  - quality-weighting and pass / quality-stop behaviour
+  - number-placement readability and fallback thresholds
+- Diagnostics: Generation Diagnostics **Difficulty** section + console strategy summary
+- Benchmark panel Phase 3.5 readiness summary (`DifficultyBenchmark`)
+- `DifficultyVerification` (authority, ordering, determinism)
+- `ColouringOptimisationParameters.preset` / `NumberPlacementParameters.preset` delegate to the engine
+
+### Constraints
+
+- Does **not** modify Engine 1 quantisation algorithm
+- Does **not** alter export format
+- Deterministic only — identical input + difficulty → identical profile / output
+- No randomness
+- Full per-image difficulty regression deferred to Benchmark Runner
+
+### Next
+
+Phase 3.6 not started.
 
 ---
 

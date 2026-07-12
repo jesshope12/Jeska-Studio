@@ -41,6 +41,45 @@ struct GenerationDiagnosticsPanel: View {
 
     private func content(_ diagnostics: GenerationDiagnostics) -> some View {
         VStack(alignment: .leading, spacing: Theme.Spacing.xs) {
+            section("Difficulty") {
+                row("Mode", diagnostics.difficulty.displayName)
+                Text(diagnostics.difficultyPrimaryObjective)
+                    .font(Typography.caption)
+                    .foregroundStyle(Theme.Colors.subtleText)
+                Text(diagnostics.difficultyStrategySummary)
+                    .font(Typography.caption)
+                    .foregroundStyle(Theme.Colors.subtleText)
+                row(
+                    "Tiny threshold",
+                    "\(diagnostics.difficultyMinimumPaintablePixels) px"
+                )
+                row(
+                    "Merge score ≥",
+                    String(format: "%.2f", diagnostics.difficultyMinimumMergeScore)
+                )
+                row(
+                    "Palette Δ ≤",
+                    "\(diagnostics.difficultyMaximumPaletteDistance)"
+                )
+                row("Max passes", "\(diagnostics.difficultyMaximumPasses)")
+                row(
+                    "Quality stop",
+                    diagnostics.difficultyTargetOptimisationQuality <= 1.0
+                        ? String(format: "%.2f", diagnostics.difficultyTargetOptimisationQuality)
+                        : "Off"
+                )
+                row(
+                    "Placement readability",
+                    String(format: "%.2f", diagnostics.difficultyPlacementReadabilityWeight)
+                )
+                row(
+                    "Min clearance",
+                    "\(diagnostics.difficultyPlacementMinimumClearance)"
+                )
+            }
+
+            Divider()
+
             section("Image") {
                 row("Size", "\(diagnostics.imageWidth) × \(diagnostics.imageHeight)")
                 row("Pixels", "\(diagnostics.totalPixels)")
@@ -225,6 +264,9 @@ struct GenerationDiagnosticsPanel: View {
                     Text(Self.formatHistoryTime(entry.timestamp))
                         .font(Typography.caption)
                         .foregroundStyle(Theme.Colors.subtleText)
+                    Text(entry.diagnostics.difficulty.displayName)
+                        .font(Typography.caption)
+                        .foregroundStyle(Theme.Colors.diagnosticsAccent)
                     Spacer(minLength: Theme.Spacing.xxs)
                     Text(GenerationDiagnostics.formatSeconds(entry.totalGenerationSeconds))
                         .font(Typography.caption)
@@ -259,6 +301,7 @@ struct GenerationDiagnosticsPanel: View {
     private func historyExpandedSummary(_ entry: GenerationDiagnosticsHistoryEntry) -> some View {
         let diagnostics = entry.diagnostics
         return VStack(alignment: .leading, spacing: 2) {
+            row("Difficulty", diagnostics.difficulty.displayName)
             row("Size", "\(entry.imageWidth) × \(entry.imageHeight)")
             row("Quantisation", GenerationDiagnostics.formatSeconds(diagnostics.quantisationSeconds))
             row("Segmentation", GenerationDiagnostics.formatSeconds(diagnostics.segmentationSeconds))
@@ -326,6 +369,16 @@ struct GenerationDiagnosticsPanel: View {
 
 #Preview {
     let sample = GenerationDiagnostics(
+        difficulty: .classic,
+        difficultyPrimaryObjective: "Signature Huely balance of detail and paintability.",
+        difficultyStrategySummary: "Moderate merges and colour sensitivity; preserve important features while keeping numbers readable.",
+        difficultyMinimumPaintablePixels: 100,
+        difficultyMinimumMergeScore: 0.55,
+        difficultyMaximumPaletteDistance: 60,
+        difficultyMaximumPasses: 5,
+        difficultyTargetOptimisationQuality: 1.01,
+        difficultyPlacementReadabilityWeight: 0.15,
+        difficultyPlacementMinimumClearance: 1,
         imageWidth: 2048,
         imageHeight: 2048,
         imageLoadSeconds: 0.12,
@@ -377,6 +430,16 @@ struct GenerationDiagnosticsPanel: View {
             GenerationDiagnosticsHistoryEntry(
                 timestamp: Date().addingTimeInterval(-300),
                 diagnostics: GenerationDiagnostics(
+                    difficulty: .relax,
+                    difficultyPrimaryObjective: "Most approachable, enjoyable painting experience.",
+                    difficultyStrategySummary: "Aggressive simplification: merge freely, enlarge regions, suppress tinies and slivers, favour readable numbers.",
+                    difficultyMinimumPaintablePixels: 400,
+                    difficultyMinimumMergeScore: 0.45,
+                    difficultyMaximumPaletteDistance: 80,
+                    difficultyMaximumPasses: 8,
+                    difficultyTargetOptimisationQuality: 0.94,
+                    difficultyPlacementReadabilityWeight: 0.25,
+                    difficultyPlacementMinimumClearance: 2,
                     imageWidth: 1024,
                     imageHeight: 1024,
                     imageLoadSeconds: 0.08,

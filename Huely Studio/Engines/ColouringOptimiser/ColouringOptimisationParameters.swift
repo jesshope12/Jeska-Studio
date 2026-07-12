@@ -38,8 +38,8 @@ nonisolated struct MergeRuleWeights: Sendable, Equatable {
 /// Configuration for Engine 3: Colouring Optimiser.
 ///
 /// The objective is to maximise colouring quality. Region count is only
-/// one contributing factor. All rules are expressed as parameters rather
-/// than hard-coded values, enabling Relax, Classic, and Masterpiece presets.
+/// one contributing factor. Difficulty-specific values are authored by
+/// `DifficultyEngine` — use `preset(for:)` rather than constructing ad hoc.
 nonisolated struct ColouringOptimisationParameters: Sendable, Equatable {
     let minimumPaintablePixels: Int
     let maximumThinnessRatio: Double
@@ -54,79 +54,14 @@ nonisolated struct ColouringOptimisationParameters: Sendable, Equatable {
     let targetOptimisationQuality: Double
     let ruleWeights: MergeRuleWeights
 
-    // MARK: - Difficulty Presets
+    // MARK: - Difficulty presets (sourced from DifficultyEngine)
 
+    /// Engine 3 parameters for `difficulty`, resolved via `DifficultyEngine`.
     static func preset(for difficulty: Difficulty) -> ColouringOptimisationParameters {
-        switch difficulty {
-        case .relax: relax
-        case .classic: classic
-        case .masterpiece: masterpiece
-        }
+        DifficultyEngine.profile(for: difficulty).optimisationParameters
     }
 
-    static let relax = ColouringOptimisationParameters(
-        minimumPaintablePixels: 400,
-        maximumThinnessRatio: 50,
-        minimumCompactness: 0.15,
-        minimumSharedBoundaryPixels: 2,
-        maximumPaletteDistance: 80,
-        minimumMergeScore: 0.45,
-        maximumMergesPerPass: 2_000,
-        maximumPasses: 8,
-        targetOptimisationQuality: 1.01,
-        ruleWeights: MergeRuleWeights(
-            sizeBenefit: 0.25,
-            sharedEdgeStrength: 0.18,
-            colourCompatibility: 0.20,
-            shapeImprovement: 0.12,
-            visualImpactPenalty: 0.05,
-            detailPreservation: 0.08,
-            mergedShapeBenefit: 0.07,
-            placementSuitabilityBenefit: 0.05
-        )
-    )
-
-    static let classic = ColouringOptimisationParameters(
-        minimumPaintablePixels: 100,
-        maximumThinnessRatio: 120,
-        minimumCompactness: 0.08,
-        minimumSharedBoundaryPixels: 2,
-        maximumPaletteDistance: 60,
-        minimumMergeScore: 0.55,
-        maximumMergesPerPass: 1_000,
-        maximumPasses: 5,
-        targetOptimisationQuality: 1.01,
-        ruleWeights: MergeRuleWeights(
-            sizeBenefit: 0.15,
-            sharedEdgeStrength: 0.18,
-            colourCompatibility: 0.20,
-            shapeImprovement: 0.12,
-            visualImpactPenalty: 0.10,
-            detailPreservation: 0.10,
-            mergedShapeBenefit: 0.08,
-            placementSuitabilityBenefit: 0.07
-        )
-    )
-
-    static let masterpiece = ColouringOptimisationParameters(
-        minimumPaintablePixels: 25,
-        maximumThinnessRatio: 250,
-        minimumCompactness: 0.04,
-        minimumSharedBoundaryPixels: 2,
-        maximumPaletteDistance: 40,
-        minimumMergeScore: 0.70,
-        maximumMergesPerPass: 500,
-        maximumPasses: 2,
-        targetOptimisationQuality: 1.01,
-        ruleWeights: MergeRuleWeights(
-            sizeBenefit: 0.08,
-            sharedEdgeStrength: 0.12,
-            colourCompatibility: 0.20,
-            shapeImprovement: 0.08,
-            visualImpactPenalty: 0.15,
-            detailPreservation: 0.22,
-            mergedShapeBenefit: 0.08,
-            placementSuitabilityBenefit: 0.07
-        )
-    )
+    static var relax: ColouringOptimisationParameters { preset(for: .relax) }
+    static var classic: ColouringOptimisationParameters { preset(for: .classic) }
+    static var masterpiece: ColouringOptimisationParameters { preset(for: .masterpiece) }
 }

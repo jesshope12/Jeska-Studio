@@ -49,7 +49,8 @@ struct GeneratorWorkspace: View {
                     BenchmarkPanel(
                         report: viewModel.benchmarkReport,
                         mergeQualitySummary: viewModel.mergeQualityBenchmarkSummary,
-                        numberPlacementSummary: viewModel.numberPlacementBenchmarkSummary
+                        numberPlacementSummary: viewModel.numberPlacementBenchmarkSummary,
+                        difficultySummary: viewModel.difficultyBenchmarkSummary
                     )
                 }
 

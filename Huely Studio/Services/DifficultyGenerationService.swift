@@ -7,29 +7,16 @@
 
 import Foundation
 
-/// Generates paint-by-number artwork at a chosen difficulty from the same source pair.
+/// Resolves difficulty behaviour for the shared paint-by-number pipeline.
 ///
-/// `DifficultyGenerationService` is the future home of Relax, Classic, and Masterpiece
-/// generation. Each difficulty applies different region-detection and palette constraints
-/// while sharing the same underlying generation pipeline.
-///
-/// Implemented in Phase 2.
+/// Phase 3.5: delegates to `DifficultyEngine`, the single source of truth for
+/// Relax / Classic / Masterpiece optimisation and placement behaviour.
 protocol DifficultyGenerating: Sendable {
-    func generate(
-        difficulty: Difficulty
-    ) async throws -> GeneratedArtworkPlaceholder
+    func profile(for difficulty: Difficulty) -> DifficultyProfile
 }
 
-/// Temporary placeholder until the generation engine is built in Phase 2.
-struct GeneratedArtworkPlaceholder: Sendable {
-    let difficulty: Difficulty
-}
-
-/// Placeholder service stub. Real generation logic arrives in Phase 2.
 struct DifficultyGenerationService: DifficultyGenerating {
-    func generate(
-        difficulty: Difficulty
-    ) async throws -> GeneratedArtworkPlaceholder {
-        GeneratedArtworkPlaceholder(difficulty: difficulty)
+    func profile(for difficulty: Difficulty) -> DifficultyProfile {
+        DifficultyEngine.profile(for: difficulty)
     }
 }
