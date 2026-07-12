@@ -39,6 +39,33 @@ struct RegionInspectorDisplayOptions: Equatable, Sendable {
     }
 }
 
+/// Compact per-neighbour merge-candidate row for the Region Inspector.
+struct RegionMergeCandidateInspection: Equatable, Sendable, Identifiable {
+    let neighbourRegionID: UInt32
+    let finalScore: Double
+    let accepted: Bool
+    let primaryRejectionReason: MergeDecisionReason?
+    let importancePenalty: Double
+    let passIndex: Int
+    let candidateID: String
+    /// Phase 3.6.C colour-pair diagnostics (nil when analysis unavailable).
+    let paletteIndexA: Int?
+    let paletteIndexB: Int?
+    let redA: UInt8?
+    let greenA: UInt8?
+    let blueA: UInt8?
+    let redB: UInt8?
+    let greenB: UInt8?
+    let blueB: UInt8?
+    let rgbDistance: Int?
+    let hueDifference: Double?
+    let saturationDifference: Double?
+    let brightnessDifference: Double?
+    let normalisedCompatibility: Double?
+
+    var id: String { candidateID }
+}
+
 /// Read-only metadata for the currently selected region.
 struct RegionInspectorSnapshot: Equatable, Sendable, Identifiable {
     let regionID: UInt32
@@ -63,6 +90,8 @@ struct RegionInspectorSnapshot: Equatable, Sendable, Identifiable {
     let regionSizeScore: Double?
     let shapeStability: Double?
     let neighbourConsistency: Double?
+    /// Phase 3.6.B merge candidates involving this region (developer diagnostics).
+    let mergeCandidates: [RegionMergeCandidateInspection]
 
     var id: UInt32 { regionID }
 }
@@ -83,6 +112,9 @@ enum RegionInspectorSnapshotBuilder {
         let placement = paletteAssignment.placements.first(where: { $0.regionID == regionID })
         let mergeInfo = optimisationReport.map { Self.mergeInfo(for: regionID, in: $0) }
         let importance = importanceCache?.importance(for: regionID)
+        let mergeCandidates = optimisationReport.map {
+            Self.mergeCandidates(for: regionID, in: $0)
+        } ?? []
 
         return RegionInspectorSnapshot(
             regionID: regionID,
@@ -105,8 +137,59 @@ enum RegionInspectorSnapshotBuilder {
             colourContrast: importance?.colourContrast,
             regionSizeScore: importance?.regionSizeScore,
             shapeStability: importance?.shapeStability,
-            neighbourConsistency: importance?.neighbourConsistency
+            neighbourConsistency: importance?.neighbourConsistency,
+            mergeCandidates: mergeCandidates
         )
+    }
+
+    /// All audited merge candidates that involve `regionID`, ordered by score.
+    private static func mergeCandidates(
+        for regionID: UInt32,
+        in report: OptimisationReport
+    ) -> [RegionMergeCandidateInspection] {
+        var colourByID: [String: ColourCompatibilitySample] = [:]
+        for sample in report.colourCompatibilitySamples {
+            colourByID[sample.candidateID] = sample
+        }
+
+        return report.mergeDecisionAudits
+            .compactMap { audit -> RegionMergeCandidateInspection? in
+                guard let neighbour = audit.neighbour(of: regionID) else { return nil }
+                let colour = colourByID[audit.candidateID]
+                let colourForSelectedIsA = colour.map { $0.regionA == regionID } ?? true
+
+                return RegionMergeCandidateInspection(
+                    neighbourRegionID: neighbour,
+                    finalScore: audit.finalScore,
+                    accepted: audit.accepted,
+                    primaryRejectionReason: audit.primaryRejectionReason,
+                    importancePenalty: audit.importancePenalty,
+                    passIndex: audit.passIndex,
+                    candidateID: audit.candidateID,
+                    paletteIndexA: colourForSelectedIsA ? colour?.paletteIndexA : colour?.paletteIndexB,
+                    paletteIndexB: colourForSelectedIsA ? colour?.paletteIndexB : colour?.paletteIndexA,
+                    redA: colourForSelectedIsA ? colour?.redA : colour?.redB,
+                    greenA: colourForSelectedIsA ? colour?.greenA : colour?.greenB,
+                    blueA: colourForSelectedIsA ? colour?.blueA : colour?.blueB,
+                    redB: colourForSelectedIsA ? colour?.redB : colour?.redA,
+                    greenB: colourForSelectedIsA ? colour?.greenB : colour?.greenA,
+                    blueB: colourForSelectedIsA ? colour?.blueB : colour?.blueA,
+                    rgbDistance: colour?.rgbDistance,
+                    hueDifference: colour?.hueDifference,
+                    saturationDifference: colour?.saturationDifference,
+                    brightnessDifference: colour?.brightnessDifference,
+                    normalisedCompatibility: colour?.normalisedCompatibility ?? audit.colourCompatibility
+                )
+            }
+            .sorted { lhs, rhs in
+                if lhs.finalScore != rhs.finalScore {
+                    return lhs.finalScore > rhs.finalScore
+                }
+                if lhs.passIndex != rhs.passIndex {
+                    return lhs.passIndex < rhs.passIndex
+                }
+                return lhs.neighbourRegionID < rhs.neighbourRegionID
+            }
     }
 
     /// Infers merge pass / score / parent from the optimisation audit trail.

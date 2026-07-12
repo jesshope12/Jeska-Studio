@@ -128,6 +128,103 @@ struct RegionInspectorPanel: View {
                     }
                 }
             }
+
+            if !snapshot.mergeCandidates.isEmpty {
+                section("Merge Candidates") {
+                    row("Candidates", "\(snapshot.mergeCandidates.count)")
+                    ForEach(snapshot.mergeCandidates) { candidate in
+                        VStack(alignment: .leading, spacing: 1) {
+                            row(
+                                "Neighbour #\(candidate.neighbourRegionID)",
+                                candidate.accepted ? "Accepted" : "Rejected"
+                            )
+                            row(
+                                "Final score",
+                                String(format: "%.4f", candidate.finalScore)
+                            )
+                            if let compatibility = candidate.normalisedCompatibility {
+                                row(
+                                    "Colour compatibility",
+                                    String(format: "%.4f", compatibility)
+                                )
+                            }
+                            if let redA = candidate.redA,
+                               let greenA = candidate.greenA,
+                               let blueA = candidate.blueA,
+                               let redB = candidate.redB,
+                               let greenB = candidate.greenB,
+                               let blueB = candidate.blueB
+                            {
+                                colourPairRow(
+                                    label: "Colour A",
+                                    red: redA,
+                                    green: greenA,
+                                    blue: blueA,
+                                    paletteIndex: candidate.paletteIndexA
+                                )
+                                colourPairRow(
+                                    label: "Colour B",
+                                    red: redB,
+                                    green: greenB,
+                                    blue: blueB,
+                                    paletteIndex: candidate.paletteIndexB
+                                )
+                            }
+                            if let distance = candidate.rgbDistance {
+                                row("RGB distance", "\(distance)")
+                            }
+                            if let hue = candidate.hueDifference {
+                                row("Hue Δ", String(format: "%.1f°", hue))
+                            }
+                            if let saturation = candidate.saturationDifference {
+                                row("Saturation Δ", String(format: "%.3f", saturation))
+                            }
+                            if let brightness = candidate.brightnessDifference {
+                                row("Brightness Δ", String(format: "%.3f", brightness))
+                            }
+                            row(
+                                "Importance penalty",
+                                String(format: "%.4f", candidate.importancePenalty)
+                            )
+                            if let reason = candidate.primaryRejectionReason {
+                                row("Rejection", reason.displayName)
+                            }
+                            row("Pass", "\(candidate.passIndex)")
+                        }
+                        .padding(.vertical, 2)
+                    }
+                }
+            }
+        }
+    }
+
+    private func colourPairRow(
+        label: String,
+        red: UInt8,
+        green: UInt8,
+        blue: UInt8,
+        paletteIndex: Int?
+    ) -> some View {
+        HStack(alignment: .center, spacing: Theme.Spacing.xs) {
+            Text(label)
+                .font(Typography.caption)
+                .foregroundStyle(Theme.Colors.subtleText)
+            Spacer(minLength: Theme.Spacing.sm)
+            RoundedRectangle(cornerRadius: 3)
+                .fill(Color(
+                    red: Double(red) / 255,
+                    green: Double(green) / 255,
+                    blue: Double(blue) / 255
+                ))
+                .frame(width: 14, height: 14)
+                .overlay(
+                    RoundedRectangle(cornerRadius: 3)
+                        .stroke(Theme.Colors.panelBorder, lineWidth: 1)
+                )
+            let indexText = paletteIndex.map { "#\($0) · " } ?? ""
+            Text("\(indexText)\(red), \(green), \(blue)")
+                .font(Typography.caption)
+                .monospacedDigit()
         }
     }
 
@@ -209,7 +306,53 @@ struct RegionInspectorPanel: View {
             colourContrast: 0.705,
             regionSizeScore: 0.938,
             shapeStability: 0.721,
-            neighbourConsistency: 0.668
+            neighbourConsistency: 0.668,
+            mergeCandidates: [
+                RegionMergeCandidateInspection(
+                    neighbourRegionID: 41,
+                    finalScore: 0.412,
+                    accepted: false,
+                    primaryRejectionReason: .colourCompatibilityFailed,
+                    importancePenalty: 0.092,
+                    passIndex: 1,
+                    candidateID: "p1:41-42",
+                    paletteIndexA: 3,
+                    paletteIndexB: 7,
+                    redA: 220,
+                    greenA: 80,
+                    blueA: 60,
+                    redB: 40,
+                    greenB: 120,
+                    blueB: 200,
+                    rgbDistance: 198,
+                    hueDifference: 142.5,
+                    saturationDifference: 0.12,
+                    brightnessDifference: 0.08,
+                    normalisedCompatibility: 0.0
+                ),
+                RegionMergeCandidateInspection(
+                    neighbourRegionID: 55,
+                    finalScore: 0.781,
+                    accepted: true,
+                    primaryRejectionReason: nil,
+                    importancePenalty: 0.031,
+                    passIndex: 2,
+                    candidateID: "p2:42-55",
+                    paletteIndexA: 3,
+                    paletteIndexB: 3,
+                    redA: 220,
+                    greenA: 80,
+                    blueA: 60,
+                    redB: 220,
+                    greenB: 80,
+                    blueB: 60,
+                    rgbDistance: 0,
+                    hueDifference: 0,
+                    saturationDifference: 0,
+                    brightnessDifference: 0,
+                    normalisedCompatibility: 1.0
+                ),
+            ]
         ),
         options: .constant(.default)
     )

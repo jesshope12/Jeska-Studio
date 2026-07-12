@@ -84,6 +84,10 @@ nonisolated enum ColouringOptimisationVerification {
         try verifyMergeQualityReasonsAreDeterministic()
         try verifyMergeQualityDiagnosticsPopulateReport()
         try verifyMergeQualityReducesUndesirableRegions()
+        // Phase 3.6.B — merge decision audit (diagnostics only)
+        try MergeDecisionVerification.run()
+        // Phase 3.6.C — colour compatibility analysis (diagnostics only)
+        try ColourCompatibilityVerification.run()
     }
 
     private static func verifyDifficultyPresetOrdering() throws {

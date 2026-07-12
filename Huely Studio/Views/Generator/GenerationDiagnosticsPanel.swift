@@ -214,6 +214,137 @@ struct GenerationDiagnosticsPanel: View {
                 )
             }
 
+            section("Merge Decision Audit") {
+                row("Candidates analysed", "\(diagnostics.mergeDecisionCandidatesAnalysed)")
+                row("Accepted", "\(diagnostics.mergeDecisionAccepted)")
+                row("Rejected", "\(diagnostics.mergeDecisionRejected)")
+                row(
+                    "Acceptance rate",
+                    String(format: "%.1f%%", diagnostics.mergeDecisionAcceptanceRate)
+                )
+                row(
+                    "Average score",
+                    String(format: "%.4f", diagnostics.mergeDecisionAverageScore)
+                )
+                row(
+                    "Avg importance penalty",
+                    String(format: "%.4f", diagnostics.mergeDecisionAverageImportancePenalty)
+                )
+                row(
+                    "Avg colour compatibility",
+                    String(format: "%.4f", diagnostics.mergeDecisionAverageColourCompatibility)
+                )
+                row(
+                    "Avg boundary score",
+                    String(format: "%.4f", diagnostics.mergeDecisionAverageBoundaryScore)
+                )
+                row(
+                    "Avg size score",
+                    String(format: "%.4f", diagnostics.mergeDecisionAverageSizeScore)
+                )
+                if diagnostics.mergeDecisionRejectionBreakdown.isEmpty {
+                    row("Rejection breakdown", "—")
+                } else {
+                    Text("Rejection breakdown")
+                        .font(Typography.caption)
+                        .foregroundStyle(Theme.Colors.subtleText)
+                        .padding(.top, 2)
+                    ForEach(diagnostics.mergeDecisionRejectionBreakdown) { entry in
+                        row(
+                            entry.reason.displayName,
+                            String(
+                                format: "%.0f%% · %d",
+                                entry.percentage,
+                                entry.count
+                            )
+                        )
+                    }
+                }
+            }
+
+            section("Colour Compatibility Analysis") {
+                row(
+                    "Avg RGB distance",
+                    String(format: "%.1f", diagnostics.colourCompatibilityAverageRGBDistance)
+                )
+                row(
+                    "Median RGB distance",
+                    String(format: "%.1f", diagnostics.colourCompatibilityMedianRGBDistance)
+                )
+                row(
+                    "Average compatibility",
+                    String(format: "%.4f", diagnostics.colourCompatibilityAverage)
+                )
+                row(
+                    "Lowest / highest",
+                    String(
+                        format: "%.3f / %.3f",
+                        diagnostics.colourCompatibilityLowest,
+                        diagnostics.colourCompatibilityHighest
+                    )
+                )
+                row(
+                    "Avg accepted compat.",
+                    String(format: "%.4f", diagnostics.colourCompatibilityAverageAccepted)
+                )
+                row(
+                    "Avg rejected compat.",
+                    String(format: "%.4f", diagnostics.colourCompatibilityAverageRejected)
+                )
+
+                Text("Categories")
+                    .font(Typography.caption)
+                    .foregroundStyle(Theme.Colors.subtleText)
+                    .padding(.top, 2)
+                ForEach(diagnostics.colourCompatibilityCategories) { entry in
+                    row(
+                        "\(entry.category.displayName) (\(entry.category.rangeLabel))",
+                        String(format: "%d · %.0f%%", entry.count, entry.percentage)
+                    )
+                }
+
+                Text("Distribution (accepted / rejected)")
+                    .font(Typography.caption)
+                    .foregroundStyle(Theme.Colors.subtleText)
+                    .padding(.top, 2)
+                ForEach(diagnostics.colourCompatibilityHistogram) { band in
+                    row(
+                        band.label,
+                        "\(band.totalCount) · \(band.acceptedCount)/\(band.rejectedCount)"
+                    )
+                }
+
+                Text("Calibration")
+                    .font(Typography.caption)
+                    .foregroundStyle(Theme.Colors.subtleText)
+                    .padding(.top, 2)
+                row(
+                    "Suggested range",
+                    String(
+                        format: "%.2f–%.2f (observation only)",
+                        diagnostics.colourCompatibilitySuggestedThresholdLower,
+                        diagnostics.colourCompatibilitySuggestedThresholdUpper
+                    )
+                )
+                row(
+                    "Clustered near zero",
+                    diagnostics.colourCompatibilityClusteredNearZero ? "Yes" : "No"
+                )
+                row(
+                    "Normalisation OK",
+                    diagnostics.colourCompatibilityNormalisationCorrect ? "Yes" : "No"
+                )
+                ForEach(
+                    Array(diagnostics.colourCompatibilityCalibrationObservations.enumerated()),
+                    id: \.offset
+                ) { _, observation in
+                    Text("• \(observation)")
+                        .font(Typography.caption)
+                        .foregroundStyle(Theme.Colors.subtleText)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+
             section("Number Placement Quality") {
                 row(
                     "Primary / fallback",
@@ -499,6 +630,79 @@ struct GenerationDiagnosticsPanel: View {
         importanceLowestPenalty: 0.012,
         mergesRejectedDueToImportance: 38,
         mergesAcceptedDespiteHighImportance: 12,
+        mergeDecisionCandidatesAnalysed: 18400,
+        mergeDecisionAccepted: 3340,
+        mergeDecisionRejected: 15060,
+        mergeDecisionAcceptanceRate: 18.2,
+        mergeDecisionAverageScore: 0.312,
+        mergeDecisionAverageImportancePenalty: 0.084,
+        mergeDecisionAverageColourCompatibility: 0.18,
+        mergeDecisionAverageBoundaryScore: 0.42,
+        mergeDecisionAverageSizeScore: 0.55,
+        mergeDecisionRejectionBreakdown: [
+            MergeDecisionRejectionBreakdownEntry(
+                reason: .colourCompatibilityFailed,
+                count: 8735,
+                percentage: 58.0
+            ),
+            MergeDecisionRejectionBreakdownEntry(
+                reason: .scoreBelowThreshold,
+                count: 2861,
+                percentage: 19.0
+            ),
+            MergeDecisionRejectionBreakdownEntry(
+                reason: .importancePenaltyTooHigh,
+                count: 2108,
+                percentage: 14.0
+            ),
+            MergeDecisionRejectionBreakdownEntry(
+                reason: .boundaryTooWeak,
+                count: 904,
+                percentage: 6.0
+            ),
+            MergeDecisionRejectionBreakdownEntry(
+                reason: .other,
+                count: 452,
+                percentage: 3.0
+            ),
+        ],
+        colourCompatibilityAverageRGBDistance: 96.4,
+        colourCompatibilityMedianRGBDistance: 112.0,
+        colourCompatibilityAverage: 0.18,
+        colourCompatibilityLowest: 0.0,
+        colourCompatibilityHighest: 1.0,
+        colourCompatibilityAverageAccepted: 0.82,
+        colourCompatibilityAverageRejected: 0.04,
+        colourCompatibilityHistogram: [
+            ColourCompatibilityHistogramBand(lowerBound: 0.90, upperBound: 1.00, totalCount: 1200, acceptedCount: 1100, rejectedCount: 100),
+            ColourCompatibilityHistogramBand(lowerBound: 0.80, upperBound: 0.90, totalCount: 800, acceptedCount: 600, rejectedCount: 200),
+            ColourCompatibilityHistogramBand(lowerBound: 0.70, upperBound: 0.80, totalCount: 500, acceptedCount: 300, rejectedCount: 200),
+            ColourCompatibilityHistogramBand(lowerBound: 0.60, upperBound: 0.70, totalCount: 400, acceptedCount: 200, rejectedCount: 200),
+            ColourCompatibilityHistogramBand(lowerBound: 0.50, upperBound: 0.60, totalCount: 300, acceptedCount: 100, rejectedCount: 200),
+            ColourCompatibilityHistogramBand(lowerBound: 0.40, upperBound: 0.50, totalCount: 250, acceptedCount: 40, rejectedCount: 210),
+            ColourCompatibilityHistogramBand(lowerBound: 0.30, upperBound: 0.40, totalCount: 200, acceptedCount: 0, rejectedCount: 200),
+            ColourCompatibilityHistogramBand(lowerBound: 0.20, upperBound: 0.30, totalCount: 250, acceptedCount: 0, rejectedCount: 250),
+            ColourCompatibilityHistogramBand(lowerBound: 0.10, upperBound: 0.20, totalCount: 500, acceptedCount: 0, rejectedCount: 500),
+            ColourCompatibilityHistogramBand(lowerBound: 0.00, upperBound: 0.10, totalCount: 14000, acceptedCount: 0, rejectedCount: 14000),
+        ],
+        colourCompatibilityCategories: [
+            ColourCompatibilityCategoryCount(category: .excellent, count: 1200, percentage: 6.5),
+            ColourCompatibilityCategoryCount(category: .veryGood, count: 800, percentage: 4.3),
+            ColourCompatibilityCategoryCount(category: .good, count: 500, percentage: 2.7),
+            ColourCompatibilityCategoryCount(category: .fair, count: 700, percentage: 3.8),
+            ColourCompatibilityCategoryCount(category: .poor, count: 700, percentage: 3.8),
+            ColourCompatibilityCategoryCount(category: .veryPoor, count: 14500, percentage: 78.8),
+        ],
+        colourCompatibilityCalibrationObservations: [
+            "Average accepted compatibility: 0.820 · average rejected: 0.040",
+            "Compatibility is clustered near zero (76% of candidates at 0.00) — RGB distance gate may be overly strict relative to perception.",
+            "Score normalisation matches the RGB-distance formula for every sample.",
+            "Suggested threshold exploration range (observation only): 0.05–0.82 — do not apply automatically.",
+        ],
+        colourCompatibilitySuggestedThresholdLower: 0.05,
+        colourCompatibilitySuggestedThresholdUpper: 0.82,
+        colourCompatibilityClusteredNearZero: true,
+        colourCompatibilityNormalisationCorrect: true,
         placementPrimaryCount: 720,
         placementFallbackCount: 140,
         placementAverageQualityScore: 0.812,
@@ -577,6 +781,78 @@ struct GenerationDiagnosticsPanel: View {
                     importanceLowestPenalty: 0.006,
                     mergesRejectedDueToImportance: 14,
                     mergesAcceptedDespiteHighImportance: 22,
+                    mergeDecisionCandidatesAnalysed: 8200,
+                    mergeDecisionAccepted: 1580,
+                    mergeDecisionRejected: 6620,
+                    mergeDecisionAcceptanceRate: 19.3,
+                    mergeDecisionAverageScore: 0.358,
+                    mergeDecisionAverageImportancePenalty: 0.042,
+                    mergeDecisionAverageColourCompatibility: 0.24,
+                    mergeDecisionAverageBoundaryScore: 0.48,
+                    mergeDecisionAverageSizeScore: 0.61,
+                    mergeDecisionRejectionBreakdown: [
+                        MergeDecisionRejectionBreakdownEntry(
+                            reason: .colourCompatibilityFailed,
+                            count: 3840,
+                            percentage: 58.0
+                        ),
+                        MergeDecisionRejectionBreakdownEntry(
+                            reason: .scoreBelowThreshold,
+                            count: 1258,
+                            percentage: 19.0
+                        ),
+                        MergeDecisionRejectionBreakdownEntry(
+                            reason: .importancePenaltyTooHigh,
+                            count: 927,
+                            percentage: 14.0
+                        ),
+                        MergeDecisionRejectionBreakdownEntry(
+                            reason: .boundaryTooWeak,
+                            count: 397,
+                            percentage: 6.0
+                        ),
+                        MergeDecisionRejectionBreakdownEntry(
+                            reason: .other,
+                            count: 198,
+                            percentage: 3.0
+                        ),
+                    ],
+                    colourCompatibilityAverageRGBDistance: 88.2,
+                    colourCompatibilityMedianRGBDistance: 98.0,
+                    colourCompatibilityAverage: 0.24,
+                    colourCompatibilityLowest: 0.0,
+                    colourCompatibilityHighest: 1.0,
+                    colourCompatibilityAverageAccepted: 0.78,
+                    colourCompatibilityAverageRejected: 0.06,
+                    colourCompatibilityHistogram: [
+                        ColourCompatibilityHistogramBand(lowerBound: 0.90, upperBound: 1.00, totalCount: 600, acceptedCount: 550, rejectedCount: 50),
+                        ColourCompatibilityHistogramBand(lowerBound: 0.80, upperBound: 0.90, totalCount: 400, acceptedCount: 300, rejectedCount: 100),
+                        ColourCompatibilityHistogramBand(lowerBound: 0.70, upperBound: 0.80, totalCount: 300, acceptedCount: 200, rejectedCount: 100),
+                        ColourCompatibilityHistogramBand(lowerBound: 0.60, upperBound: 0.70, totalCount: 250, acceptedCount: 150, rejectedCount: 100),
+                        ColourCompatibilityHistogramBand(lowerBound: 0.50, upperBound: 0.60, totalCount: 200, acceptedCount: 100, rejectedCount: 100),
+                        ColourCompatibilityHistogramBand(lowerBound: 0.40, upperBound: 0.50, totalCount: 150, acceptedCount: 50, rejectedCount: 100),
+                        ColourCompatibilityHistogramBand(lowerBound: 0.30, upperBound: 0.40, totalCount: 150, acceptedCount: 30, rejectedCount: 120),
+                        ColourCompatibilityHistogramBand(lowerBound: 0.20, upperBound: 0.30, totalCount: 200, acceptedCount: 0, rejectedCount: 200),
+                        ColourCompatibilityHistogramBand(lowerBound: 0.10, upperBound: 0.20, totalCount: 350, acceptedCount: 0, rejectedCount: 350),
+                        ColourCompatibilityHistogramBand(lowerBound: 0.00, upperBound: 0.10, totalCount: 5600, acceptedCount: 0, rejectedCount: 5600),
+                    ],
+                    colourCompatibilityCategories: [
+                        ColourCompatibilityCategoryCount(category: .excellent, count: 600, percentage: 7.3),
+                        ColourCompatibilityCategoryCount(category: .veryGood, count: 400, percentage: 4.9),
+                        ColourCompatibilityCategoryCount(category: .good, count: 300, percentage: 3.7),
+                        ColourCompatibilityCategoryCount(category: .fair, count: 450, percentage: 5.5),
+                        ColourCompatibilityCategoryCount(category: .poor, count: 500, percentage: 6.1),
+                        ColourCompatibilityCategoryCount(category: .veryPoor, count: 5950, percentage: 72.6),
+                    ],
+                    colourCompatibilityCalibrationObservations: [
+                        "Average accepted compatibility: 0.780 · average rejected: 0.060",
+                        "Compatibility is clustered near zero (68% of candidates at 0.00).",
+                        "Score normalisation matches the RGB-distance formula for every sample.",
+                    ],
+                    colourCompatibilitySuggestedThresholdLower: 0.06,
+                    colourCompatibilitySuggestedThresholdUpper: 0.78,
+                    colourCompatibilityClusteredNearZero: true,
+                    colourCompatibilityNormalisationCorrect: true,
                     placementPrimaryCount: 430,
                     placementFallbackCount: 90,
                     placementAverageQualityScore: 0.790,

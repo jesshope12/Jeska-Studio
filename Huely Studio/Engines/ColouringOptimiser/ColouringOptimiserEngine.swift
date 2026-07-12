@@ -71,6 +71,8 @@ nonisolated struct ColouringOptimiserEngine: ColouringOptimising {
         var passesCompleted = 0
         var stopReason = OptimisationStopReason.maximumPassesReached
         var importanceScoring = ImportanceScoringDiagnostics.empty
+        var mergeDecisionAudits: [MergeDecisionAudit] = []
+        var colourCompatibilitySamples: [ColourCompatibilitySample] = []
         #if DEBUG
         var acceptanceAuditRows: [AcceptancePipelineAuditRow] = []
         #endif
@@ -145,6 +147,25 @@ nonisolated struct ColouringOptimiserEngine: ColouringOptimising {
                 ImportanceScoringDiagnostics.aggregating(
                     scored,
                     importancePenaltyWeight: importancePenaltyWeight
+                )
+            )
+
+            // Phase 3.6.B — diagnostics only; does not affect scoring or merges.
+            mergeDecisionAudits.append(
+                contentsOf: MergeDecisionAuditor.audit(
+                    scored: scored,
+                    passIndex: passIndex,
+                    parameters: input.parameters
+                )
+            )
+
+            // Phase 3.6.C — colour compatibility analysis (diagnostics only).
+            colourCompatibilitySamples.append(
+                contentsOf: ColourCompatibilityAnalyzer.analyse(
+                    scored: scored,
+                    passIndex: passIndex,
+                    palette: current.palette,
+                    parameters: input.parameters
                 )
             )
 
@@ -305,6 +326,20 @@ nonisolated struct ColouringOptimiserEngine: ColouringOptimising {
             "ColouringOptimiserEngine must not mutate Engine 2 label map input."
         )
 
+        let mergeDecisionStatistics = MergeDecisionStatistics.aggregating(mergeDecisionAudits)
+        let colourCompatibilityStatistics = ColourCompatibilityStatistics.aggregating(
+            colourCompatibilitySamples
+        )
+        let colourCompatibilityCalibration = ColourCompatibilityCalibrationReport.generating(
+            samples: colourCompatibilitySamples,
+            statistics: colourCompatibilityStatistics,
+            maximumPaletteDistance: input.parameters.maximumPaletteDistance
+        )
+
+        #if DEBUG
+        Self.logColourCompatibilityCalibration(colourCompatibilityCalibration)
+        #endif
+
         let report = OptimisationReport(
             mergesApplied: allMerges,
             passesCompleted: passesCompleted,
@@ -314,7 +349,12 @@ nonisolated struct ColouringOptimiserEngine: ColouringOptimising {
             stopReason: stopReason,
             rejectionSummary: Self.aggregateRejectionSummaries(passSummaries),
             reasonCounts: Self.aggregateReasonCounts(passSummaries),
-            importanceScoring: importanceScoring
+            importanceScoring: importanceScoring,
+            mergeDecisionAudits: mergeDecisionAudits,
+            mergeDecisionStatistics: mergeDecisionStatistics,
+            colourCompatibilitySamples: colourCompatibilitySamples,
+            colourCompatibilityStatistics: colourCompatibilityStatistics,
+            colourCompatibilityCalibration: colourCompatibilityCalibration
         )
 
         return ColouringOptimisationResult(
@@ -637,6 +677,36 @@ nonisolated struct ColouringOptimiserEngine: ColouringOptimising {
             "merges rejected due to importance: \(stats.mergesRejectedDueToImportance)",
             "merges accepted despite high importance: \(stats.mergesAcceptedDespiteHighImportance)",
         ]
+        print(lines.joined(separator: "\n"))
+    }
+
+    /// Phase 3.6.C developer diagnostic — observation-only calibration summary.
+    private static func logColourCompatibilityCalibration(
+        _ report: ColourCompatibilityCalibrationReport
+    ) {
+        var lines = [
+            "=== Stage 3.6.C Colour Compatibility Calibration ===",
+            "maximumPaletteDistance: \(report.maximumPaletteDistance)",
+            String(
+                format: "average accepted compatibility: %.4f",
+                report.averageAcceptedCompatibility
+            ),
+            String(
+                format: "average rejected compatibility: %.4f",
+                report.averageRejectedCompatibility
+            ),
+            String(
+                format: "suggested threshold range (observation only): %.2f–%.2f",
+                report.suggestedThresholdRangeLower,
+                report.suggestedThresholdRangeUpper
+            ),
+            "clustered near zero: \(report.clusteredNearZero)",
+            "normalisation appears correct: \(report.normalisationAppearsCorrect)",
+            "observations:",
+        ]
+        for observation in report.observations {
+            lines.append("  • \(observation)")
+        }
         print(lines.joined(separator: "\n"))
     }
     #endif

@@ -443,6 +443,30 @@ final class GeneratorViewModel {
                         importanceLowestPenalty: report.importanceScoring.lowestImportancePenalty,
                         mergesRejectedDueToImportance: report.importanceScoring.mergesRejectedDueToImportance,
                         mergesAcceptedDespiteHighImportance: report.importanceScoring.mergesAcceptedDespiteHighImportance,
+                        mergeDecisionCandidatesAnalysed: report.mergeDecisionStatistics.totalCandidates,
+                        mergeDecisionAccepted: report.mergeDecisionStatistics.acceptedMerges,
+                        mergeDecisionRejected: report.mergeDecisionStatistics.rejectedMerges,
+                        mergeDecisionAcceptanceRate: report.mergeDecisionStatistics.acceptancePercentage,
+                        mergeDecisionAverageScore: report.mergeDecisionStatistics.averageScore,
+                        mergeDecisionAverageImportancePenalty: report.mergeDecisionStatistics.averageImportancePenalty,
+                        mergeDecisionAverageColourCompatibility: report.mergeDecisionStatistics.averageColourCompatibility,
+                        mergeDecisionAverageBoundaryScore: report.mergeDecisionStatistics.averageBoundaryScore,
+                        mergeDecisionAverageSizeScore: report.mergeDecisionStatistics.averageSizeScore,
+                        mergeDecisionRejectionBreakdown: report.mergeDecisionStatistics.rejectionBreakdown,
+                        colourCompatibilityAverageRGBDistance: report.colourCompatibilityStatistics.averageRGBDistance,
+                        colourCompatibilityMedianRGBDistance: report.colourCompatibilityStatistics.medianRGBDistance,
+                        colourCompatibilityAverage: report.colourCompatibilityStatistics.averageCompatibility,
+                        colourCompatibilityLowest: report.colourCompatibilityStatistics.lowestCompatibility,
+                        colourCompatibilityHighest: report.colourCompatibilityStatistics.highestCompatibility,
+                        colourCompatibilityAverageAccepted: report.colourCompatibilityStatistics.averageAcceptedCompatibility,
+                        colourCompatibilityAverageRejected: report.colourCompatibilityStatistics.averageRejectedCompatibility,
+                        colourCompatibilityHistogram: report.colourCompatibilityStatistics.histogram,
+                        colourCompatibilityCategories: report.colourCompatibilityStatistics.categoryCounts,
+                        colourCompatibilityCalibrationObservations: report.colourCompatibilityCalibration.observations,
+                        colourCompatibilitySuggestedThresholdLower: report.colourCompatibilityCalibration.suggestedThresholdRangeLower,
+                        colourCompatibilitySuggestedThresholdUpper: report.colourCompatibilityCalibration.suggestedThresholdRangeUpper,
+                        colourCompatibilityClusteredNearZero: report.colourCompatibilityCalibration.clusteredNearZero,
+                        colourCompatibilityNormalisationCorrect: report.colourCompatibilityCalibration.normalisationAppearsCorrect,
                         placementPrimaryCount: placement.placementReport.primaryCount,
                         placementFallbackCount: placement.placementReport.fallbackCount,
                         placementAverageQualityScore: placement.placementReport.averageQualityScore,
@@ -562,6 +586,8 @@ final class GeneratorViewModel {
         Regions: \(diagnostics.initialRegionCount) → \(diagnostics.finalRegionCount)
         Passes: \(diagnostics.optimisationPassCount) · Candidates: \(diagnostics.candidatesEvaluated) · Merged: \(diagnostics.candidatesMerged)
         Importance scoring: avg penalty \(String(format: "%.4f", diagnostics.importanceAveragePenalty)) · rejected \(diagnostics.mergesRejectedDueToImportance) · accepted high \(diagnostics.mergesAcceptedDespiteHighImportance)
+        Merge Decision Audit: analysed \(diagnostics.mergeDecisionCandidatesAnalysed) · accepted \(diagnostics.mergeDecisionAccepted) · rejected \(diagnostics.mergeDecisionRejected) · rate \(String(format: "%.1f%%", diagnostics.mergeDecisionAcceptanceRate))
+        Colour Compatibility: avg \(String(format: "%.3f", diagnostics.colourCompatibilityAverage)) · RGB Δ avg \(String(format: "%.1f", diagnostics.colourCompatibilityAverageRGBDistance)) med \(String(format: "%.1f", diagnostics.colourCompatibilityMedianRGBDistance)) · accepted avg \(String(format: "%.3f", diagnostics.colourCompatibilityAverageAccepted)) · rejected avg \(String(format: "%.3f", diagnostics.colourCompatibilityAverageRejected)) · near-zero \(diagnostics.colourCompatibilityClusteredNearZero)
         Palette: \(diagnostics.finalPaletteSize) · Labels: \(diagnostics.labelCount) · Export: \(GenerationDiagnostics.formatBytes(diagnostics.exportPackageByteCount))
         """
     }

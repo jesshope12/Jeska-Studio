@@ -120,6 +120,16 @@ nonisolated struct OptimisationReport: Sendable, Equatable {
     let reasonCounts: MergeQualityReasonCounts
     /// Phase 3.6.1 importance-aware scoring statistics (developer diagnostics).
     let importanceScoring: ImportanceScoringDiagnostics
+    /// Phase 3.6.B per-candidate merge decision audit trail (diagnostics only).
+    let mergeDecisionAudits: [MergeDecisionAudit]
+    /// Phase 3.6.B aggregated merge-decision statistics (diagnostics only).
+    let mergeDecisionStatistics: MergeDecisionStatistics
+    /// Phase 3.6.C per-candidate colour-compatibility analysis (diagnostics only).
+    let colourCompatibilitySamples: [ColourCompatibilitySample]
+    /// Phase 3.6.C aggregated colour-compatibility statistics (diagnostics only).
+    let colourCompatibilityStatistics: ColourCompatibilityStatistics
+    /// Phase 3.6.C observation-only calibration report (diagnostics only).
+    let colourCompatibilityCalibration: ColourCompatibilityCalibrationReport
 
     var numberOfMergesApplied: Int {
         mergesApplied.count
@@ -140,7 +150,12 @@ nonisolated struct OptimisationReport: Sendable, Equatable {
         stopReason: OptimisationStopReason = .maximumPassesReached,
         rejectionSummary: MergeRejectionSummary = .zero,
         reasonCounts: MergeQualityReasonCounts = .zero,
-        importanceScoring: ImportanceScoringDiagnostics = .empty
+        importanceScoring: ImportanceScoringDiagnostics = .empty,
+        mergeDecisionAudits: [MergeDecisionAudit] = [],
+        mergeDecisionStatistics: MergeDecisionStatistics = .empty,
+        colourCompatibilitySamples: [ColourCompatibilitySample] = [],
+        colourCompatibilityStatistics: ColourCompatibilityStatistics = .empty,
+        colourCompatibilityCalibration: ColourCompatibilityCalibrationReport = .empty
     ) {
         self.mergesApplied = mergesApplied
         self.passesCompleted = passesCompleted
@@ -151,6 +166,11 @@ nonisolated struct OptimisationReport: Sendable, Equatable {
         self.rejectionSummary = rejectionSummary
         self.reasonCounts = reasonCounts
         self.importanceScoring = importanceScoring
+        self.mergeDecisionAudits = mergeDecisionAudits
+        self.mergeDecisionStatistics = mergeDecisionStatistics
+        self.colourCompatibilitySamples = colourCompatibilitySamples
+        self.colourCompatibilityStatistics = colourCompatibilityStatistics
+        self.colourCompatibilityCalibration = colourCompatibilityCalibration
     }
 }
 

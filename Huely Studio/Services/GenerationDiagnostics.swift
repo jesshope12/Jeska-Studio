@@ -108,6 +108,36 @@ struct GenerationDiagnostics: Sendable, Equatable {
     let mergesRejectedDueToImportance: Int
     let mergesAcceptedDespiteHighImportance: Int
 
+    // MARK: - Merge Decision Audit (Phase 3.6.B)
+
+    let mergeDecisionCandidatesAnalysed: Int
+    let mergeDecisionAccepted: Int
+    let mergeDecisionRejected: Int
+    let mergeDecisionAcceptanceRate: Double
+    let mergeDecisionAverageScore: Double
+    let mergeDecisionAverageImportancePenalty: Double
+    let mergeDecisionAverageColourCompatibility: Double
+    let mergeDecisionAverageBoundaryScore: Double
+    let mergeDecisionAverageSizeScore: Double
+    let mergeDecisionRejectionBreakdown: [MergeDecisionRejectionBreakdownEntry]
+
+    // MARK: - Colour Compatibility Analysis (Phase 3.6.C)
+
+    let colourCompatibilityAverageRGBDistance: Double
+    let colourCompatibilityMedianRGBDistance: Double
+    let colourCompatibilityAverage: Double
+    let colourCompatibilityLowest: Double
+    let colourCompatibilityHighest: Double
+    let colourCompatibilityAverageAccepted: Double
+    let colourCompatibilityAverageRejected: Double
+    let colourCompatibilityHistogram: [ColourCompatibilityHistogramBand]
+    let colourCompatibilityCategories: [ColourCompatibilityCategoryCount]
+    let colourCompatibilityCalibrationObservations: [String]
+    let colourCompatibilitySuggestedThresholdLower: Double
+    let colourCompatibilitySuggestedThresholdUpper: Double
+    let colourCompatibilityClusteredNearZero: Bool
+    let colourCompatibilityNormalisationCorrect: Bool
+
     // MARK: - Number placement quality (Engine 4)
 
     let placementPrimaryCount: Int
