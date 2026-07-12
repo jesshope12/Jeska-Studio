@@ -112,7 +112,11 @@ final class GeneratorViewModel {
             difficultyBenchmarkSummary = DifficultyBenchmark.validate()
         }
         #if DEBUG
-        Self.runSegmentationVerificationIfNeeded()
+        // Never block MainActor with the full verification suite — Phase 4 made
+        // ColouringOptimisationVerification (Paintability / Noise Removal) much heavier.
+        Task.detached(priority: .utility) {
+            Self.runSegmentationVerificationIfNeeded()
+        }
         #endif
     }
 
@@ -124,6 +128,10 @@ final class GeneratorViewModel {
 
     func importArtwork(from url: URL) {
         clearErrorMessages()
+
+        #if DEBUG
+        print("[Import] File selected: \(url.lastPathComponent)")
+        #endif
 
         do {
             if PipelineProfiling.isEnabled {
@@ -138,10 +146,15 @@ final class GeneratorViewModel {
             }
 
             #if DEBUG
-            if let image = artwork?.cgImage {
-                let report = PipelineDiagnostics.trace(cgImage: image, colourCount: colourCount)
-                print(report.summary)
+            if let artwork {
+                print(
+                    "[Import] Image loaded: \(artwork.cgImage.width)×\(artwork.cgImage.height)"
+                )
             }
+            // Intentionally do NOT call PipelineDiagnostics.trace here.
+            // That DEBUG helper previously ran Engines 1–3 (including Phase 4
+            // Paintability Pipeline / Noise Removal) synchronously on MainActor
+            // during import, freezing the UI before generation could start.
             #endif
             scheduleQuantisation()
         } catch {
@@ -248,6 +261,9 @@ final class GeneratorViewModel {
                 // Wall-clock spans orchestration of Engines 1–6 + preview only.
                 let pipelineWallStartedAt = PipelineProfiler.now()
 
+                #if DEBUG
+                print("[Import] Quantisation started")
+                #endif
                 let input = ColourQuantisationInput(image: image, colourCount: colourCount)
                 let quantisationMeasured = try await PipelineProfiler.measureDetached {
                     try quantisationEngine.process(input)
@@ -261,6 +277,9 @@ final class GeneratorViewModel {
                 isQuantising = false
                 isSegmenting = true
 
+                #if DEBUG
+                print("[Import] Segmentation started")
+                #endif
                 let segmentationInput = SmartSegmentationInput(quantisationResult: quantisation)
                 let segmentationMeasured = try await PipelineProfiler.measureDetached {
                     try segmentationEngine.process(segmentationInput)
@@ -298,6 +317,9 @@ final class GeneratorViewModel {
                     parameters: optimisationParameters,
                     importanceCache: simplification.cache
                 )
+                #if DEBUG
+                print("[Import] Optimisation started")
+                #endif
                 let optimisationMeasured = try await PipelineProfiler.measureDetached {
                     try optimiserEngine.process(optimisationInput)
                 }
@@ -490,6 +512,20 @@ final class GeneratorViewModel {
                         colourCompatibilityPerceptualCategories: report.colourCompatibilityCalibration.perceptualSnapshot.categoryCounts,
                         colourCompatibilityLegacyHistogram: report.colourCompatibilityCalibration.legacySnapshot.histogram,
                         colourCompatibilityPerceptualHistogram: report.colourCompatibilityCalibration.perceptualSnapshot.histogram,
+                        paintabilityNoiseRemovalExecuted: report.paintabilityPipeline.noiseRemovalExecution.executed,
+                        paintabilityNoiseRemovalSeconds: report.paintabilityPipeline.noiseRemovalExecution.seconds,
+                        paintabilityNoiseCandidatesFound: report.paintabilityPipeline.noiseRemoval.candidatesFound,
+                        paintabilityNoiseMergesPerformed: report.paintabilityPipeline.noiseRemoval.mergesPerformed,
+                        paintabilityNoiseAverageRemovedSize: report.paintabilityPipeline.noiseRemoval.averageRemovedRegionSize,
+                        paintabilityNoiseLargestRemoved: report.paintabilityPipeline.noiseRemoval.largestRemovedRegion,
+                        paintabilityNoiseSmallestRemoved: report.paintabilityPipeline.noiseRemoval.smallestRemovedRegion,
+                        paintabilityShapeRecoveryExecuted: report.paintabilityPipeline.shapeRecovery.executed,
+                        paintabilityShapeRecoverySeconds: report.paintabilityPipeline.shapeRecovery.seconds,
+                        paintabilityPassExecuted: report.paintabilityPipeline.paintability.executed,
+                        paintabilityPassSeconds: report.paintabilityPipeline.paintability.seconds,
+                        paintabilityDifficultyAdjustmentExecuted: report.paintabilityPipeline.difficultyAdjustment.executed,
+                        paintabilityDifficultyAdjustmentSeconds: report.paintabilityPipeline.difficultyAdjustment.seconds,
+                        paintabilityPipelineTotalSeconds: report.paintabilityPipeline.totalSeconds,
                         placementPrimaryCount: placement.placementReport.primaryCount,
                         placementFallbackCount: placement.placementReport.fallbackCount,
                         placementAverageQualityScore: placement.placementReport.averageQualityScore,
@@ -611,12 +647,13 @@ final class GeneratorViewModel {
         Importance scoring: avg penalty \(String(format: "%.4f", diagnostics.importanceAveragePenalty)) · rejected \(diagnostics.mergesRejectedDueToImportance) · accepted high \(diagnostics.mergesAcceptedDespiteHighImportance)
         Merge Decision Audit: analysed \(diagnostics.mergeDecisionCandidatesAnalysed) · accepted \(diagnostics.mergeDecisionAccepted) · rejected \(diagnostics.mergeDecisionRejected) · rate \(String(format: "%.1f%%", diagnostics.mergeDecisionAcceptanceRate))
         Colour Compatibility: \(diagnostics.colourCompatibilityStrategy.displayName) · avg \(String(format: "%.3f", diagnostics.colourCompatibilityAverage)) · RGB Δ avg \(String(format: "%.1f", diagnostics.colourCompatibilityAverageRGBDistance)) · legacy avg \(String(format: "%.3f", diagnostics.colourCompatibilityLegacyAverage)) · perceptual avg \(String(format: "%.3f", diagnostics.colourCompatibilityPerceptualAverage))
+        Paintability Pipeline: noise \(diagnostics.paintabilityNoiseRemovalExecuted ? "✓" : "–") \(GenerationDiagnostics.formatSeconds(diagnostics.paintabilityNoiseRemovalSeconds)) · candidates \(diagnostics.paintabilityNoiseCandidatesFound) · merges \(diagnostics.paintabilityNoiseMergesPerformed) · shape \(diagnostics.paintabilityShapeRecoveryExecuted ? "✓" : "–") \(GenerationDiagnostics.formatSeconds(diagnostics.paintabilityShapeRecoverySeconds)) · paint \(diagnostics.paintabilityPassExecuted ? "✓" : "–") \(GenerationDiagnostics.formatSeconds(diagnostics.paintabilityPassSeconds)) · difficulty \(diagnostics.paintabilityDifficultyAdjustmentExecuted ? "✓" : "–") \(GenerationDiagnostics.formatSeconds(diagnostics.paintabilityDifficultyAdjustmentSeconds)) · total \(GenerationDiagnostics.formatSeconds(diagnostics.paintabilityPipelineTotalSeconds))
         Palette: \(diagnostics.finalPaletteSize) · Labels: \(diagnostics.labelCount) · Export: \(GenerationDiagnostics.formatBytes(diagnostics.exportPackageByteCount))
         """
     }
 
     #if DEBUG
-    private static func runSegmentationVerificationIfNeeded() {
+    nonisolated private static func runSegmentationVerificationIfNeeded() {
         do {
             try SmartSegmentationVerification.run()
             try ColouringOptimisationVerification.run()

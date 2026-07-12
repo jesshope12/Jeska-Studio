@@ -36,13 +36,12 @@ nonisolated enum ColouringOptimisationError: LocalizedError {
 nonisolated protocol ColouringOptimising: GeneratorEngine
 where Input == ColouringOptimisationInput, Output == ColouringOptimisationResult {}
 
-/// Stage 7 — multi-pass optimisation orchestration for Engine 3.
+/// Stage 7 — Engine 3 orchestration.
 ///
-/// Coordinates existing Stage 2–6 modules without duplicating their logic:
-/// enrich → build candidates → score → accept → merge (`RegionMergeEngine`) →
-/// rebuild, recording pass statistics and repeating until a stopping condition
-/// is met. Engine 2 output is never mutated; each pass produces a brand-new
-/// `SmartSegmentationResult`.
+/// Runs the existing multi-pass merge optimisation, then hands the resulting
+/// `OptimisationReport` to `PaintabilityPipeline` for Phase 4 pass sequencing.
+/// Paintability passes are currently identity transforms; merge behaviour is
+/// unchanged.
 nonisolated struct ColouringOptimiserEngine: ColouringOptimising {
     func process(_ input: ColouringOptimisationInput) throws -> ColouringOptimisationResult {
         try validate(input)
@@ -358,16 +357,41 @@ nonisolated struct ColouringOptimiserEngine: ColouringOptimising {
             colourCompatibilityCalibration: colourCompatibilityCalibration
         )
 
+        // Phase 4 — paintability pipeline (Noise Removal active from 4.1).
+        let pipelineState = try PaintabilityPipeline.run(
+            state: PaintabilityPipelineState(
+                segmentation: current,
+                report: report,
+                parameters: input.parameters,
+                importanceCache: importanceCache
+            )
+        )
+
+        let finalQuality = makeQualityReport(
+            segmentation: SmartSegmentationResult(
+                labelMap: pipelineState.labelMap,
+                regions: pipelineState.regions,
+                regionCount: pipelineState.regionCount,
+                adjacencyGraph: pipelineState.adjacencyGraph,
+                palette: pipelineState.palette,
+                quantisedImage: pipelineState.quantisedImage,
+                statistics: pipelineState.statistics
+            ),
+            mergesApplied: pipelineState.report.numberOfMergesApplied
+                + pipelineState.report.paintabilityPipeline.noiseRemoval.mergesPerformed,
+            parameters: input.parameters
+        )
+
         return ColouringOptimisationResult(
-            labelMap: current.labelMap,
-            regions: current.regions,
-            regionCount: current.regionCount,
-            adjacencyGraph: current.adjacencyGraph,
-            palette: current.palette,
-            quantisedImage: current.quantisedImage,
-            statistics: current.statistics,
-            optimisationReport: report,
-            qualityReport: currentQuality
+            labelMap: pipelineState.labelMap,
+            regions: pipelineState.regions,
+            regionCount: pipelineState.regionCount,
+            adjacencyGraph: pipelineState.adjacencyGraph,
+            palette: pipelineState.palette,
+            quantisedImage: pipelineState.quantisedImage,
+            statistics: pipelineState.statistics,
+            optimisationReport: pipelineState.report,
+            qualityReport: finalQuality
         )
     }
 

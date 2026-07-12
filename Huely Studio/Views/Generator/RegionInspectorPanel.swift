@@ -105,6 +105,41 @@ struct RegionInspectorPanel: View {
                 }
             }
 
+            if snapshot.removedByNoiseRemoval
+                || snapshot.noiseRemovalMergeTargetID != nil
+                || !snapshot.absorbedNoiseRegionIDs.isEmpty
+            {
+                section("Noise Removal") {
+                    if snapshot.removedByNoiseRemoval {
+                        row("Status", "Removed by Noise Removal")
+                    }
+                    if let target = snapshot.noiseRemovalMergeTargetID {
+                        row("Merge target", "#\(target)")
+                    }
+                    if let reason = snapshot.noiseRemovalReason {
+                        row("Reason", reason)
+                    }
+                    if let compatibility = snapshot.noiseRemovalColourCompatibility {
+                        row(
+                            "Colour compatibility",
+                            String(format: "%.4f", compatibility)
+                        )
+                    }
+                    if let importance = snapshot.noiseRemovalVisualImportance {
+                        row(
+                            "Visual importance",
+                            String(format: "%.3f", importance)
+                        )
+                    }
+                    if !snapshot.absorbedNoiseRegionIDs.isEmpty {
+                        row(
+                            "Absorbed noise",
+                            snapshot.absorbedNoiseRegionIDs.map(String.init).joined(separator: ", ")
+                        )
+                    }
+                }
+            }
+
             if snapshot.mergePass != nil
                 || snapshot.mergeScore != nil
                 || snapshot.parentRegionID != nil
@@ -352,7 +387,13 @@ struct RegionInspectorPanel: View {
                     brightnessDifference: 0,
                     normalisedCompatibility: 1.0
                 ),
-            ]
+            ],
+            removedByNoiseRemoval: false,
+            noiseRemovalMergeTargetID: nil,
+            noiseRemovalReason: nil,
+            noiseRemovalColourCompatibility: nil,
+            noiseRemovalVisualImportance: 0.784,
+            absorbedNoiseRegionIDs: [91, 94]
         ),
         options: .constant(.default)
     )

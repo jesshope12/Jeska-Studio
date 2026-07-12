@@ -130,6 +130,8 @@ nonisolated struct OptimisationReport: Sendable, Equatable {
     let colourCompatibilityStatistics: ColourCompatibilityStatistics
     /// Phase 3.6.C observation-only calibration report (diagnostics only).
     let colourCompatibilityCalibration: ColourCompatibilityCalibrationReport
+    /// Phase 4.0 paintability pipeline execution diagnostics (identity passes).
+    let paintabilityPipeline: PaintabilityPipelineReport
 
     var numberOfMergesApplied: Int {
         mergesApplied.count
@@ -155,7 +157,8 @@ nonisolated struct OptimisationReport: Sendable, Equatable {
         mergeDecisionStatistics: MergeDecisionStatistics = .empty,
         colourCompatibilitySamples: [ColourCompatibilitySample] = [],
         colourCompatibilityStatistics: ColourCompatibilityStatistics = .empty,
-        colourCompatibilityCalibration: ColourCompatibilityCalibrationReport = .empty
+        colourCompatibilityCalibration: ColourCompatibilityCalibrationReport = .empty,
+        paintabilityPipeline: PaintabilityPipelineReport = .empty
     ) {
         self.mergesApplied = mergesApplied
         self.passesCompleted = passesCompleted
@@ -171,6 +174,93 @@ nonisolated struct OptimisationReport: Sendable, Equatable {
         self.colourCompatibilitySamples = colourCompatibilitySamples
         self.colourCompatibilityStatistics = colourCompatibilityStatistics
         self.colourCompatibilityCalibration = colourCompatibilityCalibration
+        self.paintabilityPipeline = paintabilityPipeline
+    }
+
+    /// Returns a copy with only the paintability-pipeline diagnostics replaced.
+    func replacingPaintabilityPipeline(
+        _ paintabilityPipeline: PaintabilityPipelineReport
+    ) -> OptimisationReport {
+        OptimisationReport(
+            mergesApplied: mergesApplied,
+            passesCompleted: passesCompleted,
+            regionsBefore: regionsBefore,
+            regionsAfter: regionsAfter,
+            passSummaries: passSummaries,
+            stopReason: stopReason,
+            rejectionSummary: rejectionSummary,
+            reasonCounts: reasonCounts,
+            importanceScoring: importanceScoring,
+            mergeDecisionAudits: mergeDecisionAudits,
+            mergeDecisionStatistics: mergeDecisionStatistics,
+            colourCompatibilitySamples: colourCompatibilitySamples,
+            colourCompatibilityStatistics: colourCompatibilityStatistics,
+            colourCompatibilityCalibration: colourCompatibilityCalibration,
+            paintabilityPipeline: paintabilityPipeline
+        )
+    }
+
+    /// Appends Phase 4.1 noise-removal merges and updates `regionsAfter`.
+    func appendingNoiseRemoval(
+        decisions: [MergeDecision],
+        regionsAfter: Int
+    ) -> OptimisationReport {
+        OptimisationReport(
+            mergesApplied: mergesApplied + decisions,
+            passesCompleted: passesCompleted,
+            regionsBefore: regionsBefore,
+            regionsAfter: regionsAfter,
+            passSummaries: passSummaries,
+            stopReason: stopReason,
+            rejectionSummary: rejectionSummary,
+            reasonCounts: reasonCounts,
+            importanceScoring: importanceScoring,
+            mergeDecisionAudits: mergeDecisionAudits,
+            mergeDecisionStatistics: mergeDecisionStatistics,
+            colourCompatibilitySamples: colourCompatibilitySamples,
+            colourCompatibilityStatistics: colourCompatibilityStatistics,
+            colourCompatibilityCalibration: colourCompatibilityCalibration,
+            paintabilityPipeline: paintabilityPipeline
+        )
+    }
+
+    /// Updates final region count after paintability geometry changes.
+    func updatingRegionsAfter(_ regionsAfter: Int) -> OptimisationReport {
+        OptimisationReport(
+            mergesApplied: mergesApplied,
+            passesCompleted: passesCompleted,
+            regionsBefore: regionsBefore,
+            regionsAfter: regionsAfter,
+            passSummaries: passSummaries,
+            stopReason: stopReason,
+            rejectionSummary: rejectionSummary,
+            reasonCounts: reasonCounts,
+            importanceScoring: importanceScoring,
+            mergeDecisionAudits: mergeDecisionAudits,
+            mergeDecisionStatistics: mergeDecisionStatistics,
+            colourCompatibilitySamples: colourCompatibilitySamples,
+            colourCompatibilityStatistics: colourCompatibilityStatistics,
+            colourCompatibilityCalibration: colourCompatibilityCalibration,
+            paintabilityPipeline: paintabilityPipeline
+        )
+    }
+
+    /// Merge / scoring content equality, ignoring paintability pipeline timings.
+    func hasIdenticalOptimisationContent(to other: OptimisationReport) -> Bool {
+        mergesApplied == other.mergesApplied
+            && passesCompleted == other.passesCompleted
+            && regionsBefore == other.regionsBefore
+            && regionsAfter == other.regionsAfter
+            && passSummaries == other.passSummaries
+            && stopReason == other.stopReason
+            && rejectionSummary == other.rejectionSummary
+            && reasonCounts == other.reasonCounts
+            && importanceScoring == other.importanceScoring
+            && mergeDecisionAudits == other.mergeDecisionAudits
+            && mergeDecisionStatistics == other.mergeDecisionStatistics
+            && colourCompatibilitySamples == other.colourCompatibilitySamples
+            && colourCompatibilityStatistics == other.colourCompatibilityStatistics
+            && colourCompatibilityCalibration == other.colourCompatibilityCalibration
     }
 }
 

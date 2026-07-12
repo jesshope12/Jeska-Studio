@@ -408,6 +408,53 @@ struct GenerationDiagnosticsPanel: View {
                 }
             }
 
+            section("Paintability Pipeline") {
+                paintabilityPassRows(
+                    title: "Noise Removal",
+                    executed: diagnostics.paintabilityNoiseRemovalExecuted,
+                    seconds: diagnostics.paintabilityNoiseRemovalSeconds
+                )
+                row("Noise candidates found", "\(diagnostics.paintabilityNoiseCandidatesFound)")
+                row("Noise merges performed", "\(diagnostics.paintabilityNoiseMergesPerformed)")
+                row(
+                    "Avg removed region size",
+                    diagnostics.paintabilityNoiseMergesPerformed > 0
+                        ? String(format: "%.1f px", diagnostics.paintabilityNoiseAverageRemovedSize)
+                        : "—"
+                )
+                row(
+                    "Largest removed region",
+                    diagnostics.paintabilityNoiseMergesPerformed > 0
+                        ? "\(diagnostics.paintabilityNoiseLargestRemoved) px"
+                        : "—"
+                )
+                row(
+                    "Smallest removed region",
+                    diagnostics.paintabilityNoiseMergesPerformed > 0
+                        ? "\(diagnostics.paintabilityNoiseSmallestRemoved) px"
+                        : "—"
+                )
+                paintabilityPassRows(
+                    title: "Shape Recovery",
+                    executed: diagnostics.paintabilityShapeRecoveryExecuted,
+                    seconds: diagnostics.paintabilityShapeRecoverySeconds
+                )
+                paintabilityPassRows(
+                    title: "Paintability",
+                    executed: diagnostics.paintabilityPassExecuted,
+                    seconds: diagnostics.paintabilityPassSeconds
+                )
+                paintabilityPassRows(
+                    title: "Difficulty Adjustment",
+                    executed: diagnostics.paintabilityDifficultyAdjustmentExecuted,
+                    seconds: diagnostics.paintabilityDifficultyAdjustmentSeconds
+                )
+                row(
+                    "Total Pipeline Time",
+                    GenerationDiagnostics.formatSeconds(diagnostics.paintabilityPipelineTotalSeconds)
+                )
+            }
+
             section("Number Placement Quality") {
                 row(
                     "Primary / fallback",
@@ -600,6 +647,24 @@ struct GenerationDiagnosticsPanel: View {
             content()
         }
         .padding(.vertical, 2)
+    }
+
+    @ViewBuilder
+    private func paintabilityPassRows(
+        title: String,
+        executed: Bool,
+        seconds: TimeInterval
+    ) -> some View {
+        Text(title)
+            .font(Typography.caption)
+            .foregroundStyle(Theme.Colors.subtleText)
+            .padding(.top, 2)
+        Text(executed ? "Executed" : "Not executed")
+            .font(Typography.caption)
+            .monospacedDigit()
+        Text(GenerationDiagnostics.formatSeconds(seconds))
+            .font(Typography.caption)
+            .monospacedDigit()
     }
 
     private func row(_ label: String, _ value: String) -> some View {
@@ -811,6 +876,20 @@ struct GenerationDiagnosticsPanel: View {
             ColourCompatibilityHistogramBand(lowerBound: 0.10, upperBound: 0.20, totalCount: 1800, acceptedCount: 0, rejectedCount: 1800),
             ColourCompatibilityHistogramBand(lowerBound: 0.00, upperBound: 0.10, totalCount: 5000, acceptedCount: 0, rejectedCount: 5000),
         ],
+        paintabilityNoiseRemovalExecuted: true,
+        paintabilityNoiseRemovalSeconds: 0.001,
+        paintabilityNoiseCandidatesFound: 48,
+        paintabilityNoiseMergesPerformed: 36,
+        paintabilityNoiseAverageRemovedSize: 3.2,
+        paintabilityNoiseLargestRemoved: 12,
+        paintabilityNoiseSmallestRemoved: 1,
+        paintabilityShapeRecoveryExecuted: true,
+        paintabilityShapeRecoverySeconds: 0.001,
+        paintabilityPassExecuted: true,
+        paintabilityPassSeconds: 0.001,
+        paintabilityDifficultyAdjustmentExecuted: true,
+        paintabilityDifficultyAdjustmentSeconds: 0.001,
+        paintabilityPipelineTotalSeconds: 0.004,
         placementPrimaryCount: 720,
         placementFallbackCount: 140,
         placementAverageQualityScore: 0.812,
@@ -952,6 +1031,20 @@ struct GenerationDiagnosticsPanel: View {
                     colourCompatibilityPerceptualCategories: ColourCompatibilityStatistics.empty.categoryCounts,
                     colourCompatibilityLegacyHistogram: ColourCompatibilityStatistics.empty.histogram,
                     colourCompatibilityPerceptualHistogram: ColourCompatibilityStatistics.empty.histogram,
+                    paintabilityNoiseRemovalExecuted: true,
+                    paintabilityNoiseRemovalSeconds: 0.001,
+                    paintabilityNoiseCandidatesFound: 22,
+                    paintabilityNoiseMergesPerformed: 18,
+                    paintabilityNoiseAverageRemovedSize: 2.8,
+                    paintabilityNoiseLargestRemoved: 8,
+                    paintabilityNoiseSmallestRemoved: 1,
+                    paintabilityShapeRecoveryExecuted: true,
+                    paintabilityShapeRecoverySeconds: 0.001,
+                    paintabilityPassExecuted: true,
+                    paintabilityPassSeconds: 0.001,
+                    paintabilityDifficultyAdjustmentExecuted: true,
+                    paintabilityDifficultyAdjustmentSeconds: 0.001,
+                    paintabilityPipelineTotalSeconds: 0.004,
                     placementPrimaryCount: 430,
                     placementFallbackCount: 90,
                     placementAverageQualityScore: 0.790,

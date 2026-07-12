@@ -88,6 +88,8 @@ nonisolated enum ColouringOptimisationVerification {
         try MergeDecisionVerification.run()
         // Phase 3.6.C — colour compatibility analysis (diagnostics only)
         try ColourCompatibilityVerification.run()
+        // Phase 4.0 / 4.1 — paintability pipeline + noise removal
+        try PaintabilityPipelineVerification.run()
     }
 
     private static func verifyDifficultyPresetOrdering() throws {
@@ -2564,9 +2566,11 @@ nonisolated enum ColouringOptimisationVerification {
             }
         }
 
-        guard report.numberOfMergesApplied == (report.regionsBefore - report.regionsAfter) else {
+        let noiseMerges = report.paintabilityPipeline.noiseRemoval.mergesPerformed
+        let totalMerges = report.numberOfMergesApplied + noiseMerges
+        guard totalMerges == (report.regionsBefore - report.regionsAfter) else {
             throw VerificationError.regionCountMergeMismatch(
-                merges: report.numberOfMergesApplied,
+                merges: totalMerges,
                 reduction: report.regionsBefore - report.regionsAfter
             )
         }
@@ -2622,6 +2626,7 @@ nonisolated enum ColouringOptimisationVerification {
 
         let report = result.optimisationReport
         let summaryMerges = report.passSummaries.reduce(0) { $0 + $1.mergesApplied }
+        let noiseMerges = report.paintabilityPipeline.noiseRemoval.mergesPerformed
 
         guard report.passesCompleted == report.passSummaries.count,
               report.numberOfMergesApplied == summaryMerges,
@@ -2629,7 +2634,8 @@ nonisolated enum ColouringOptimisationVerification {
               report.regionsBefore == segmentation.regionCount,
               report.regionsAfter == result.regionCount,
               result.qualityReport.regionCount == result.regionCount,
-              result.qualityReport.numberOfMergesApplied == report.numberOfMergesApplied
+              result.qualityReport.numberOfMergesApplied
+                == report.numberOfMergesApplied + noiseMerges
         else {
             throw VerificationError.optimisationReportInconsistent
         }

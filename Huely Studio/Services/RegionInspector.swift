@@ -92,6 +92,14 @@ struct RegionInspectorSnapshot: Equatable, Sendable, Identifiable {
     let neighbourConsistency: Double?
     /// Phase 3.6.B merge candidates involving this region (developer diagnostics).
     let mergeCandidates: [RegionMergeCandidateInspection]
+    /// Phase 4.1 noise-removal info when this region was absorbed as noise.
+    let removedByNoiseRemoval: Bool
+    let noiseRemovalMergeTargetID: UInt32?
+    let noiseRemovalReason: String?
+    let noiseRemovalColourCompatibility: Double?
+    let noiseRemovalVisualImportance: Double?
+    /// Noise regions absorbed into this survivor (Phase 4.1).
+    let absorbedNoiseRegionIDs: [UInt32]
 
     var id: UInt32 { regionID }
 }
@@ -115,6 +123,9 @@ enum RegionInspectorSnapshotBuilder {
         let mergeCandidates = optimisationReport.map {
             Self.mergeCandidates(for: regionID, in: $0)
         } ?? []
+        let noiseInfo = optimisationReport.map {
+            Self.noiseRemovalInfo(for: regionID, in: $0)
+        }
 
         return RegionInspectorSnapshot(
             regionID: regionID,
@@ -138,8 +149,41 @@ enum RegionInspectorSnapshotBuilder {
             regionSizeScore: importance?.regionSizeScore,
             shapeStability: importance?.shapeStability,
             neighbourConsistency: importance?.neighbourConsistency,
-            mergeCandidates: mergeCandidates
+            mergeCandidates: mergeCandidates,
+            removedByNoiseRemoval: noiseInfo?.removed ?? false,
+            noiseRemovalMergeTargetID: noiseInfo?.mergeTargetID,
+            noiseRemovalReason: noiseInfo?.reason,
+            noiseRemovalColourCompatibility: noiseInfo?.colourCompatibility,
+            noiseRemovalVisualImportance: noiseInfo?.visualImportance
+                ?? importance?.visualImportance,
+            absorbedNoiseRegionIDs: noiseInfo?.absorbedNoiseIDs ?? []
         )
+    }
+
+    private static func noiseRemovalInfo(
+        for regionID: UInt32,
+        in report: OptimisationReport
+    ) -> (
+        removed: Bool,
+        mergeTargetID: UInt32?,
+        reason: String?,
+        colourCompatibility: Double?,
+        visualImportance: Double?,
+        absorbedNoiseIDs: [UInt32]
+    ) {
+        let noise = report.paintabilityPipeline.noiseRemoval
+        if let record = noise.record(forRemovedRegionID: regionID) {
+            return (
+                true,
+                record.mergeTargetID,
+                record.reason.description,
+                record.colourCompatibility,
+                record.visualImportance,
+                []
+            )
+        }
+        let absorbed = noise.recordsAbsorbing(into: regionID).map(\.removedRegionID).sorted()
+        return (false, nil, nil, nil, nil, absorbed)
     }
 
     /// All audited merge candidates that involve `regionID`, ordered by score.
