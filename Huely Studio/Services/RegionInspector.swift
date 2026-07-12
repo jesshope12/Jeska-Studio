@@ -116,6 +116,14 @@ struct RegionInspectorSnapshot: Equatable, Sendable, Identifiable {
     let textureSimplificationVisualImportance: Double?
     /// Texture fragments absorbed into this survivor (Phase 5.1).
     let absorbedTextureRegionIDs: [UInt32]
+    /// Phase 5.2 paintability-grouping info when this region was absorbed.
+    let groupedByPaintability: Bool
+    let paintabilityGroupingMergeTargetID: UInt32?
+    let paintabilityGroupingReason: String?
+    let paintabilityGroupingColourCompatibility: Double?
+    let paintabilityGroupingVisualImportance: Double?
+    /// Fragments grouped into this survivor (Phase 5.2).
+    let absorbedPaintabilityGroupedRegionIDs: [UInt32]
 
     var id: UInt32 { regionID }
 }
@@ -148,6 +156,9 @@ enum RegionInspectorSnapshotBuilder {
         }
         let textureInfo = segmentationPipeline.map {
             Self.textureSimplificationInfo(for: regionID, in: $0)
+        }
+        let groupingInfo = segmentationPipeline.map {
+            Self.paintabilityGroupingInfo(for: regionID, in: $0)
         }
 
         return RegionInspectorSnapshot(
@@ -193,7 +204,14 @@ enum RegionInspectorSnapshotBuilder {
             textureSimplificationColourCompatibility: textureInfo?.colourCompatibility,
             textureSimplificationVisualImportance: textureInfo?.visualImportance
                 ?? importance?.visualImportance,
-            absorbedTextureRegionIDs: textureInfo?.absorbedIDs ?? []
+            absorbedTextureRegionIDs: textureInfo?.absorbedIDs ?? [],
+            groupedByPaintability: groupingInfo?.grouped ?? false,
+            paintabilityGroupingMergeTargetID: groupingInfo?.mergeTargetID,
+            paintabilityGroupingReason: groupingInfo?.reason,
+            paintabilityGroupingColourCompatibility: groupingInfo?.colourCompatibility,
+            paintabilityGroupingVisualImportance: groupingInfo?.visualImportance
+                ?? importance?.visualImportance,
+            absorbedPaintabilityGroupedRegionIDs: groupingInfo?.absorbedIDs ?? []
         )
     }
 
@@ -272,6 +290,32 @@ enum RegionInspectorSnapshotBuilder {
             )
         }
         let absorbed = texture.recordsAbsorbing(into: regionID).map(\.removedRegionID).sorted()
+        return (false, nil, nil, nil, nil, absorbed)
+    }
+
+    private static func paintabilityGroupingInfo(
+        for regionID: UInt32,
+        in report: PaintabilitySegmentationPipelineReport
+    ) -> (
+        grouped: Bool,
+        mergeTargetID: UInt32?,
+        reason: String?,
+        colourCompatibility: Double?,
+        visualImportance: Double?,
+        absorbedIDs: [UInt32]
+    ) {
+        let grouping = report.paintabilityGroupingReport
+        if let record = grouping.record(forRemovedRegionID: regionID) {
+            return (
+                true,
+                record.mergeTargetID,
+                record.reason.description,
+                record.colourCompatibility,
+                record.visualImportance,
+                []
+            )
+        }
+        let absorbed = grouping.recordsAbsorbing(into: regionID).map(\.removedRegionID).sorted()
         return (false, nil, nil, nil, nil, absorbed)
     }
 

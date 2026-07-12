@@ -16,6 +16,13 @@ nonisolated struct DifficultyAdjustmentPass: PaintabilityOptimisationPass {
     var displayName: String { "Difficulty Adjustment" }
 
     func process(_ state: PaintabilityPipelineState) throws -> PaintabilityPipelineState {
-        state
+        #if DEBUG
+        HangTrace.begin(.difficultyAdjustment, detail: "regions=\(state.regionCount)")
+        #endif
+        let result = state
+        #if DEBUG
+        HangTrace.end(.difficultyAdjustment, detail: "identity")
+        #endif
+        return result
     }
 }

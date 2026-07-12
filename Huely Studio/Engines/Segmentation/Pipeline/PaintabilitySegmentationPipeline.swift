@@ -63,6 +63,8 @@ nonisolated struct PaintabilitySegmentationPipelineReport: Sendable, Equatable {
     let totalSeconds: TimeInterval
     /// Phase 5.1 texture-simplification metrics (empty when no removals / not run).
     let textureSimplificationReport: TextureSimplificationReport
+    /// Phase 5.2 paintability-grouping metrics (empty when no groups / not run).
+    let paintabilityGroupingReport: PaintabilityGroupingReport
 
     static let empty = PaintabilitySegmentationPipelineReport(
         executions: PaintabilitySegmentationStage.allCases.map { stage in
@@ -74,7 +76,8 @@ nonisolated struct PaintabilitySegmentationPipelineReport: Sendable, Equatable {
             )
         },
         totalSeconds: 0,
-        textureSimplificationReport: .empty
+        textureSimplificationReport: .empty,
+        paintabilityGroupingReport: .empty
     )
 
     var textureSimplification: PaintabilitySegmentationPassExecution {
@@ -112,7 +115,19 @@ nonisolated struct PaintabilitySegmentationPipelineReport: Sendable, Equatable {
         PaintabilitySegmentationPipelineReport(
             executions: executions,
             totalSeconds: totalSeconds,
-            textureSimplificationReport: textureSimplificationReport
+            textureSimplificationReport: textureSimplificationReport,
+            paintabilityGroupingReport: paintabilityGroupingReport
+        )
+    }
+
+    func replacingPaintabilityGrouping(
+        _ paintabilityGroupingReport: PaintabilityGroupingReport
+    ) -> PaintabilitySegmentationPipelineReport {
+        PaintabilitySegmentationPipelineReport(
+            executions: executions,
+            totalSeconds: totalSeconds,
+            textureSimplificationReport: textureSimplificationReport,
+            paintabilityGroupingReport: paintabilityGroupingReport
         )
     }
 }
@@ -120,13 +135,15 @@ nonisolated struct PaintabilitySegmentationPipelineReport: Sendable, Equatable {
 /// Phase 5 — owns paintability-aware segmentation pass execution order.
 ///
 /// Runs Texture Simplification → Paintability Grouping → Silhouette Protection
-/// exactly once each. Phase 5.1 activates Texture Simplification; later passes
-/// remain identity transforms. Region-graph generation stays outside this pipeline.
+/// exactly once each. Phase 5.1–5.2 activate behavioural passes; silhouette
+/// protection remains an identity transform until a later phase.
+/// Region-graph generation stays outside this pipeline.
 nonisolated enum PaintabilitySegmentationPipeline {
     /// Executes every segmentation pass once in deterministic order.
     static func run(state: PaintabilitySegmentationState) throws -> PaintabilitySegmentationState {
         #if DEBUG
         print("[Import] Segmentation Pipeline started")
+        HangTrace.progress("PaintabilitySegmentationPipeline.run start")
         #endif
         let passes: [(PaintabilitySegmentationStage, any PaintabilitySegmentationPass)] = [
             (.textureSimplification, TextureSimplificationPass()),
@@ -140,6 +157,7 @@ nonisolated enum PaintabilitySegmentationPipeline {
         var executions: [PaintabilitySegmentationPassExecution] = []
         executions.reserveCapacity(passes.count)
         var textureReport = TextureSimplificationReport.empty
+        var groupingReport = PaintabilityGroupingReport.empty
 
         for (stage, pass) in passes {
             let measured = try PipelineProfiler.measure {
@@ -150,6 +168,15 @@ nonisolated enum PaintabilitySegmentationPipeline {
             if stage == .textureSimplification {
                 let produced = current.report.textureSimplificationReport
                 textureReport = TextureSimplificationReport.make(
+                    candidatesFound: produced.candidatesFound,
+                    records: produced.records,
+                    executionSeconds: measured.seconds
+                )
+            }
+
+            if stage == .paintabilityGrouping {
+                let produced = current.report.paintabilityGroupingReport
+                groupingReport = PaintabilityGroupingReport.make(
                     candidatesFound: produced.candidatesFound,
                     records: produced.records,
                     executionSeconds: measured.seconds
@@ -170,7 +197,8 @@ nonisolated enum PaintabilitySegmentationPipeline {
         current.report = PaintabilitySegmentationPipelineReport(
             executions: executions,
             totalSeconds: totalSeconds,
-            textureSimplificationReport: textureReport
+            textureSimplificationReport: textureReport,
+            paintabilityGroupingReport: groupingReport
         )
         return current
     }

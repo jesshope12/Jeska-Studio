@@ -10,10 +10,11 @@ import Foundation
 
 #if DEBUG
 
-/// Phase 5.0 / 5.1 verification for the paintability segmentation pipeline.
+/// Phase 5.0–5.2 verification for the paintability segmentation pipeline.
 ///
-/// Confirms pass execution order. Texture Simplification behavioural checks live
-/// in `TextureSimplificationVerification`. Remaining passes stay identity transforms.
+/// Confirms pass execution order. Texture Simplification and Paintability
+/// Grouping behavioural checks live in their dedicated verification suites.
+/// Silhouette Protection remains an identity transform until a later phase.
 nonisolated enum SegmentationPipelineVerification {
     enum VerificationError: Error, CustomStringConvertible {
         case passDidNotExecute(stage: PaintabilitySegmentationStage)
@@ -55,6 +56,7 @@ nonisolated enum SegmentationPipelineVerification {
         try verifyTotalEqualsSumOfPassTimes()
         try verifyEngineRunsPipeline()
         try TextureSimplificationVerification.run()
+        try PaintabilityGroupingVerification.run()
     }
 
     // MARK: - Suite
@@ -100,7 +102,6 @@ nonisolated enum SegmentationPipelineVerification {
     private static func verifyIdentityPassesDoNotMutate() throws {
         let state = try makeSampleState()
         let identityPasses: [(PaintabilitySegmentationStage, any PaintabilitySegmentationPass)] = [
-            (.paintabilityGrouping, PaintabilityGroupingPass()),
             (.silhouetteProtection, SilhouetteProtectionPass()),
         ]
 
@@ -125,6 +126,8 @@ nonisolated enum SegmentationPipelineVerification {
               first.regions.map(\.id) == second.regions.map(\.id),
               first.report.textureSimplificationReport.records
                 == second.report.textureSimplificationReport.records,
+              first.report.paintabilityGroupingReport.records
+                == second.report.paintabilityGroupingReport.records,
               first.report.executions.map(\.stage) == second.report.executions.map(\.stage)
         else {
             throw VerificationError.nonDeterministicPipeline

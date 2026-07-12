@@ -23,6 +23,13 @@ nonisolated enum RegionGraphBuilder {
         from labelMap: RegionLabelMap,
         sourceResult: SmartSegmentationResult
     ) throws -> SmartSegmentationResult {
+        #if DEBUG
+        HangTrace.noteRegionGraphRebuild(caller: "RegionGraphBuilder.rebuild")
+        HangTrace.enter(
+            "RegionGraphBuilder.rebuild",
+            detail: "\(labelMap.width)×\(labelMap.height) sourceRegions=\(sourceResult.regionCount)"
+        )
+        #endif
         guard labelMap.labels.count == labelMap.width * labelMap.height else {
             throw ColouringOptimisationError.dimensionMismatch
         }
@@ -42,6 +49,14 @@ nonisolated enum RegionGraphBuilder {
                 accumulator.addPixel(x: x, y: y)
                 accumulators[label] = accumulator
             }
+            #if DEBUG
+            HangTrace.loopTick(
+                "RegionGraphBuilder.scanRows",
+                index: y + 1,
+                total: labelMap.height,
+                interval: max(labelMap.height / 4, 1)
+            )
+            #endif
         }
 
         let rebuiltRegions: [PaintableRegion] = accumulators.keys.sorted().compactMap { regionID in
@@ -88,6 +103,12 @@ nonisolated enum RegionGraphBuilder {
         )
 
         try validateConsistency(result)
+        #if DEBUG
+        HangTrace.leave(
+            "RegionGraphBuilder.rebuild",
+            detail: "regions=\(result.regionCount)"
+        )
+        #endif
         return result
     }
 

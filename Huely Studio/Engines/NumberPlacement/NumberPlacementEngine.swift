@@ -23,6 +23,9 @@ where Input == NumberPlacementInput, Output == NumberPlacementResult {}
 /// Upstream Engine 2/3 output is never mutated. Placement is fully deterministic.
 nonisolated struct NumberPlacementEngine: NumberPlacing {
     func process(_ input: NumberPlacementInput) throws -> NumberPlacementResult {
+        #if DEBUG
+        HangTrace.begin(.numberPlacement, detail: "regions=\(input.regions.count)")
+        #endif
         try validate(input)
 
         let sourceLabels = input.labelMap.labels
@@ -32,7 +35,15 @@ nonisolated struct NumberPlacementEngine: NumberPlacing {
         var placements: [RegionLabelPlacement] = []
         placements.reserveCapacity(sortedRegions.count)
 
-        for region in sortedRegions {
+        for (index, region) in sortedRegions.enumerated() {
+            #if DEBUG
+            HangTrace.loopTick(
+                "NumberPlacementEngine.placeLabels",
+                index: index + 1,
+                total: sortedRegions.count,
+                interval: 500
+            )
+            #endif
             let placement = try placeLabel(
                 for: region,
                 labelMap: input.labelMap,
@@ -50,7 +61,7 @@ nonisolated struct NumberPlacementEngine: NumberPlacing {
 
         let report = NumberPlacementReport.make(from: placements)
 
-        return NumberPlacementResult(
+        let result = NumberPlacementResult(
             placements: placements,
             regionCount: placements.count,
             labelMap: input.labelMap,
@@ -58,6 +69,10 @@ nonisolated struct NumberPlacementEngine: NumberPlacing {
             palette: input.palette,
             placementReport: report
         )
+        #if DEBUG
+        HangTrace.end(.numberPlacement, detail: "placements=\(placements.count)")
+        #endif
+        return result
     }
 
     // MARK: - Placement

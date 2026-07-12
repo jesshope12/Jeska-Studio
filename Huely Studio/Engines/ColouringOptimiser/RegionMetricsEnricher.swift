@@ -17,6 +17,13 @@ nonisolated enum RegionMetricsEnricher {
         labelMap: RegionLabelMap,
         regions: [PaintableRegion]
     ) throws -> [EnrichedRegion] {
+        #if DEBUG
+        HangTrace.noteMetricsEnrich(caller: "RegionMetricsEnricher.enrich")
+        HangTrace.enter(
+            "RegionMetricsEnricher.enrich",
+            detail: "\(labelMap.width)×\(labelMap.height) regions=\(regions.count)"
+        )
+        #endif
         guard labelMap.labels.count == labelMap.width * labelMap.height else {
             throw ColouringOptimisationError.dimensionMismatch
         }
@@ -37,9 +44,17 @@ nonisolated enum RegionMetricsEnricher {
 
                 accumulators[label] = accumulator
             }
+            #if DEBUG
+            HangTrace.loopTick(
+                "RegionMetricsEnricher.scanRows",
+                index: y + 1,
+                total: labelMap.height,
+                interval: max(labelMap.height / 4, 1)
+            )
+            #endif
         }
 
-        return regions
+        let enriched = regions
             .sorted { $0.id < $1.id }
             .map { region in
                 let accumulator = accumulators[region.id] ?? RegionAccumulator()
@@ -50,6 +65,10 @@ nonisolated enum RegionMetricsEnricher {
                     shapeMetrics: shapeMetrics
                 )
             }
+        #if DEBUG
+        HangTrace.leave("RegionMetricsEnricher.enrich", detail: "enriched=\(enriched.count)")
+        #endif
+        return enriched
     }
 
     private static func isBoundaryPixel(

@@ -210,6 +210,43 @@ struct RegionInspectorPanel: View {
                 }
             }
 
+            if snapshot.groupedByPaintability
+                || snapshot.paintabilityGroupingMergeTargetID != nil
+                || !snapshot.absorbedPaintabilityGroupedRegionIDs.isEmpty
+            {
+                section("Paintability Grouping") {
+                    if snapshot.groupedByPaintability {
+                        row("Status", "Grouped by Paintability")
+                    }
+                    if let target = snapshot.paintabilityGroupingMergeTargetID {
+                        row("Target Region", "#\(target)")
+                    }
+                    if let compatibility = snapshot.paintabilityGroupingColourCompatibility {
+                        row(
+                            "Compatibility",
+                            String(format: "%.4f", compatibility)
+                        )
+                    }
+                    if let importance = snapshot.paintabilityGroupingVisualImportance {
+                        row(
+                            "Importance",
+                            String(format: "%.3f", importance)
+                        )
+                    }
+                    if let reason = snapshot.paintabilityGroupingReason {
+                        row("Reason", reason)
+                    }
+                    if !snapshot.absorbedPaintabilityGroupedRegionIDs.isEmpty {
+                        row(
+                            "Absorbed groups",
+                            snapshot.absorbedPaintabilityGroupedRegionIDs
+                                .map(String.init)
+                                .joined(separator: ", ")
+                        )
+                    }
+                }
+            }
+
             if snapshot.mergePass != nil
                 || snapshot.mergeScore != nil
                 || snapshot.parentRegionID != nil
@@ -475,7 +512,13 @@ struct RegionInspectorPanel: View {
             textureSimplificationReason: nil,
             textureSimplificationColourCompatibility: nil,
             textureSimplificationVisualImportance: nil,
-            absorbedTextureRegionIDs: [201, 204]
+            absorbedTextureRegionIDs: [201, 204],
+            groupedByPaintability: true,
+            paintabilityGroupingMergeTargetID: 12,
+            paintabilityGroupingReason: "Weak tonal variation",
+            paintabilityGroupingColourCompatibility: 0.834,
+            paintabilityGroupingVisualImportance: 0.198,
+            absorbedPaintabilityGroupedRegionIDs: []
         ),
         options: .constant(.default)
     )

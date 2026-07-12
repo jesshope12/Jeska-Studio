@@ -145,6 +145,7 @@ nonisolated enum PaintabilityPipeline {
     static func run(state: PaintabilityPipelineState) throws -> PaintabilityPipelineState {
         #if DEBUG
         print("[Import] Paintability Pipeline started")
+        HangTrace.progress("PaintabilityPipeline.run start")
         #endif
         let passes: [(PaintabilityPipelineStage, any PaintabilityOptimisationPass)] = [
             (.noiseRemoval, NoiseRemovalPass()),

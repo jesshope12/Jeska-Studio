@@ -263,6 +263,9 @@ final class GeneratorViewModel {
 
                 #if DEBUG
                 print("[Import] Quantisation started")
+                HangTrace.resetRebuildCounters()
+                let hangWatchdog = HangTrace.startWatchdog(stallSeconds: 15)
+                defer { hangWatchdog.cancel() }
                 #endif
                 let input = ColourQuantisationInput(image: image, colourCount: colourCount)
                 let quantisationMeasured = try await PipelineProfiler.measureDetached {
@@ -389,6 +392,12 @@ final class GeneratorViewModel {
                 guard !Task.isCancelled else { return }
 
                 let pipelineWallSeconds = PipelineProfiler.elapsedSeconds(since: pipelineWallStartedAt)
+                #if DEBUG
+                HangTrace.reportRebuildSummary()
+                HangTrace.progress(
+                    "generation wall-clock complete | \(String(format: "%.3fs", pipelineWallSeconds))"
+                )
+                #endif
                 let loadSeconds = imageLoadDuration ?? 0
                 let sumOfStages = loadSeconds
                     + quantisationSeconds
@@ -523,6 +532,12 @@ final class GeneratorViewModel {
                         segmentationTextureAverageImportance: segmentation.paintabilitySegmentationPipeline.textureSimplificationReport.averageImportance,
                         segmentationPaintabilityGroupingExecuted: segmentation.paintabilitySegmentationPipeline.paintabilityGrouping.executed,
                         segmentationPaintabilityGroupingSeconds: segmentation.paintabilitySegmentationPipeline.paintabilityGrouping.seconds,
+                        segmentationGroupingCandidatesFound: segmentation.paintabilitySegmentationPipeline.paintabilityGroupingReport.candidatesFound,
+                        segmentationGroupingSuccessfulGroups: segmentation.paintabilitySegmentationPipeline.paintabilityGroupingReport.successfulGroups,
+                        segmentationGroupingAverageGroupedSize: segmentation.paintabilitySegmentationPipeline.paintabilityGroupingReport.averageGroupedSize,
+                        segmentationGroupingLargestGroupedArea: segmentation.paintabilitySegmentationPipeline.paintabilityGroupingReport.largestGroupedArea,
+                        segmentationGroupingAverageCompatibility: segmentation.paintabilitySegmentationPipeline.paintabilityGroupingReport.averageCompatibility,
+                        segmentationGroupingAverageImportance: segmentation.paintabilitySegmentationPipeline.paintabilityGroupingReport.averageImportance,
                         segmentationSilhouetteProtectionExecuted: segmentation.paintabilitySegmentationPipeline.silhouetteProtection.executed,
                         segmentationSilhouetteProtectionSeconds: segmentation.paintabilitySegmentationPipeline.silhouetteProtection.seconds,
                         segmentationPipelineTotalSeconds: segmentation.paintabilitySegmentationPipeline.totalSeconds,
@@ -668,7 +683,7 @@ final class GeneratorViewModel {
         Importance scoring: avg penalty \(String(format: "%.4f", diagnostics.importanceAveragePenalty)) · rejected \(diagnostics.mergesRejectedDueToImportance) · accepted high \(diagnostics.mergesAcceptedDespiteHighImportance)
         Merge Decision Audit: analysed \(diagnostics.mergeDecisionCandidatesAnalysed) · accepted \(diagnostics.mergeDecisionAccepted) · rejected \(diagnostics.mergeDecisionRejected) · rate \(String(format: "%.1f%%", diagnostics.mergeDecisionAcceptanceRate))
         Colour Compatibility: \(diagnostics.colourCompatibilityStrategy.displayName) · avg \(String(format: "%.3f", diagnostics.colourCompatibilityAverage)) · RGB Δ avg \(String(format: "%.1f", diagnostics.colourCompatibilityAverageRGBDistance)) · legacy avg \(String(format: "%.3f", diagnostics.colourCompatibilityLegacyAverage)) · perceptual avg \(String(format: "%.3f", diagnostics.colourCompatibilityPerceptualAverage))
-        Segmentation Pipeline: texture \(diagnostics.segmentationTextureSimplificationExecuted ? "✓" : "–") \(GenerationDiagnostics.formatSeconds(diagnostics.segmentationTextureSimplificationSeconds)) · candidates \(diagnostics.segmentationTextureCandidatesFound) · merges \(diagnostics.segmentationTextureCandidatesMerged) · group \(diagnostics.segmentationPaintabilityGroupingExecuted ? "✓" : "–") \(GenerationDiagnostics.formatSeconds(diagnostics.segmentationPaintabilityGroupingSeconds)) · silhouette \(diagnostics.segmentationSilhouetteProtectionExecuted ? "✓" : "–") \(GenerationDiagnostics.formatSeconds(diagnostics.segmentationSilhouetteProtectionSeconds)) · total \(GenerationDiagnostics.formatSeconds(diagnostics.segmentationPipelineTotalSeconds))
+        Segmentation Pipeline: texture \(diagnostics.segmentationTextureSimplificationExecuted ? "✓" : "–") \(GenerationDiagnostics.formatSeconds(diagnostics.segmentationTextureSimplificationSeconds)) · candidates \(diagnostics.segmentationTextureCandidatesFound) · merges \(diagnostics.segmentationTextureCandidatesMerged) · group \(diagnostics.segmentationPaintabilityGroupingExecuted ? "✓" : "–") \(GenerationDiagnostics.formatSeconds(diagnostics.segmentationPaintabilityGroupingSeconds)) · groups \(diagnostics.segmentationGroupingSuccessfulGroups)/\(diagnostics.segmentationGroupingCandidatesFound) · silhouette \(diagnostics.segmentationSilhouetteProtectionExecuted ? "✓" : "–") \(GenerationDiagnostics.formatSeconds(diagnostics.segmentationSilhouetteProtectionSeconds)) · total \(GenerationDiagnostics.formatSeconds(diagnostics.segmentationPipelineTotalSeconds))
         Paintability Pipeline: noise \(diagnostics.paintabilityNoiseRemovalExecuted ? "✓" : "–") \(GenerationDiagnostics.formatSeconds(diagnostics.paintabilityNoiseRemovalSeconds)) · candidates \(diagnostics.paintabilityNoiseCandidatesFound) · merges \(diagnostics.paintabilityNoiseMergesPerformed) · shape \(diagnostics.paintabilityShapeRecoveryExecuted ? "✓" : "–") \(GenerationDiagnostics.formatSeconds(diagnostics.paintabilityShapeRecoverySeconds)) · candidates \(diagnostics.paintabilityShapeCandidatesAnalysed) · merges \(diagnostics.paintabilityShapeRegionsMerged) · paint \(diagnostics.paintabilityPassExecuted ? "✓" : "–") \(GenerationDiagnostics.formatSeconds(diagnostics.paintabilityPassSeconds)) · difficulty \(diagnostics.paintabilityDifficultyAdjustmentExecuted ? "✓" : "–") \(GenerationDiagnostics.formatSeconds(diagnostics.paintabilityDifficultyAdjustmentSeconds)) · total \(GenerationDiagnostics.formatSeconds(diagnostics.paintabilityPipelineTotalSeconds))
         Palette: \(diagnostics.finalPaletteSize) · Labels: \(diagnostics.labelCount) · Export: \(GenerationDiagnostics.formatBytes(diagnostics.exportPackageByteCount))
         """

@@ -18,12 +18,24 @@ nonisolated struct ConnectedComponentSmartSegmentationEngine: SmartSegmentationE
             palette: input.palette
         )
 
+        #if DEBUG
+        HangTrace.begin(
+            .connectedComponents,
+            detail: "\(width)×\(height) palette=\(input.palette.count)"
+        )
+        #endif
         let labelling = try ConnectedComponentLabeller.label(
             paletteIndexMap: paletteIndexMap,
             width: width,
             height: height,
             connectivity: input.parameters.connectivity
         )
+        #if DEBUG
+        HangTrace.end(
+            .connectedComponents,
+            detail: "regions=\(labelling.regionCount)"
+        )
+        #endif
 
         let pipelineState = try PaintabilitySegmentationPipeline.run(
             state: PaintabilitySegmentationState(
@@ -34,10 +46,23 @@ nonisolated struct ConnectedComponentSmartSegmentationEngine: SmartSegmentationE
             )
         )
 
+        #if DEBUG
+        HangTrace.begin(
+            .regionGraphGeneration,
+            detail: "regions=\(pipelineState.regionCount) "
+                + "\(pipelineState.labelMap.width)×\(pipelineState.labelMap.height)"
+        )
+        #endif
         let (adjacencyGraph, regions) = RegionAdjacencyGraphBuilder.build(
             labelMap: pipelineState.labelMap,
             regions: pipelineState.regions
         )
+        #if DEBUG
+        HangTrace.end(
+            .regionGraphGeneration,
+            detail: "regions=\(regions.count) edges=\(adjacencyGraph.edges.count)"
+        )
+        #endif
 
         let statistics = makeStatistics(from: regions)
 

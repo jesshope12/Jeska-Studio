@@ -11,6 +11,12 @@ import Foundation
 /// Engine 1 implementation — k-means colour quantisation backed by vImage I/O.
 nonisolated struct KMeansColourQuantisationEngine: ColourQuantisationEngine {
     func process(_ input: ColourQuantisationInput) throws -> ColourQuantisationResult {
+        #if DEBUG
+        HangTrace.begin(
+            .quantisation,
+            detail: "colours=\(input.colourCount) \(input.image.width)×\(input.image.height)"
+        )
+        #endif
         guard (ColourQuantisationInput.minimumColourCount...ColourQuantisationInput.maximumColourCount)
             .contains(input.colourCount)
         else {
@@ -28,11 +34,15 @@ nonisolated struct KMeansColourQuantisationEngine: ColourQuantisationEngine {
 
         let palette = makePalette(from: centroids)
 
-        return ColourQuantisationResult(
+        let result = ColourQuantisationResult(
             quantisedImage: quantisedImage,
             palette: palette,
             colourCount: palette.count
         )
+        #if DEBUG
+        HangTrace.end(.quantisation, detail: "palette=\(palette.count)")
+        #endif
+        return result
     }
 
     private func makePalette(from centroids: [PixelBuffer.RGBPixel]) -> [PaletteColour] {

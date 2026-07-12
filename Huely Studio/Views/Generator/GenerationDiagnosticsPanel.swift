@@ -451,6 +451,32 @@ struct GenerationDiagnosticsPanel: View {
                     executed: diagnostics.segmentationPaintabilityGroupingExecuted,
                     seconds: diagnostics.segmentationPaintabilityGroupingSeconds
                 )
+                row("Grouping candidates", "\(diagnostics.segmentationGroupingCandidatesFound)")
+                row("Successful groups", "\(diagnostics.segmentationGroupingSuccessfulGroups)")
+                row(
+                    "Avg grouped size",
+                    diagnostics.segmentationGroupingSuccessfulGroups > 0
+                        ? String(format: "%.1f px", diagnostics.segmentationGroupingAverageGroupedSize)
+                        : "—"
+                )
+                row(
+                    "Largest grouped area",
+                    diagnostics.segmentationGroupingSuccessfulGroups > 0
+                        ? "\(diagnostics.segmentationGroupingLargestGroupedArea) px"
+                        : "—"
+                )
+                row(
+                    "Avg grouping compatibility",
+                    diagnostics.segmentationGroupingSuccessfulGroups > 0
+                        ? String(format: "%.4f", diagnostics.segmentationGroupingAverageCompatibility)
+                        : "—"
+                )
+                row(
+                    "Avg grouping importance",
+                    diagnostics.segmentationGroupingSuccessfulGroups > 0
+                        ? String(format: "%.4f", diagnostics.segmentationGroupingAverageImportance)
+                        : "—"
+                )
                 paintabilityPassRows(
                     title: "Silhouette Protection",
                     executed: diagnostics.segmentationSilhouetteProtectionExecuted,
@@ -973,6 +999,12 @@ struct GenerationDiagnosticsPanel: View {
         segmentationTextureAverageImportance: 0.186,
         segmentationPaintabilityGroupingExecuted: true,
         segmentationPaintabilityGroupingSeconds: 0.001,
+        segmentationGroupingCandidatesFound: 48,
+        segmentationGroupingSuccessfulGroups: 31,
+        segmentationGroupingAverageGroupedSize: 42.6,
+        segmentationGroupingLargestGroupedArea: 118,
+        segmentationGroupingAverageCompatibility: 0.812,
+        segmentationGroupingAverageImportance: 0.224,
         segmentationSilhouetteProtectionExecuted: true,
         segmentationSilhouetteProtectionSeconds: 0.001,
         segmentationPipelineTotalSeconds: 0.003,
@@ -1149,6 +1181,12 @@ struct GenerationDiagnosticsPanel: View {
                     segmentationTextureAverageImportance: 0.172,
                     segmentationPaintabilityGroupingExecuted: true,
                     segmentationPaintabilityGroupingSeconds: 0.001,
+                    segmentationGroupingCandidatesFound: 22,
+                    segmentationGroupingSuccessfulGroups: 14,
+                    segmentationGroupingAverageGroupedSize: 38.2,
+                    segmentationGroupingLargestGroupedArea: 96,
+                    segmentationGroupingAverageCompatibility: 0.798,
+                    segmentationGroupingAverageImportance: 0.210,
                     segmentationSilhouetteProtectionExecuted: true,
                     segmentationSilhouetteProtectionSeconds: 0.001,
                     segmentationPipelineTotalSeconds: 0.003,

@@ -94,6 +94,12 @@ nonisolated struct ColouringOptimiserEngine: ColouringOptimising {
         while stopReason != .targetQualityReached, passesCompleted < maximumPasses {
             let passIndex = passesCompleted + 1
             let regionsAtPassStart = current.regionCount
+            #if DEBUG
+            HangTrace.enter(
+                "ColouringOptimiserEngine.optimisationPass",
+                detail: "pass=\(passIndex)/\(maximumPasses) regions=\(regionsAtPassStart)"
+            )
+            #endif
 
             // 1. Enrich metrics (Stage 2) then generate merge candidates (Stage 3).
             let enriched = try RegionMetricsEnricher.enrich(
@@ -242,6 +248,13 @@ nonisolated struct ColouringOptimiserEngine: ColouringOptimising {
 
             passesCompleted += 1
             allMerges.append(contentsOf: passResult.decisions)
+            #if DEBUG
+            HangTrace.leave(
+                "ColouringOptimiserEngine.optimisationPass",
+                detail: "pass=\(passIndex) merges=\(passResult.decisions.count) "
+                    + "regions=\(passResult.segmentationResult.regionCount)"
+            )
+            #endif
 
             let regionsAfterPass = passResult.segmentationResult.regionCount
             let improvementAchieved = regionsAtPassStart - regionsAfterPass

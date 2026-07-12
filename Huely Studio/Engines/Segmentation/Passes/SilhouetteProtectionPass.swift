@@ -15,6 +15,13 @@ nonisolated struct SilhouetteProtectionPass: PaintabilitySegmentationPass {
     var displayName: String { "Silhouette Protection" }
 
     func process(_ state: PaintabilitySegmentationState) throws -> PaintabilitySegmentationState {
-        state
+        #if DEBUG
+        HangTrace.begin(.silhouetteProtection, detail: "regions=\(state.regionCount)")
+        #endif
+        let result = state
+        #if DEBUG
+        HangTrace.end(.silhouetteProtection, detail: "identity")
+        #endif
+        return result
     }
 }

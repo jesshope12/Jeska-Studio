@@ -13,6 +13,13 @@ nonisolated enum RegionAdjacencyGraphBuilder {
         labelMap: RegionLabelMap,
         regions: [PaintableRegion]
     ) -> (adjacencyGraph: RegionAdjacencyGraph, regions: [PaintableRegion]) {
+        #if DEBUG
+        HangTrace.noteAdjacencyGraphBuild(caller: "RegionAdjacencyGraphBuilder.build")
+        HangTrace.enter(
+            "RegionAdjacencyGraphBuilder.build",
+            detail: "\(labelMap.width)×\(labelMap.height) regions=\(regions.count)"
+        )
+        #endif
         var edgeLengths: [RegionAdjacencyEdge: Int] = [:]
 
         for y in 0..<labelMap.height {
@@ -44,6 +51,14 @@ nonisolated enum RegionAdjacencyGraphBuilder {
                     }
                 }
             }
+            #if DEBUG
+            HangTrace.loopTick(
+                "RegionAdjacencyGraphBuilder.scanRows",
+                index: y + 1,
+                total: labelMap.height,
+                interval: max(labelMap.height / 4, 1)
+            )
+            #endif
         }
 
         let edges = edgeLengths.map { edge, length in
@@ -78,6 +93,13 @@ nonisolated enum RegionAdjacencyGraphBuilder {
             )
         }
 
-        return (RegionAdjacencyGraph(edges: edges), updatedRegions)
+        let result = (RegionAdjacencyGraph(edges: edges), updatedRegions)
+        #if DEBUG
+        HangTrace.leave(
+            "RegionAdjacencyGraphBuilder.build",
+            detail: "edges=\(edges.count)"
+        )
+        #endif
+        return result
     }
 }

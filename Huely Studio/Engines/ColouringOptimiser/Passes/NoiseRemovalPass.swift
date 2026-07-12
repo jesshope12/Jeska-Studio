@@ -30,6 +30,9 @@ nonisolated struct NoiseRemovalPass: PaintabilityOptimisationPass {
     static let extremeSliverMaxCompactness: Double = 0.20
 
     func process(_ state: PaintabilityPipelineState) throws -> PaintabilityPipelineState {
+        #if DEBUG
+        HangTrace.begin(.noiseRemoval, detail: "regions=\(state.regionCount)")
+        #endif
         let result = try Self.run(state: state)
         var updated = result.state
         let noiseReport = NoiseRemovalReport.make(
@@ -39,6 +42,12 @@ nonisolated struct NoiseRemovalPass: PaintabilityOptimisationPass {
         )
         let pipeline = updated.report.paintabilityPipeline.replacingNoiseRemoval(noiseReport)
         updated.report = updated.report.replacingPaintabilityPipeline(pipeline)
+        #if DEBUG
+        HangTrace.end(
+            .noiseRemoval,
+            detail: "candidates=\(result.candidatesFound) applied=\(result.records.count)"
+        )
+        #endif
         return updated
     }
 

@@ -19,6 +19,12 @@ where Input == ExportInput, Output == ExportResult {}
 /// results are never mutated.
 nonisolated struct ExportEngine: Exporting {
     func process(_ input: ExportInput) throws -> ExportResult {
+        #if DEBUG
+        HangTrace.begin(
+            .export,
+            detail: "regions=\(input.paletteAssignment.regions.count)"
+        )
+        #endif
         try ExportValidator.validate(input)
 
         let assignment = input.paletteAssignment
@@ -44,12 +50,16 @@ nonisolated struct ExportEngine: Exporting {
             "ExportEngine must not mutate label placements."
         )
 
-        return ExportResult(
+        let result = ExportResult(
             package: package,
             jsonData: jsonData,
             jsonString: jsonString,
             paletteAssignment: assignment
         )
+        #if DEBUG
+        HangTrace.end(.export, detail: "jsonBytes=\(jsonData.count)")
+        #endif
+        return result
     }
 
     // MARK: - Package construction

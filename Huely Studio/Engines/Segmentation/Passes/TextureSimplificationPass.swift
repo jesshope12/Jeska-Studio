@@ -57,7 +57,18 @@ nonisolated struct TextureSimplificationPass: PaintabilitySegmentationPass {
     }
 
     private static func run(state: PaintabilitySegmentationState) throws -> RunResult {
+        #if DEBUG
+        HangTrace.begin(
+            .textureSimplification,
+            detail: "regions=\(state.regionCount) \(state.labelMap.width)×\(state.labelMap.height)"
+        )
+        HangTrace.enter("TextureSimplificationPass.run")
+        #endif
         guard !state.regions.isEmpty else {
+            #if DEBUG
+            HangTrace.leave("TextureSimplificationPass.run", detail: "empty")
+            HangTrace.end(.textureSimplification, detail: "empty")
+            #endif
             return RunResult(state: state, candidatesFound: 0, records: [])
         }
 
@@ -73,6 +84,12 @@ nonisolated struct TextureSimplificationPass: PaintabilitySegmentationPass {
         let adjacencyByRegion = neighbourIndex(from: adjacencyGraph)
         let borderContact = imageBorderContact(labelMap: state.labelMap)
 
+        #if DEBUG
+        HangTrace.enter(
+            "TextureSimplificationPass.identifyCandidates",
+            detail: "regions=\(enriched.count)"
+        )
+        #endif
         let candidates = identifyCandidates(
             enriched: enriched,
             enrichedByID: enrichedByID,
@@ -81,8 +98,19 @@ nonisolated struct TextureSimplificationPass: PaintabilitySegmentationPass {
             palette: state.palette
         )
         let candidatesFound = candidates.count
+        #if DEBUG
+        HangTrace.leave(
+            "TextureSimplificationPass.identifyCandidates",
+            detail: "candidates=\(candidatesFound)"
+        )
+        HangTrace.progress("TextureSimplification candidate discovery complete | \(candidatesFound)")
+        #endif
 
         guard !candidates.isEmpty else {
+            #if DEBUG
+            HangTrace.leave("TextureSimplificationPass.run", detail: "no candidates")
+            HangTrace.end(.textureSimplification, detail: "candidates=0")
+            #endif
             return RunResult(state: state, candidatesFound: 0, records: [])
         }
 
@@ -101,7 +129,22 @@ nonisolated struct TextureSimplificationPass: PaintabilitySegmentationPass {
             return lhs.region.id < rhs.region.id
         }
 
+        #if DEBUG
+        HangTrace.progress(
+            "TextureSimplification merge loop start | ordered=\(ordered.count)"
+        )
+        #endif
+        var mergePrepIndex = 0
         for candidate in ordered {
+            mergePrepIndex += 1
+            #if DEBUG
+            HangTrace.loopTick(
+                "TextureSimplification.selectTargets",
+                index: mergePrepIndex,
+                total: ordered.count,
+                interval: 500
+            )
+            #endif
             guard let target = selectMergeTarget(
                 texture: candidate,
                 neighbours: adjacencyByRegion[candidate.region.id] ?? [],
@@ -133,8 +176,17 @@ nonisolated struct TextureSimplificationPass: PaintabilitySegmentationPass {
                 )
             )
         }
+        #if DEBUG
+        HangTrace.progress(
+            "TextureSimplification merge loop complete (target selection) | scored=\(scored.count)"
+        )
+        #endif
 
         guard !scored.isEmpty else {
+            #if DEBUG
+            HangTrace.leave("TextureSimplificationPass.run", detail: "no scored")
+            HangTrace.end(.textureSimplification, detail: "scored=0")
+            #endif
             return RunResult(state: state, candidatesFound: candidatesFound, records: [])
         }
 
@@ -165,6 +217,16 @@ nonisolated struct TextureSimplificationPass: PaintabilitySegmentationPass {
         }
         updated.regionCount = mergeResult.segmentationResult.regionCount
 
+        #if DEBUG
+        HangTrace.leave(
+            "TextureSimplificationPass.run",
+            detail: "applied=\(appliedRecords.count) regions=\(updated.regionCount)"
+        )
+        HangTrace.end(
+            .textureSimplification,
+            detail: "candidates=\(candidatesFound) applied=\(appliedRecords.count)"
+        )
+        #endif
         return RunResult(
             state: updated,
             candidatesFound: candidatesFound,
@@ -189,8 +251,20 @@ nonisolated struct TextureSimplificationPass: PaintabilitySegmentationPass {
         palette: [PaletteColour]
     ) -> [TextureCandidate] {
         var result: [TextureCandidate] = []
+        #if DEBUG
+        var scanned = 0
+        #endif
 
         for region in enriched {
+            #if DEBUG
+            scanned += 1
+            HangTrace.loopTick(
+                "TextureSimplification.identifyCandidates",
+                index: scanned,
+                total: enriched.count,
+                interval: 500
+            )
+            #endif
             let pixelCount = region.region.pixelCount
             guard pixelCount > 0, pixelCount <= absoluteMaxPixels else { continue }
 

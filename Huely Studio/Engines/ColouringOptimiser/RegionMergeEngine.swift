@@ -50,6 +50,13 @@ nonisolated enum RegionMergeEngine {
         quantisedImage: CGImage,
         maximumMerges: Int
     ) throws -> Result {
+        #if DEBUG
+        HangTrace.enter(
+            "RegionMergeEngine.apply",
+            detail: "candidates=\(scoredCandidates.count) maxMerges=\(maximumMerges) "
+                + "\(labelMap.width)×\(labelMap.height) regions=\(regions.count)"
+        )
+        #endif
         guard labelMap.labels.count == labelMap.width * labelMap.height else {
             throw ColouringOptimisationError.dimensionMismatch
         }
@@ -63,7 +70,22 @@ nonisolated enum RegionMergeEngine {
         var decisions: [MergeDecision] = []
         decisions.reserveCapacity(min(scoredCandidates.count, maximumMerges))
 
+        #if DEBUG
+        HangTrace.progress(
+            "RegionMergeEngine.mergeLoop start | candidates=\(scoredCandidates.count)"
+        )
+        #endif
+        var candidateIndex = 0
         for entry in scoredCandidates {
+            candidateIndex += 1
+            #if DEBUG
+            HangTrace.loopTick(
+                "RegionMergeEngine.mergeLoop",
+                index: candidateIndex,
+                total: scoredCandidates.count,
+                interval: 500
+            )
+            #endif
             guard decisions.count < maximumMerges else { break }
             guard entry.score.accepted else { continue }
 
@@ -96,7 +118,20 @@ nonisolated enum RegionMergeEngine {
                     primaryReason: entry.score.primaryReason
                 )
             )
+            #if DEBUG
+            if decisions.count % 500 == 0 {
+                HangTrace.progress(
+                    "RegionMergeEngine.apply | merges_applied=\(decisions.count)"
+                )
+            }
+            #endif
         }
+        #if DEBUG
+        HangTrace.progress(
+            "RegionMergeEngine.mergeLoop complete | applied=\(decisions.count) "
+                + "(note: each rewriteLabels scans full label map)"
+        )
+        #endif
 
         let updatedLabelMap = RegionLabelMap(
             labels: workingLabels,
@@ -119,14 +154,30 @@ nonisolated enum RegionMergeEngine {
             )
         )
 
+        #if DEBUG
+        HangTrace.enter("RegionMergeEngine.rebuild+validate")
+        #endif
         let segmentationResult = try RegionGraphBuilder.rebuild(
             from: updatedLabelMap,
             sourceResult: sourceResult
         )
 
         try validateLabelConsistency(segmentationResult)
+        #if DEBUG
+        HangTrace.enter("RegionMergeEngine.validateConnectivity")
+        #endif
         try validateConnectivity(segmentationResult)
+        #if DEBUG
+        HangTrace.leave("RegionMergeEngine.validateConnectivity")
+        #endif
         try validateAdjacencyConsistency(segmentationResult)
+        #if DEBUG
+        HangTrace.leave("RegionMergeEngine.rebuild+validate")
+        HangTrace.leave(
+            "RegionMergeEngine.apply",
+            detail: "applied=\(decisions.count) regions=\(segmentationResult.regionCount)"
+        )
+        #endif
 
         return Result(
             segmentationResult: segmentationResult,

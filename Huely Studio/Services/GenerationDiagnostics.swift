@@ -162,6 +162,12 @@ struct GenerationDiagnostics: Sendable, Equatable {
     let segmentationTextureAverageImportance: Double
     let segmentationPaintabilityGroupingExecuted: Bool
     let segmentationPaintabilityGroupingSeconds: TimeInterval
+    let segmentationGroupingCandidatesFound: Int
+    let segmentationGroupingSuccessfulGroups: Int
+    let segmentationGroupingAverageGroupedSize: Double
+    let segmentationGroupingLargestGroupedArea: Int
+    let segmentationGroupingAverageCompatibility: Double
+    let segmentationGroupingAverageImportance: Double
     let segmentationSilhouetteProtectionExecuted: Bool
     let segmentationSilhouetteProtectionSeconds: TimeInterval
     let segmentationPipelineTotalSeconds: TimeInterval

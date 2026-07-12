@@ -36,6 +36,9 @@ nonisolated struct ShapeRecoveryPass: PaintabilityOptimisationPass {
     static let preferredMinPixels = NoiseRemovalPass.absoluteMaxNoisePixels + 1
 
     func process(_ state: PaintabilityPipelineState) throws -> PaintabilityPipelineState {
+        #if DEBUG
+        HangTrace.begin(.shapeRecovery, detail: "regions=\(state.regionCount)")
+        #endif
         let result = try Self.run(state: state)
         var updated = result.state
         let shapeReport = ShapeRecoveryReport.make(
@@ -45,6 +48,12 @@ nonisolated struct ShapeRecoveryPass: PaintabilityOptimisationPass {
         )
         let pipeline = updated.report.paintabilityPipeline.replacingShapeRecovery(shapeReport)
         updated.report = updated.report.replacingPaintabilityPipeline(pipeline)
+        #if DEBUG
+        HangTrace.end(
+            .shapeRecovery,
+            detail: "analysed=\(result.candidatesAnalysed) applied=\(result.records.count)"
+        )
+        #endif
         return updated
     }
 
