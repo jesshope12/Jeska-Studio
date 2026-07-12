@@ -42,7 +42,8 @@ nonisolated struct TextureSimplificationPass: PaintabilitySegmentationPass {
         let textureReport = TextureSimplificationReport.make(
             candidatesFound: result.candidatesFound,
             records: result.records,
-            executionSeconds: 0
+            executionSeconds: 0,
+            mergesAttempted: result.mergesAttempted
         )
         updated.report = updated.report.replacingTextureSimplification(textureReport)
         return updated
@@ -53,6 +54,7 @@ nonisolated struct TextureSimplificationPass: PaintabilitySegmentationPass {
     private struct RunResult {
         let state: PaintabilitySegmentationState
         let candidatesFound: Int
+        let mergesAttempted: Int
         let records: [TextureSimplificationRecord]
     }
 
@@ -69,7 +71,7 @@ nonisolated struct TextureSimplificationPass: PaintabilitySegmentationPass {
             HangTrace.leave("TextureSimplificationPass.run", detail: "empty")
             HangTrace.end(.textureSimplification, detail: "empty")
             #endif
-            return RunResult(state: state, candidatesFound: 0, records: [])
+            return RunResult(state: state, candidatesFound: 0, mergesAttempted: 0, records: [])
         }
 
         let (adjacencyGraph, regionsWithNeighbours) = RegionAdjacencyGraphBuilder.build(
@@ -111,7 +113,7 @@ nonisolated struct TextureSimplificationPass: PaintabilitySegmentationPass {
             HangTrace.leave("TextureSimplificationPass.run", detail: "no candidates")
             HangTrace.end(.textureSimplification, detail: "candidates=0")
             #endif
-            return RunResult(state: state, candidatesFound: 0, records: [])
+            return RunResult(state: state, candidatesFound: 0, mergesAttempted: 0, records: [])
         }
 
         var scored: [ScoredMergeCandidate] = []
@@ -187,7 +189,12 @@ nonisolated struct TextureSimplificationPass: PaintabilitySegmentationPass {
             HangTrace.leave("TextureSimplificationPass.run", detail: "no scored")
             HangTrace.end(.textureSimplification, detail: "scored=0")
             #endif
-            return RunResult(state: state, candidatesFound: candidatesFound, records: [])
+            return RunResult(
+                state: state,
+                candidatesFound: candidatesFound,
+                mergesAttempted: 0,
+                records: []
+            )
         }
 
         let mergeResult = try RegionMergeEngine.apply(
@@ -224,12 +231,13 @@ nonisolated struct TextureSimplificationPass: PaintabilitySegmentationPass {
         )
         HangTrace.end(
             .textureSimplification,
-            detail: "candidates=\(candidatesFound) applied=\(appliedRecords.count)"
+            detail: "candidates=\(candidatesFound) attempted=\(scored.count) applied=\(appliedRecords.count)"
         )
         #endif
         return RunResult(
             state: updated,
             candidatesFound: candidatesFound,
+            mergesAttempted: scored.count,
             records: appliedRecords
         )
     }

@@ -116,6 +116,7 @@ final class GeneratorViewModel {
         // ColouringOptimisationVerification (Paintability / Noise Removal) much heavier.
         Task.detached(priority: .utility) {
             Self.runSegmentationVerificationIfNeeded()
+            SegmentationRegressionProbe.runIfRequested()
         }
         #endif
     }

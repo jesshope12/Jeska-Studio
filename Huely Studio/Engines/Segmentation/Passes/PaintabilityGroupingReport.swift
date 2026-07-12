@@ -45,6 +45,8 @@ nonisolated struct PaintabilityGroupingRecord: Sendable, Equatable, Identifiable
 /// Diagnostics for the Paintability Grouping segmentation pass.
 nonisolated struct PaintabilityGroupingReport: Sendable, Equatable {
     let candidatesFound: Int
+    /// Candidates that selected a merge target (before conflict resolution).
+    let mergesAttempted: Int
     let successfulGroups: Int
     let averageGroupedSize: Double
     let largestGroupedArea: Int
@@ -55,6 +57,7 @@ nonisolated struct PaintabilityGroupingReport: Sendable, Equatable {
 
     static let empty = PaintabilityGroupingReport(
         candidatesFound: 0,
+        mergesAttempted: 0,
         successfulGroups: 0,
         averageGroupedSize: 0,
         largestGroupedArea: 0,
@@ -67,7 +70,8 @@ nonisolated struct PaintabilityGroupingReport: Sendable, Equatable {
     static func make(
         candidatesFound: Int,
         records: [PaintabilityGroupingRecord],
-        executionSeconds: TimeInterval
+        executionSeconds: TimeInterval,
+        mergesAttempted: Int? = nil
     ) -> PaintabilityGroupingReport {
         let sizes = records.map(\.groupedRegionSize)
         let averageSize: Double
@@ -86,6 +90,7 @@ nonisolated struct PaintabilityGroupingReport: Sendable, Equatable {
 
         return PaintabilityGroupingReport(
             candidatesFound: candidatesFound,
+            mergesAttempted: mergesAttempted ?? records.count,
             successfulGroups: records.count,
             averageGroupedSize: averageSize,
             largestGroupedArea: sizes.max() ?? 0,

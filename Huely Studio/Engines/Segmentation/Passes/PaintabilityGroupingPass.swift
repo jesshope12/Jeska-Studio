@@ -48,7 +48,8 @@ nonisolated struct PaintabilityGroupingPass: PaintabilitySegmentationPass {
         let groupingReport = PaintabilityGroupingReport.make(
             candidatesFound: result.candidatesFound,
             records: result.records,
-            executionSeconds: 0
+            executionSeconds: 0,
+            mergesAttempted: result.mergesAttempted
         )
         updated.report = updated.report.replacingPaintabilityGrouping(groupingReport)
         return updated
@@ -59,6 +60,7 @@ nonisolated struct PaintabilityGroupingPass: PaintabilitySegmentationPass {
     private struct RunResult {
         let state: PaintabilitySegmentationState
         let candidatesFound: Int
+        let mergesAttempted: Int
         let records: [PaintabilityGroupingRecord]
     }
 
@@ -75,7 +77,7 @@ nonisolated struct PaintabilityGroupingPass: PaintabilitySegmentationPass {
             HangTrace.leave("PaintabilityGroupingPass.run", detail: "empty")
             HangTrace.end(.paintabilityGrouping, detail: "empty")
             #endif
-            return RunResult(state: state, candidatesFound: 0, records: [])
+            return RunResult(state: state, candidatesFound: 0, mergesAttempted: 0, records: [])
         }
 
         let (adjacencyGraph, regionsWithNeighbours) = RegionAdjacencyGraphBuilder.build(
@@ -117,7 +119,7 @@ nonisolated struct PaintabilityGroupingPass: PaintabilitySegmentationPass {
             HangTrace.leave("PaintabilityGroupingPass.run", detail: "no candidates")
             HangTrace.end(.paintabilityGrouping, detail: "candidates=0")
             #endif
-            return RunResult(state: state, candidatesFound: 0, records: [])
+            return RunResult(state: state, candidatesFound: 0, mergesAttempted: 0, records: [])
         }
 
         var scored: [ScoredMergeCandidate] = []
@@ -196,7 +198,12 @@ nonisolated struct PaintabilityGroupingPass: PaintabilitySegmentationPass {
             HangTrace.leave("PaintabilityGroupingPass.run", detail: "no scored")
             HangTrace.end(.paintabilityGrouping, detail: "scored=0")
             #endif
-            return RunResult(state: state, candidatesFound: candidatesFound, records: [])
+            return RunResult(
+                state: state,
+                candidatesFound: candidatesFound,
+                mergesAttempted: 0,
+                records: []
+            )
         }
 
         let mergeResult = try RegionMergeEngine.apply(
@@ -233,12 +240,13 @@ nonisolated struct PaintabilityGroupingPass: PaintabilitySegmentationPass {
         )
         HangTrace.end(
             .paintabilityGrouping,
-            detail: "candidates=\(candidatesFound) applied=\(appliedRecords.count)"
+            detail: "candidates=\(candidatesFound) attempted=\(scored.count) applied=\(appliedRecords.count)"
         )
         #endif
         return RunResult(
             state: updated,
             candidatesFound: candidatesFound,
+            mergesAttempted: scored.count,
             records: appliedRecords
         )
     }

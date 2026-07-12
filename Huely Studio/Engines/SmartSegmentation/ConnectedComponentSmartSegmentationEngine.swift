@@ -35,6 +35,11 @@ nonisolated struct ConnectedComponentSmartSegmentationEngine: SmartSegmentationE
             .connectedComponents,
             detail: "regions=\(labelling.regionCount)"
         )
+        print(
+            "[RegressionFunnel] Connected Components: "
+                + "enter=0 leave=\(labelling.regionCount) "
+                + "(creates all regions) · candidates=n/a attempted=n/a accepted=n/a"
+        )
         #endif
 
         let pipelineState = try PaintabilitySegmentationPipeline.run(
@@ -53,6 +58,7 @@ nonisolated struct ConnectedComponentSmartSegmentationEngine: SmartSegmentationE
                 + "\(pipelineState.labelMap.width)×\(pipelineState.labelMap.height)"
         )
         #endif
+        let regionGraphEnter = pipelineState.regionCount
         let (adjacencyGraph, regions) = RegionAdjacencyGraphBuilder.build(
             labelMap: pipelineState.labelMap,
             regions: pipelineState.regions
@@ -61,6 +67,14 @@ nonisolated struct ConnectedComponentSmartSegmentationEngine: SmartSegmentationE
         HangTrace.end(
             .regionGraphGeneration,
             detail: "regions=\(regions.count) edges=\(adjacencyGraph.edges.count)"
+        )
+        let graphDelta = regions.count - regionGraphEnter
+        print(
+            "[RegressionFunnel] Region Graph Build: "
+                + "\(regionGraphEnter) → \(regions.count) "
+                + "(Δ\(graphDelta >= 0 ? "+" : "")\(graphDelta)) · "
+                + "edges=\(adjacencyGraph.edges.count) · "
+                + "candidates=0 attempted=0 accepted=0"
         )
         #endif
 

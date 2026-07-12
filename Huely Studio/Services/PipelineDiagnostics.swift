@@ -465,7 +465,13 @@ enum PipelineDiagnostics {
                 "distinct palette indices used: \(result.statistics.regionsPerPaletteIndex.count)",
                 "smallest region: \(result.statistics.smallestRegionPixels) px",
                 "largest region: \(result.statistics.largestRegionPixels) px",
-            ],
+            ] + result.paintabilitySegmentationPipeline.executions.map { execution in
+                "\(execution.displayName): \(execution.regionsEntering) → \(execution.regionsLeaving)"
+                    + " · candidates=\(execution.candidatesFound)"
+                    + " attempted=\(execution.mergesAttempted)"
+                    + " accepted=\(execution.mergesAccepted)"
+                    + String(format: " · %.3fs", execution.seconds)
+            },
             passed: passed
         )
     }

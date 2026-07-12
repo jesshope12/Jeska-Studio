@@ -38,22 +38,51 @@ nonisolated enum PaintabilitySegmentationStage: Int, Sendable, Equatable, CaseIt
 }
 
 /// Timing and execution record for one segmentation pipeline pass.
+///
+/// Phase 5.2.1 — `regionsEntering` / `regionsLeaving` are observational
+/// regression-funnel counters only. They do not affect pass behaviour.
 nonisolated struct PaintabilitySegmentationPassExecution: Sendable, Equatable {
     let stage: PaintabilitySegmentationStage
     let displayName: String
     let executed: Bool
     let seconds: TimeInterval
+    /// Region count immediately before the pass ran.
+    let regionsEntering: Int
+    /// Region count immediately after the pass returned.
+    let regionsLeaving: Int
+    /// Candidates identified by the pass (0 for identity / non-merge stages).
+    let candidatesFound: Int
+    /// Candidates that selected a merge target (attempted).
+    let mergesAttempted: Int
+    /// Merges actually applied by `RegionMergeEngine`.
+    let mergesAccepted: Int
+
+    /// Percentage region reduction for this pass: `(enter - leave) / enter * 100`.
+    var percentageReduction: Double {
+        guard regionsEntering > 0 else { return 0 }
+        return Double(regionsEntering - regionsLeaving) / Double(regionsEntering) * 100.0
+    }
 
     init(
         stage: PaintabilitySegmentationStage,
         displayName: String,
         executed: Bool,
-        seconds: TimeInterval
+        seconds: TimeInterval,
+        regionsEntering: Int = 0,
+        regionsLeaving: Int = 0,
+        candidatesFound: Int = 0,
+        mergesAttempted: Int = 0,
+        mergesAccepted: Int = 0
     ) {
         self.stage = stage
         self.displayName = displayName
         self.executed = executed
         self.seconds = seconds
+        self.regionsEntering = regionsEntering
+        self.regionsLeaving = regionsLeaving
+        self.candidatesFound = candidatesFound
+        self.mergesAttempted = mergesAttempted
+        self.mergesAccepted = mergesAccepted
     }
 }
 
@@ -72,13 +101,36 @@ nonisolated struct PaintabilitySegmentationPipelineReport: Sendable, Equatable {
                 stage: stage,
                 displayName: stage.description,
                 executed: false,
-                seconds: 0
+                seconds: 0,
+                regionsEntering: 0,
+                regionsLeaving: 0,
+                candidatesFound: 0,
+                mergesAttempted: 0,
+                mergesAccepted: 0
             )
         },
         totalSeconds: 0,
         textureSimplificationReport: .empty,
         paintabilityGroupingReport: .empty
     )
+
+    /// Observational Phase 5.2.1 funnel summary (no behavioural effect).
+    var regressionFunnelSummary: String {
+        var lines = ["=== Segmentation Pipeline Stage Funnel (observational) ==="]
+        for execution in executions {
+            lines.append(
+                "\(execution.displayName): "
+                    + "\(execution.regionsEntering) → \(execution.regionsLeaving) "
+                    + "(\(String(format: "%+.1f", -execution.percentageReduction))% regions) · "
+                    + "candidates=\(execution.candidatesFound) "
+                    + "attempted=\(execution.mergesAttempted) "
+                    + "accepted=\(execution.mergesAccepted) · "
+                    + String(format: "%.3fs", execution.seconds)
+            )
+        }
+        lines.append(String(format: "Pipeline total: %.3fs", totalSeconds))
+        return lines.joined(separator: "\n")
+    }
 
     var textureSimplification: PaintabilitySegmentationPassExecution {
         execution(for: .textureSimplification)
@@ -105,7 +157,12 @@ nonisolated struct PaintabilitySegmentationPipelineReport: Sendable, Equatable {
             stage: stage,
             displayName: stage.description,
             executed: false,
-            seconds: 0
+            seconds: 0,
+            regionsEntering: 0,
+            regionsLeaving: 0,
+            candidatesFound: 0,
+            mergesAttempted: 0,
+            mergesAccepted: 0
         )
     }
 
@@ -160,18 +217,28 @@ nonisolated enum PaintabilitySegmentationPipeline {
         var groupingReport = PaintabilityGroupingReport.empty
 
         for (stage, pass) in passes {
+            let regionsEntering = current.regionCount
             let measured = try PipelineProfiler.measure {
                 try pass.process(current)
             }
             current = measured.value
+            let regionsLeaving = current.regionCount
+
+            var candidatesFound = 0
+            var mergesAttempted = 0
+            var mergesAccepted = 0
 
             if stage == .textureSimplification {
                 let produced = current.report.textureSimplificationReport
                 textureReport = TextureSimplificationReport.make(
                     candidatesFound: produced.candidatesFound,
                     records: produced.records,
-                    executionSeconds: measured.seconds
+                    executionSeconds: measured.seconds,
+                    mergesAttempted: produced.mergesAttempted
                 )
+                candidatesFound = textureReport.candidatesFound
+                mergesAttempted = textureReport.mergesAttempted
+                mergesAccepted = textureReport.candidatesMerged
             }
 
             if stage == .paintabilityGrouping {
@@ -179,8 +246,12 @@ nonisolated enum PaintabilitySegmentationPipeline {
                 groupingReport = PaintabilityGroupingReport.make(
                     candidatesFound: produced.candidatesFound,
                     records: produced.records,
-                    executionSeconds: measured.seconds
+                    executionSeconds: measured.seconds,
+                    mergesAttempted: produced.mergesAttempted
                 )
+                candidatesFound = groupingReport.candidatesFound
+                mergesAttempted = groupingReport.mergesAttempted
+                mergesAccepted = groupingReport.successfulGroups
             }
 
             executions.append(
@@ -188,7 +259,12 @@ nonisolated enum PaintabilitySegmentationPipeline {
                     stage: stage,
                     displayName: pass.displayName,
                     executed: true,
-                    seconds: measured.seconds
+                    seconds: measured.seconds,
+                    regionsEntering: regionsEntering,
+                    regionsLeaving: regionsLeaving,
+                    candidatesFound: candidatesFound,
+                    mergesAttempted: mergesAttempted,
+                    mergesAccepted: mergesAccepted
                 )
             )
         }
@@ -200,6 +276,16 @@ nonisolated enum PaintabilitySegmentationPipeline {
             textureSimplificationReport: textureReport,
             paintabilityGroupingReport: groupingReport
         )
+        #if DEBUG
+        print(current.report.regressionFunnelSummary)
+        HangTrace.progress(
+            "Segmentation funnel | "
+                + executions.map {
+                    "\($0.stage)=\($0.regionsEntering)→\($0.regionsLeaving)"
+                        + "/c\($0.candidatesFound)/a\($0.mergesAccepted)"
+                }.joined(separator: " · ")
+        )
+        #endif
         return current
     }
 }

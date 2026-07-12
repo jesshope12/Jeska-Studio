@@ -44,6 +44,8 @@ nonisolated struct TextureSimplificationRecord: Sendable, Equatable, Identifiabl
 /// Diagnostics for the Texture Simplification segmentation pass.
 nonisolated struct TextureSimplificationReport: Sendable, Equatable {
     let candidatesFound: Int
+    /// Candidates that selected a merge target (before conflict resolution).
+    let mergesAttempted: Int
     let candidatesMerged: Int
     let averageRemovedSize: Double
     let largestRemovedSize: Int
@@ -55,6 +57,7 @@ nonisolated struct TextureSimplificationReport: Sendable, Equatable {
 
     static let empty = TextureSimplificationReport(
         candidatesFound: 0,
+        mergesAttempted: 0,
         candidatesMerged: 0,
         averageRemovedSize: 0,
         largestRemovedSize: 0,
@@ -68,7 +71,8 @@ nonisolated struct TextureSimplificationReport: Sendable, Equatable {
     static func make(
         candidatesFound: Int,
         records: [TextureSimplificationRecord],
-        executionSeconds: TimeInterval
+        executionSeconds: TimeInterval,
+        mergesAttempted: Int? = nil
     ) -> TextureSimplificationReport {
         let sizes = records.map(\.removedRegionSize)
         let averageSize: Double
@@ -87,6 +91,7 @@ nonisolated struct TextureSimplificationReport: Sendable, Equatable {
 
         return TextureSimplificationReport(
             candidatesFound: candidatesFound,
+            mergesAttempted: mergesAttempted ?? records.count,
             candidatesMerged: records.count,
             averageRemovedSize: averageSize,
             largestRemovedSize: sizes.max() ?? 0,
