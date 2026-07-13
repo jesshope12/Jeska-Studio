@@ -66,10 +66,19 @@ Huely Studio progressively transforms one source image through a pipeline of spe
 
 - ✓ Engine 1 — Colour Quantisation
 - ✓ Engine 2 — Smart Segmentation
-- ✓ Engine 3 — Region Optimisation
+- ✓ Engine 3 — Colouring Optimiser
 - ✓ Engine 4 — Number Placement
 - ✓ Engine 5 — Palette Assignment
-- ✓ Engine 6 — Export Package
+- ✓ Engine 6 — Export
+- ✓ Paintability pipeline (Engine 2 refinement passes + Engine 3 post-optimisation passes)
+- ✓ Export validation (`ExportValidator`, package integrity)
+
+
+
+### Cross-cutting Systems
+
+- ✓ Simplification (analysis only)
+- ✓ Difficulty Engine (Relax / Classic / Masterpiece profiles for Engines 3 and 4)
 
 
 
@@ -79,16 +88,19 @@ Huely Studio progressively transforms one source image through a pipeline of spe
 - ✓ Quantised Preview
 - ✓ Paint-by-Number Preview
 - ✓ Palette Preview
+- ✓ Region Quality Heatmap
 
 
 
 ### Developer Tooling
 
 - ✓ Generation Diagnostics
-- ✓ Accurate Pipeline Profiling
+- ✓ Pipeline Profiler
+- ✓ Hang detection (`HangTrace`)
 - ✓ Performance Breakdown
 - ✓ Generation History
 - ✓ Interactive Region Inspector
+- ✓ Region quality analysis (`RegionQualityAnalyzer`)
 - ✓ Benchmark Artwork Suite
 - ✓ Merge Quality Improvements
 - ✓ Number Placement Optimisation
@@ -97,7 +109,11 @@ Huely Studio progressively transforms one source image through a pipeline of spe
 
 ## Planned
 
-- □ Region Quality Heatmap
+- □ Dedicated shared merge infrastructure (extract shared utilities so Engine 2 does not depend on Engine 3 types)
+- □ Standalone Quality Checker engine
+- □ `.huelybundle` asset packaging (line art, thumbnails, richer media bundle)
+- □ Silhouette Protection implementation (currently an identity scaffold)
+- □ Boundary simplification stage
 - □ Merge Visualiser
 - □ Difficulty Comparison
 - □ Benchmark Runner
@@ -169,19 +185,19 @@ Engine 1 — Colour Quantisation
         ↓
 Engine 2 — Smart Segmentation
         ↓
-Engine 3 — Region Optimisation
+Simplification (analysis only)
+        ↓
+Difficulty Profile
+        ↓
+Engine 3 — Colouring Optimiser
         ↓
 Engine 4 — Number Placement
         ↓
 Engine 5 — Palette Assignment
         ↓
-Engine 6 — Export Package
+Engine 6 — Export
         ↓
-Preview Rendering
-        ↓
-Developer Diagnostics
-        ↓
-Region Inspector
+PaintByNumberPreviewRenderer
 ```
 
 The pipeline is **sequential and composable**. Each stage receives typed output from the previous stage and produces typed output for the next. Engines are independent — any engine may be improved or replaced without rewriting the entire application.
@@ -227,9 +243,11 @@ Each engine has **one responsibility**. Engines do not share logic with siblings
 
 **Purpose:** Reduce the full-colour illustration to a fixed palette of distinct colours.
 
-This is the foundation of the paint-by-number page. Every subsequent engine works from this limited palette rather than the original continuous-tone image. The colour count is adjustable (typically 8–36) and directly influences how complex the final page feels.
+This is the foundation of the paint-by-number page. Every subsequent engine works from this limited palette rather than the original continuous-tone image. The colour count is adjustable (8–36) and directly influences how complex the final page feels.
 
-**Output:** A quantised image and a numbered palette (`PaletteColour` entries).
+Algorithm choice is an implementation detail. The engine contract is the quantised result, not a specific clustering method.
+
+**Output:** A quantised image and a numbered palette (`PaletteColour` list).
 
 **Status:** Implemented (Engine 1).
 
@@ -241,17 +259,17 @@ This is the foundation of the paint-by-number page. Every subsequent engine work
 
 **Purpose:** Identify distinct paintable regions within the quantised artwork.
 
-Smart Segmentation analyses the quantised image to find areas of uniform colour bounded by natural edges. It must respect the palette produced by Colour Quantisation — regions correspond to palette entries, not arbitrary colour values.
+Smart Segmentation classifies pixels against the Engine 1 palette, labels connected components of matching colour, then applies paintability refinement before building the region graph. Refinement includes Texture Simplification and Paintability Grouping. The engine then generates an adjacency graph of neighbouring regions.
 
-The goal is regions that are **meaningful to a colourist**: a petal, a leaf, a shadow — not arbitrary pixel blobs.
+It must respect the palette produced by Colour Quantisation — regions correspond to palette entries, not arbitrary colour values.
 
-**Output:** A region map associating each pixel (or vector path) with a palette index.
+Engine 2 creates **deterministic structural regions** that Engine 3 refines for colouring quality. Meaningful colourist shapes emerge from this foundation plus later optimisation, not from segmentation alone.
 
-**Status:** **Status:** Implemented (Engine 2)
+**Output:** A region label map, region metadata (including palette index), and an adjacency graph.
+
+**Status:** Implemented (Engine 2).
 
 Smart Segmentation is fully implemented and forms the second stage of the Huely Studio generation pipeline.
-
-The engine produces deterministic region maps from quantised artwork and provides the foundation for all downstream processing.
 
 Future work will focus on improving segmentation quality, reducing unnecessary fragmentation and refining region boundaries while preserving deterministic output.
 
@@ -259,21 +277,21 @@ Future work will focus on improving segmentation quality, reducing unnecessary f
 
 
 
-### 3. Region Optimisation
+### 3. Colouring Optimiser
 
 **Purpose:** Refine segmented regions for an enjoyable colouring experience.
 
 Raw segmentation often produces regions that are technically correct but poor to paint: tiny slivers, isolated single-pixel areas, excessively complex boundaries, or regions too small to tap on iPad.
 
-Region Optimisation merges, simplifies, and cleans regions while preserving the overall appearance of the artwork. It enforces minimum region sizes and removes frustrating micro-regions.
+The Colouring Optimiser performs scored multi-pass optimisation: it evaluates neighbouring regions, calculates merge scores, and applies deterministic merges while preserving overall appearance. It consumes Difficulty profiles for parameter presets and optional Simplification importance analysis when scoring merges.
 
-**Output:** An optimised region map with simplified boundaries and merged small areas.
+After scored optimisation, a paintability pipeline runs further conservative refinement (including noise removal and shape recovery stages).
 
-**Status:** **Status:** Implemented (Engine 3)
+**Output:** An optimised region map with merged small areas and improved colouring structure.
 
-Region Optimisation is fully implemented.
+**Status:** Implemented (Engine 3).
 
-The engine evaluates neighbouring regions, calculates merge scores and performs deterministic multi-pass optimisation to simplify artwork while preserving the original appearance.
+The Colouring Optimiser is fully implemented.
 
 Future development will improve merge heuristics, region quality and performance without changing the overall pipeline architecture.
 
@@ -283,15 +301,13 @@ Future development will improve merge heuristics, region quality and performance
 
 ### 4. Number Placement
 
-**Purpose:** Assign numbers to regions and position them for readability.
+**Purpose:** Compute a readable label position for every paintable region.
 
-Each region receives the palette number corresponding to its colour. Numbers must be placed where they are **easy to read** within the region — typically near the visual centroid, avoiding edges and overlapping boundaries.
+Number Placement does not assign paint numbers and does not draw overlay images. It calculates where each region's label should sit — typically toward the visual interior, avoiding edges and overlapping boundaries — and records that position for later preview and export.
 
-Number size and contrast should adapt to region area so that small regions still remain legible without dominating large ones.
+**Output:** Label position data per region (and placement diagnostics).
 
-**Output:** A numbered overlay image and number position data per region.
-
-**Status:** **Status:** Implemented (Engine 4)
+**Status:** Implemented (Engine 4).
 
 Number Placement is fully implemented.
 
@@ -303,77 +319,104 @@ Future work will improve placement quality, readability and generation performan
 
 
 
-### 5. Difficulty Generation
+### 5. Palette Assignment
 
-**Purpose:** Produce Relax, Classic, and Masterpiece variants from the same artwork.
+**Purpose:** Produce the final player-facing paint palette and assign every region a paint number.
 
-All three difficulty levels share the same source illustration but apply different pipeline parameters:
+Palette Assignment collects the colours used by the optimised regions, performs RGB deduplication where enabled, and assigns consecutive paint numbers (1…N). Each region is mapped to exactly one paint number and RGB value for export and preview.
 
+**Output:** A final ordered palette and a paint assignment for every region.
 
-| Difficulty      | Character                                          |
-| --------------- | -------------------------------------------------- |
-| **Relax**       | Fewer colours, larger regions, gentle detail       |
-| **Classic**     | Balanced palette and region count for most players |
-| **Masterpiece** | Maximum detail for advanced colourists             |
-
-
-Difficulty Generation orchestrates parameter changes across upstream engines (colour count, merge thresholds, minimum region size) rather than running separate pipelines.
-
-**Output:** One or more complete paint-by-number pages at the requested difficulty level(s).
-
-**Status:** **Status:** Partially Implemented
-
-The current generation pipeline supports configurable parameters and palette sizes that provide the foundation for multiple difficulty levels.
-
-Dedicated Relax, Classic and Masterpiece generation will continue to evolve as optimisation heuristics and quality tuning improve.
-
-The long-term objective is to generate all difficulty variants from a single deterministic pipeline using different configuration presets.
+**Status:** Implemented (Engine 5).
 
 ---
 
 
 
-### 6. Quality Checker
+### 6. Export
 
-**Purpose:** Validate the generated page before it reaches the artist or export.
+**Purpose:** Validate pipeline completeness and package the finished paint-by-number page for Huely.
 
-The Quality Checker inspects the final output for common problems:
+Export validates Stage 9 completeness, builds a `HuelyExportPackage`, encodes deterministic sorted-key JSON, and attaches an integrity hash. The package is the Studio preview source of truth.
 
-- Unnumbered regions
-- Numbers placed outside their region
-- Regions too small to colour comfortably on iPad
-- Palette gaps or duplicate entries
-- Missing or corrupt assets
+Richer asset bundles (for example line art, thumbnails, or a `.huelybundle` container) remain future work agreed with the Huely iPad app.
 
-It surfaces warnings and blockers so issues are caught **before export**, not after a page reaches the Huely app.
+**Output:** A validated `HuelyExportPackage` with deterministic JSON encoding and integrity hash.
 
-**Output:** A quality report (pass, warnings, or failures) with actionable detail.
-
-**Status:** **Status:** Partially Implemented
-
-Generation Diagnostics, Pipeline Profiling, Performance Breakdown, Generation History and the Region Inspector already provide significant validation during development.
-
-A dedicated Quality Checker engine will be introduced in a future version to perform automated validation before export, including region quality analysis, numbering verification and export integrity checks.
-
----
-
-
-
-### 7. Export
-
-**Purpose:** Package the finished paint-by-number page for the Huely iPad app.
-
-Export produces a bundle containing everything the iPad app needs: numbered artwork, line art (if applicable), palette definition, region data, difficulty metadata, and preview thumbnails.
-
-The export format is defined jointly with the Huely iPad app and must be validated by the Quality Checker before writing to disk.
-
-**Output:** A `.huelybundle` (or agreed format) ready for import into Huely.
-
-**Status:** **Status:** Implemented (Engine 6)
+**Status:** Implemented (Engine 6).
 
 The export pipeline is fully implemented and produces deterministic paint-by-number packages for preview and future consumption by the Huely iPad application.
 
 The export format will continue to evolve alongside the Huely app while maintaining backwards compatibility wherever practical.
+
+---
+
+
+
+## Cross-cutting Systems
+
+These systems support the numbered pipeline. They are not Engines 1–6.
+
+### Simplification
+
+**Purpose:** Analyse segmented regions before optimisation without changing puzzle geometry.
+
+Simplification is an analysis-only stage between Engine 2 and Engine 3. It produces `RegionImportance` data (and related shape/noise signals) and supplies importance-aware information to Engine 3 via an importance cache.
+
+It does **not** modify regions, merge areas, or alter the Engine 2 label map.
+
+**Status:** Implemented.
+
+---
+
+
+
+### Difficulty
+
+**Purpose:** Provide Relax, Classic, and Masterpiece behaviour through configuration profiles.
+
+| Difficulty      | Character                                          |
+| --------------- | -------------------------------------------------- |
+| **Relax**       | Larger regions, gentler optimisation               |
+| **Classic**     | Balanced optimisation and placement for most players |
+| **Masterpiece** | Finer detail for advanced colourists               |
+
+Difficulty supplies parameter presets to Engine 3 optimisation and Engine 4 placement. It does **not** determine Engine 1 colour count — colour count remains a separate Studio control.
+
+One difficulty profile is applied per generation run. Generating all three variants from a single artwork remains a future workflow enhancement.
+
+**Status:** Partially Implemented (profiles for Engines 3 and 4 are implemented; batch multi-variant generation is not).
+
+---
+
+
+
+### Quality Checker
+
+**Purpose:** Validate the generated page before it reaches the artist or export.
+
+A standalone Quality Checker engine is still **future work**. It is intended to surface warnings and blockers for problems such as unnumbered regions, numbers outside their region, regions too small to colour comfortably, palette gaps or duplicates, and missing or corrupt assets.
+
+Current validation is provided through `ExportValidator`, generation diagnostics, and per-engine verification suites rather than a dedicated Quality Checker stage.
+
+**Status:** Future (supporting validation already exists in export and developer tooling).
+
+---
+
+
+
+### Diagnostics
+
+Huely Studio follows a diagnostics-first development philosophy. Developer tooling observes the pipeline without changing exported puzzle data.
+
+Current diagnostics include:
+
+- `GenerationDiagnostics` — stage timings and generation metrics
+- `PipelineProfiler` — accurate per-stage profiling
+- `HangTrace` — DEBUG hang and progress instrumentation
+- `RegionQualityAnalyzer` — post-generation region quality analysis
+
+Related surfaces such as Generation History and the Region Inspector present these signals to developers. Diagnostics must remain development-oriented and must not modify exported puzzle data.
 
 ---
 
