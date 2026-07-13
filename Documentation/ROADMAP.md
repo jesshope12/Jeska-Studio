@@ -23,7 +23,7 @@ Development phases for the Huely Studio generator pipeline. Each phase delivers 
 
 ## Phase 2 — Smart Segmentation
 
-**Status:** Planned
+**Status:** ✓ Complete
 
 **Goal:** Identify distinct paintable regions within the quantised artwork, bounded by natural edges and aligned to the palette.
 
@@ -38,9 +38,23 @@ Development phases for the Huely Studio generator pipeline. Each phase delivers 
 
 ---
 
-## Phase 3 — Region Optimisation
+## Simplification (cross-cutting)
 
-**Status:** Planned
+**Status:** ✓ Complete
+
+**Placement:** Between Engine 2 (Smart Segmentation) and Engine 3 (Colouring Optimiser).
+
+**Goal:** Analyse segmented regions without modifying puzzle geometry, and supply importance-aware information to Engine 3.
+
+**Outputs:**
+- `RegionImportance` data / importance cache for Engine 3
+- Analysis-only metrics (does not merge or rewrite regions)
+
+---
+
+## Phase 3 — Colouring Optimiser
+
+**Status:** ✓ Complete
 
 **Goal:** Refine segmented regions for an enjoyable iPad colouring experience by merging tiny areas, simplifying boundaries, and removing frustrating micro-regions.
 
@@ -58,7 +72,7 @@ Development phases for the Huely Studio generator pipeline. Each phase delivers 
 
 ## Phase 4 — Number Placement
 
-**Status:** Planned
+**Status:** ✓ Complete
 
 **Goal:** Assign palette numbers to each region and position them for maximum readability within the artwork.
 
@@ -74,7 +88,49 @@ Development phases for the Huely Studio generator pipeline. Each phase delivers 
 
 ---
 
-## Phase 5 — Difficulty Generation
+## Phase 5 — Palette Assignment
+
+**Status:** ✓ Complete
+
+**Goal:** Produce the final player-facing paint palette and assign every region a paint number.
+
+**Inputs:**
+- Number placement result from Phase 4
+- Optimised regions and quantisation palette
+
+**Outputs:**
+- Final ordered palette with consecutive paint numbers (1…N)
+- Per-region paint assignments (paint number + RGB)
+- Palette assignment report (used/unused indices, RGB deduplication)
+
+---
+
+## Phase 7 — Export
+
+**Status:** ✓ Complete
+
+**Goal:** Package validated paint-by-number pages into a deterministic export the Huely iPad app and Studio preview can consume.
+
+**Inputs:**
+- Palette assignment result from Phase 5
+- Artwork identifier, difficulty metadata, requested colour count, timestamp
+- Export parameters (schema / engine / export version)
+
+**Outputs:**
+- `HuelyExportPackage` (regions, palette, metadata, generation settings)
+- Deterministic sorted-key JSON encoding
+- Integrity hash (SHA-256)
+- Export confirmation or error
+
+Richer `.huelybundle` asset packaging (line art, thumbnails, numbered artwork files) remains future work — see Future Architecture.
+
+---
+
+## Cross-cutting Systems
+
+These capabilities support the numbered engine phases. They are not Engines 1–6.
+
+### Difficulty Generation
 
 **Status:** Planned
 
@@ -90,9 +146,7 @@ Development phases for the Huely Studio generator pipeline. Each phase delivers 
 - Numbered overlay, palette, and region data for each variant
 - Difficulty metadata
 
----
-
-## Phase 6 — Quality Checker
+### Quality Checker
 
 **Status:** Planned
 
@@ -109,21 +163,18 @@ Development phases for the Huely Studio generator pipeline. Each phase delivers 
 
 ---
 
-## Phase 7 — Export
+## Future Architecture
 
-**Status:** Planned
-
-**Goal:** Package validated paint-by-number pages into a bundle the Huely iPad app can consume.
-
-**Inputs:**
-- Quality-checked paint-by-number page from Phase 6
-- Export destination (user-selected path)
-- Bundle format specification (agreed with Huely iPad app)
-
-**Outputs:**
-- Huely bundle file (e.g. `.huelybundle`)
-- Manifest, numbered artwork, palette JSON, region data, preview thumbnail(s)
-- Export confirmation or error
+- Shared merge infrastructure (extract shared utilities so Engine 2 does not depend on Engine 3 types)
+- Boundary simplification
+- Silhouette Protection
+- Standalone Quality Checker
+- `.huelybundle` asset packaging
+- Batch Generation
+- Collection Builder
+- Merge Visualiser
+- Difficulty Comparison
+- Benchmark Runner
 
 ---
 
@@ -132,12 +183,14 @@ Development phases for the Huely Studio generator pipeline. Each phase delivers 
 | Phase | Engine / Capability | Status |
 |-------|---------------------|--------|
 | 1 | Colour Quantisation | ✓ Complete |
-| 2 | Smart Segmentation | Planned |
-| 3 | Region Optimisation | Planned |
-| 4 | Number Placement | Planned |
-| 5 | Difficulty Generation | Planned |
-| 6 | Quality Checker | Planned |
-| 7 | Export | Planned |
+| 2 | Smart Segmentation | ✓ Complete |
+| — | Simplification (cross-cutting) | ✓ Complete |
+| 3 | Colouring Optimiser | ✓ Complete |
+| 4 | Number Placement | ✓ Complete |
+| 5 | Palette Assignment | ✓ Complete |
+| 7 | Export | ✓ Complete |
+| — | Difficulty Generation (cross-cutting) | Planned |
+| — | Quality Checker (cross-cutting) | Planned |
 
 ---
 
