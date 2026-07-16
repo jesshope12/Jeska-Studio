@@ -9,31 +9,25 @@ import Foundation
 
 /// Top-level contract for Generation Engine v2 (paintability-first).
 ///
-/// Intended flow (architecture scaffold — not wired into the app UI):
-///
 /// ```
 /// Import Image
 ///   → Engine 1 Colour Quantisation          (shared with Generation v1)
 ///   → Engine 2 Visual Analysis              (v2)
 ///   → Engine 3 Paintability Decision        (v2)
-///   → Engine 4 Region Builder               (v2)  ← quantised image + plan only
-///   → Engine 5 Region Refinement            (v2)
-///   → Engine 6 Number Placement             (shared; handoff TBD)
-///   → Export                                (shared; handoff TBD)
+///   → Engine 4 Region Builder               (v2)
+///   → Engine 5 Region Refinement            (v2; placeholder pass-through)
+///   → Number Placement                      (shared via GenerationV2TailAdapter)
+///   → Palette Assignment / Export           (shared)
 /// ```
 ///
-/// Generation v1 (Connected Components → Merge / Colouring Optimiser) remains the
-/// active production path. This protocol lets v2 evolve without coupling to v1
-/// orchestration in `GeneratorViewModel`.
+/// Generation v1 remains available for benchmarking via `GenerationEngineSelection`.
 nonisolated protocol GenerationV2Pipeline: Sendable {
     func process(_ input: GenerationV2Input) throws -> GenerationV2Result
 }
 
-/// Composes the Generation v2 scaffold engines end-to-end.
+/// Composes Generation v2 engines end-to-end through Region Refinement.
 ///
-/// Compiles and runs as a pass-through scaffold. Not invoked by the Studio UI,
-/// so Generation v1 output is unchanged.
-///
+/// Invoked by `GeneratorViewModel` when `GenerationEngineSelection.activeVersion == .v2`.
 /// Region Builder receives only quantisation + `PaintabilityPlan` (never analysis maps).
 nonisolated struct PlaceholderGenerationV2Pipeline: GenerationV2Pipeline {
     private let visualAnalysisEngine: PlaceholderVisualAnalysisEngine
@@ -54,18 +48,27 @@ nonisolated struct PlaceholderGenerationV2Pipeline: GenerationV2Pipeline {
     }
 
     func process(_ input: GenerationV2Input) throws -> GenerationV2Result {
+        print("[GenerationV2] Starting")
+
         let analysisResult = try visualAnalysisEngine.process(
             VisualAnalysisInput(quantisationResult: input.quantisation)
         )
+        print("[GenerationV2] Visual Analysis complete")
+
         let decisionResult = try paintabilityDecisionEngine.process(
             PaintabilityDecisionInput(visualAnalysisResult: analysisResult)
         )
+        print("[GenerationV2] Paintability Decision complete")
+
         let builderResult = try regionBuilderEngine.process(
             RegionBuilderInput(decisionResult: decisionResult)
         )
+        print("[GenerationV2] Region Builder complete")
+
         let refinementResult = try regionRefinementEngine.process(
             RegionRefinementInput(builderResult: builderResult)
         )
+        print("[GenerationV2] Region Refinement complete")
 
         return GenerationV2Result(
             quantisation: refinementResult.quantisation,

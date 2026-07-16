@@ -9,7 +9,10 @@ import CoreGraphics
 import Foundation
 import Observation
 
-/// Manages artwork import and the full Engines 1–6 paint-by-number pipeline.
+/// Manages artwork import and the full paint-by-number pipeline.
+///
+/// Engine path is selected by `GenerationEngineSelection.activeVersion`
+/// (v1 Connected-Components path, or v2 paintability-first path).
 @Observable
 @MainActor
 final class GeneratorViewModel {
@@ -99,6 +102,7 @@ final class GeneratorViewModel {
     private let smartSegmentationEngine = ConnectedComponentSmartSegmentationEngine()
     private let colouringOptimiserEngine = ColouringOptimiserEngine()
     private let simplificationEngine = SimplificationEngine()
+    private let generationV2Pipeline = PlaceholderGenerationV2Pipeline()
     private let numberPlacementEngine = NumberPlacementEngine()
     private let paletteAssignmentEngine = PaletteAssignmentEngine()
     private let exportEngine = ExportEngine()
@@ -239,10 +243,12 @@ final class GeneratorViewModel {
         let artworkIdentifier = artwork.id.uuidString
         let imageLoadDuration = lastImageLoadDuration
         let profilingEnabled = PipelineProfiling.isEnabled
+        let engineVersion = GenerationEngineSelection.activeVersion
         let quantisationEngine = colourQuantisationEngine
         let segmentationEngine = smartSegmentationEngine
         let simplifyingEngine = simplificationEngine
         let optimiserEngine = colouringOptimiserEngine
+        let v2Pipeline = generationV2Pipeline
         let placementEngine = numberPlacementEngine
         let paletteEngine = paletteAssignmentEngine
         let exportEngine = exportEngine
@@ -279,6 +285,27 @@ final class GeneratorViewModel {
 
                 quantisationResult = quantisation
                 isQuantising = false
+
+                // Sprint G4.5 — temporary engine switch. v1 path below is unchanged.
+                if engineVersion == .v2 {
+                    try await runGenerationV2Pipeline(
+                        quantisation: quantisation,
+                        quantisationSeconds: quantisationSeconds,
+                        image: image,
+                        artworkIdentifier: artworkIdentifier,
+                        colourCount: colourCount,
+                        difficulty: difficulty,
+                        imageLoadDuration: imageLoadDuration,
+                        pipelineWallStartedAt: pipelineWallStartedAt,
+                        v2Pipeline: v2Pipeline,
+                        placementEngine: placementEngine,
+                        paletteEngine: paletteEngine,
+                        exportEngine: exportEngine
+                    )
+                    resetLoadingFlags()
+                    return
+                }
+
                 isSegmenting = true
 
                 #if DEBUG
@@ -592,6 +619,139 @@ final class GeneratorViewModel {
 
             resetLoadingFlags()
         }
+    }
+
+    /// Generation Engine v2 path: Visual Analysis → … → Refinement → shared tail.
+    ///
+    /// Does not run Smart Segmentation, Simplification, or Colouring Optimiser.
+    private func runGenerationV2Pipeline(
+        quantisation: ColourQuantisationResult,
+        quantisationSeconds: TimeInterval,
+        image: CGImage,
+        artworkIdentifier: String,
+        colourCount: Int,
+        difficulty: Difficulty,
+        imageLoadDuration: TimeInterval?,
+        pipelineWallStartedAt: CFAbsoluteTime,
+        v2Pipeline: PlaceholderGenerationV2Pipeline,
+        placementEngine: NumberPlacementEngine,
+        paletteEngine: PaletteAssignmentEngine,
+        exportEngine: ExportEngine
+    ) async throws {
+        isSegmenting = true
+        isOptimising = false
+
+        let difficultyProfile = DifficultyEngine.profile(for: difficulty)
+        let v2Input = GenerationV2Input(quantisationResult: quantisation)
+        let v2Measured = try await PipelineProfiler.measureDetached {
+            try v2Pipeline.process(v2Input)
+        }
+        let generationV2 = v2Measured.value
+
+        guard !Task.isCancelled else { return }
+
+        isSegmenting = false
+        isOptimising = true
+
+        let placementInputMeasured = try await PipelineProfiler.measureDetached {
+            try GenerationV2TailAdapter.makeNumberPlacementInput(
+                from: generationV2,
+                parameters: difficultyProfile.placementParameters
+            )
+        }
+        let placementInput = placementInputMeasured.value
+
+        guard !Task.isCancelled else { return }
+
+        isOptimising = false
+        isPlacingNumbers = true
+
+        let placementMeasured = try await PipelineProfiler.measureDetached {
+            try placementEngine.process(placementInput)
+        }
+        let placement = placementMeasured.value
+        let numberPlacementSeconds = placementMeasured.seconds
+        print("[GenerationV2] Number Placement complete")
+
+        guard !Task.isCancelled else { return }
+
+        numberPlacementResult = placement
+        isPlacingNumbers = false
+        isAssigningPalette = true
+
+        let paletteInput = PaletteAssignmentInput(numberPlacementResult: placement)
+        let paletteMeasured = try await PipelineProfiler.measureDetached {
+            try paletteEngine.process(paletteInput)
+        }
+        let paletteAssignment = paletteMeasured.value
+
+        guard !Task.isCancelled else { return }
+
+        paletteAssignmentResult = paletteAssignment
+        isAssigningPalette = false
+        isExporting = true
+
+        let timestamp = ISO8601DateFormatter().string(from: Date())
+        let exportInput = ExportInput(
+            paletteAssignmentResult: paletteAssignment,
+            artworkIdentifier: artworkIdentifier,
+            difficulty: difficulty,
+            requestedColourCount: colourCount,
+            timestamp: timestamp
+        )
+        let exportMeasured = try await PipelineProfiler.measureDetached {
+            try exportEngine.process(exportInput)
+        }
+        let export = exportMeasured.value
+        print("[GenerationV2] Export complete")
+
+        guard !Task.isCancelled else { return }
+
+        let previewMeasured = try await PipelineProfiler.measureDetached {
+            try PaintByNumberPreviewRenderer.render(
+                package: export.package,
+                labelMap: export.paletteAssignment.labelMap
+            )
+        }
+        let previewImage = previewMeasured.value
+
+        guard !Task.isCancelled else { return }
+
+        let pipelineWallSeconds = PipelineProfiler.elapsedSeconds(since: pipelineWallStartedAt)
+        let loadSeconds = imageLoadDuration ?? 0
+        let sumOfStages = loadSeconds
+            + quantisationSeconds
+            + v2Measured.seconds
+            + placementInputMeasured.seconds
+            + numberPlacementSeconds
+            + paletteMeasured.seconds
+            + exportMeasured.seconds
+            + previewMeasured.seconds
+
+        exportResult = export
+        paintByNumberPreviewImage = previewImage
+        lastGenerationDuration = sumOfStages
+        regionQualityReport = try? RegionQualityAnalyzer.analyze(
+            labelMap: placement.labelMap,
+            regions: placement.regions
+        )
+
+        #if DEBUG
+        HangTrace.reportRebuildSummary()
+        HangTrace.progress(
+            "generation v2 wall-clock complete | \(String(format: "%.3fs", pipelineWallSeconds))"
+        )
+        print(
+            """
+            [GenerationV2] Summary
+            Regions: \(generationV2.regionCount)
+            Coverage: complete ownership handed to Number Placement
+            Wall-clock: \(String(format: "%.3fs", loadSeconds + pipelineWallSeconds))
+            Image: \(image.width) × \(image.height)
+            """
+        )
+        #endif
+
     }
 
     private func assignError(_ error: Error) {
