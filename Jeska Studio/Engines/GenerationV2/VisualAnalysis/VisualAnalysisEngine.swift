@@ -22,8 +22,8 @@ where Input == VisualAnalysisInput, Output == VisualAnalysisResult {}
 
 /// Generation v2 Visual Analysis engine.
 ///
-/// Computes real `EdgeMap` and `GradientMap` via deterministic analyzers.
-/// Texture, noise, colour-continuity, and saliency maps remain sized placeholders.
+/// Computes real `EdgeMap`, `GradientMap`, and `TextureMap` via deterministic analyzers.
+/// Noise, colour-continuity, and saliency maps remain sized placeholders.
 /// Passes quantisation through unchanged.
 nonisolated struct PlaceholderVisualAnalysisEngine: VisualAnalysisEngine {
     func process(_ input: VisualAnalysisInput) throws -> VisualAnalysisResult {
@@ -33,13 +33,14 @@ nonisolated struct PlaceholderVisualAnalysisEngine: VisualAnalysisEngine {
 
         let edgeMap = try EdgeAnalyzer.analyze(quantisedImage: image)
         let gradientMap = try GradientAnalyzer.analyze(quantisedImage: image)
+        let textureMap = try TextureAnalyzer.analyze(quantisedImage: image)
 
         let analysis = VisualAnalysis(
             width: width,
             height: height,
             edgeMap: edgeMap,
             gradientMap: gradientMap,
-            textureMap: .placeholder(width: width, height: height),
+            textureMap: textureMap,
             noiseMap: .placeholder(width: width, height: height),
             colourContinuityMap: .placeholder(width: width, height: height),
             saliencyMap: .placeholder(width: width, height: height)

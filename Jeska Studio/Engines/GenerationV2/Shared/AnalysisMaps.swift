@@ -154,20 +154,68 @@ nonisolated struct GradientMap: Sendable, Equatable {
 
 // MARK: - TextureMap
 
-/// Local texture / detail-density estimates across the quantised image.
+/// Local detail-density estimates across the quantised image.
 ///
-/// Responsibility: describe busy versus smooth areas so later engines can
-/// avoid over-fragmenting textured regions when building paintable areas.
-/// Descriptive only — does not create regions.
+/// # What this measures
+///
+/// Per-pixel **texture density** (`0...1`): how much repeated fine visual
+/// complexity exists in a local neighbourhood, independent of which colours
+/// are present. High values mark busy detail; low values mark smooth paint.
+///
+/// Complements sibling maps:
+/// - `EdgeMap` — where boundaries exist.
+/// - `GradientMap` — where smooth tonal transitions exist.
+/// - `TextureMap` — where repeated fine detail exists.
+///
+/// # Why this matters for paint-by-number
+///
+/// Highly textured areas (fur, foliage, fabric weave) explode into countless
+/// tiny regions if every fleck becomes its own paint cell. Density cues let
+/// later engines simplify busy zones while keeping smooth surfaces readable.
+///
+/// # Primary consumer
+///
+/// **Paintability Planner** (Generation v2 Engine 3) uses this when setting
+/// region budgets and simplification intent. **Region Refinement** (Engine 5)
+/// may also consult it when cleaning over-detailed areas.
+///
+/// Descriptive only — does not create, merge, split, or score regions.
+///
+/// When `isPlaceholder` is `false`, `densities` holds one value per pixel in
+/// row-major order.
 nonisolated struct TextureMap: Sendable, Equatable {
     let width: Int
     let height: Int
+    /// Per-pixel detail density in `0...1`, row-major. Empty while placeholder.
+    let densities: [Float]
     /// `true` while texture densities have not been computed by a real analysis pass.
     let isPlaceholder: Bool
 
     /// Placeholder map sized to the source image; no texture values yet.
     static func placeholder(width: Int, height: Int) -> TextureMap {
-        TextureMap(width: width, height: height, isPlaceholder: true)
+        TextureMap(width: width, height: height, densities: [], isPlaceholder: true)
+    }
+
+    /// Real analysis map. `densities.count` must equal `width * height`.
+    init(width: Int, height: Int, densities: [Float]) {
+        precondition(densities.count == width * height, "TextureMap densities must match dimensions")
+        self.width = width
+        self.height = height
+        self.densities = densities
+        self.isPlaceholder = false
+    }
+
+    /// Detail density at `(x, y)`, or `0` when this map is still a placeholder.
+    func density(atX x: Int, y: Int) -> Float {
+        guard !isPlaceholder, x >= 0, y >= 0, x < width, y < height else { return 0 }
+        return densities[(y * width) + x]
+    }
+
+    private init(width: Int, height: Int, densities: [Float], isPlaceholder: Bool) {
+        self.width = width
+        self.height = height
+        self.densities = densities
+        self.isPlaceholder = isPlaceholder
     }
 }
 
