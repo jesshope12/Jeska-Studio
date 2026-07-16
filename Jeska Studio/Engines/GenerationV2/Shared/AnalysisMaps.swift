@@ -221,20 +221,70 @@ nonisolated struct TextureMap: Sendable, Equatable {
 
 // MARK: - NoiseMap
 
-/// Speckle and noise-likelihood cues across the quantised image.
+/// Likelihood that local variation is insignificant image noise.
 ///
-/// Responsibility: describe where pixels look like insignificant noise so later
-/// engines can plan cleanup without treating noise as meaningful structure.
-/// Descriptive only — does not remove or merge regions.
+/// # What this measures
+///
+/// Per-pixel **noise likelihood** (`0...1`): whether local visual variation looks
+/// like an isolated palette speckle, compression fleck, or other insignificant
+/// inconsistency — rather than meaningful structure (edges, soft ramps, or
+/// intentional texture).
+///
+/// Derived from the quantised image plus `EdgeMap`, `GradientMap`, `TextureMap`,
+/// and `ColourContinuityMap`:
+/// - Isolated / rare local palette keys raise likelihood.
+/// - Strong edges and soft gradient ramps suppress it (meaningful structure).
+/// - Speckles on otherwise continuous surfaces score higher.
+///
+/// # Why this matters for paint-by-number
+///
+/// Noise becomes tiny, unpaintable regions that clutter the page. Detecting it
+/// early lets later engines plan cleanup instead of asking painters to fill
+/// single-pixel islands.
+///
+/// # Primary consumer
+///
+/// **Region Refinement** (Generation v2 Engine 5) uses this when cleaning
+/// insignificant speckles. **Paintability Planner** (Engine 3) may also consult
+/// it when setting simplification / cleanup intent.
+///
+/// Descriptive only — does not remove, merge, or delete regions.
+///
+/// When `isPlaceholder` is `false`, `likelihoods` holds one value per pixel in
+/// row-major order.
 nonisolated struct NoiseMap: Sendable, Equatable {
     let width: Int
     let height: Int
+    /// Per-pixel noise likelihood in `0...1`, row-major. Empty while placeholder.
+    let likelihoods: [Float]
     /// `true` while noise estimates have not been computed by a real analysis pass.
     let isPlaceholder: Bool
 
     /// Placeholder map sized to the source image; no noise values yet.
     static func placeholder(width: Int, height: Int) -> NoiseMap {
-        NoiseMap(width: width, height: height, isPlaceholder: true)
+        NoiseMap(width: width, height: height, likelihoods: [], isPlaceholder: true)
+    }
+
+    /// Real analysis map. `likelihoods.count` must equal `width * height`.
+    init(width: Int, height: Int, likelihoods: [Float]) {
+        precondition(likelihoods.count == width * height, "NoiseMap likelihoods must match dimensions")
+        self.width = width
+        self.height = height
+        self.likelihoods = likelihoods
+        self.isPlaceholder = false
+    }
+
+    /// Noise likelihood at `(x, y)`, or `0` when this map is still a placeholder.
+    func likelihood(atX x: Int, y: Int) -> Float {
+        guard !isPlaceholder, x >= 0, y >= 0, x < width, y < height else { return 0 }
+        return likelihoods[(y * width) + x]
+    }
+
+    private init(width: Int, height: Int, likelihoods: [Float], isPlaceholder: Bool) {
+        self.width = width
+        self.height = height
+        self.likelihoods = likelihoods
+        self.isPlaceholder = isPlaceholder
     }
 }
 
