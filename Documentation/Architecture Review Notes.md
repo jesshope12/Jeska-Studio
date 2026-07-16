@@ -34,7 +34,7 @@ Import
   → Engine 3  Colouring Optimiser (+ paintability pipeline)
   → Engine 4  Number Placement
   → Engine 5  Palette Assignment
-  → Engine 6  Export Package
+  → Engine 6  Export
   → Preview renderer
 ```
 
@@ -152,7 +152,7 @@ Colour count remains a Studio control at Engine 1; Engine 5 correctly finalises 
 
 ---
 
-## Engine 6 Assessment — Export Package
+## Engine 6 Assessment — Export
 
 **Role:** Validate pipeline completeness and package a deterministic export for Huely.
 

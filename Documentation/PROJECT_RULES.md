@@ -86,7 +86,16 @@ Huely Studio transforms a single finished coloured illustration into a paint-by-
 ### Primary workflow
 
 ```
-Import Artwork → Colour Quantisation → Region Detection → Number Placement → Preview → Refine → Save → Export
+Import Artwork
+  → Colour Quantisation
+  → Smart Segmentation
+  → Simplification (analysis only)
+  → Difficulty Profile
+  → Colouring Optimiser
+  → Number Placement
+  → Palette Assignment
+  → Export
+  → Preview
 ```
 
 ### Engine rules
@@ -96,9 +105,13 @@ Each engine has **one responsibility**. Engines do not share logic with siblings
 | Engine | Responsibility |
 |--------|----------------|
 | **1 — Colour Quantisation** | Reduce the illustration to a fixed palette |
-| **2 — Region Detection** | Segment the quantised image into paintable regions |
-| **3 — Number Placement** | Assign and position numbers within regions |
-| *Future* | Line art extraction, difficulty variants, export packaging |
+| **2 — Smart Segmentation** | Segment the quantised image into paintable regions |
+| **3 — Colouring Optimiser** | Refine regions for enjoyable colouring |
+| **4 — Number Placement** | Position readable labels within regions |
+| **5 — Palette Assignment** | Assign consecutive paint numbers to the final palette |
+| **6 — Export** | Validate and package the paint-by-number result |
+
+Cross-cutting systems (Simplification, Difficulty, diagnostics) support this pipeline and are not numbered engines.
 
 Every engine conforms to the shared `GeneratorEngine` protocol:
 
@@ -123,7 +136,7 @@ Manual tools exist **only to refine automatically generated results**. The gener
 
 ### Difficulty levels
 
-Relax, Classic, and Masterpiece are difficulty variants applied to the **same artwork** through `DifficultyGenerationService`. They adjust engine parameters (e.g. colour count, region granularity) — not separate workflows.
+Relax, Classic, and Masterpiece are difficulty variants applied to the **same artwork** through `DifficultyEngine`. They adjust engine parameters (e.g. region size thresholds, merge aggressiveness, placement weights) — not separate workflows.
 
 ---
 

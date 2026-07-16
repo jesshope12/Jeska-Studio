@@ -32,7 +32,7 @@ When adding an entry, include:
 
 ---
 
-## Region Optimisation
+## Colouring Optimiser
 
 *No entries yet. Test with real artwork before logging issues.*
 

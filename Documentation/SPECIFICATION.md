@@ -222,7 +222,6 @@ Current tools include:
 
 Future tools include:
 
-- Region Quality Heatmap
 - Merge Visualiser
 - Difficulty Comparison
 - Benchmark Runner
@@ -468,7 +467,7 @@ Huely Studio
 
 ↓
 
-Export Package
+Export
 
 ↓
 

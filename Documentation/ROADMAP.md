@@ -74,17 +74,15 @@ Development phases for the Huely Studio generator pipeline. Each phase delivers 
 
 **Status:** ✓ Complete
 
-**Goal:** Assign palette numbers to each region and position them for maximum readability within the artwork.
+**Goal:** Compute a readable label position for every paintable region.
 
 **Inputs:**
 - Optimised region map from Phase 3
-- Palette from Phase 1
-- Quantised or line art reference image
+- Difficulty placement parameters
 
 **Outputs:**
-- Numbered overlay image (`CGImage`)
-- Number placement data per region (position, font size, palette index)
-- Line art base (if generated or derived at this stage)
+- Label position data per region
+- Placement diagnostics / report
 
 ---
 
@@ -132,7 +130,7 @@ These capabilities support the numbered engine phases. They are not Engines 1–
 
 ### Difficulty Generation
 
-**Status:** Planned
+**Status:** Partially Complete
 
 **Goal:** Produce Relax, Classic, and Masterpiece variants from the same source artwork by varying pipeline parameters across upstream engines.
 
@@ -189,7 +187,7 @@ These capabilities support the numbered engine phases. They are not Engines 1–
 | 4 | Number Placement | ✓ Complete |
 | 5 | Palette Assignment | ✓ Complete |
 | 7 | Export | ✓ Complete |
-| — | Difficulty Generation (cross-cutting) | Planned |
+| — | Difficulty Generation (cross-cutting) | Partially Complete |
 | — | Quality Checker (cross-cutting) | Planned |
 
 ---

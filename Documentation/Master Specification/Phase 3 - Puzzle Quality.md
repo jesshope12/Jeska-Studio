@@ -116,7 +116,7 @@ Phase 3.6 — Intelligent Simplification Foundation.
 
 # 3.6 Intelligent Simplification Foundation
 
-✓ Complete — Analysis-only Simplification Engine between Smart Segmentation and Colouring Optimisation.
+✓ Complete — Analysis-only Simplification Engine between Smart Segmentation and Colouring Optimiser.
 
 ### Delivered
 
