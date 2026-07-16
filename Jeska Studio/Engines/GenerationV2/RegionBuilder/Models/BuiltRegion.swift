@@ -7,19 +7,46 @@
 
 import Foundation
 
-/// A paintable region produced by Region Builder (Engine 4).
+/// A paintable region produced by Region Builder growth (Engine 4).
 ///
-/// Sprint G4.0 defines the type only. Geometry, labels, and palette membership
-/// will be filled when seed selection and growth are implemented. Distinct from
-/// Generation v1 `PaintableRegion` so v2 can evolve independently.
+/// Owns a disjoint set of pixels. Distinct from Generation v1 `PaintableRegion`
+/// so v2 can evolve independently. Used by Budget, Coverage, Refinement, and
+/// eventually Export.
 nonisolated struct BuiltRegion: Sendable, Equatable, Identifiable {
-    /// Stable region identifier (1-based when generation lands).
+    /// Stable region identifier (matches originating seed id).
     let id: UInt32
-    /// Number of pixels owned by this region. Zero in the architectural scaffold.
-    let pixelCount: Int
+    /// Seed that originated this region.
+    let seed: RegionSeed
+    /// Row-major pixel indices owned by this region (sorted ascending).
+    let pixelIndices: [Int]
+    /// Quantised colour key (`0xRRGGBB`) taken from the seed pixel.
+    let quantisedColourKey: UInt32
+    /// Inclusive bounding box in image coordinates.
+    let minX: Int
+    let maxX: Int
+    let minY: Int
+    let maxY: Int
+    /// Mean preferred-growth strength across owned pixels (`0...1`).
+    let meanPreferredGrowth: Float
+    /// Mean protected-boundary strength across owned pixels (`0...1`).
+    let meanBoundaryStrength: Float
 
-    /// Empty scaffold region used until generation is implemented.
-    static func placeholder(id: UInt32) -> BuiltRegion {
-        BuiltRegion(id: id, pixelCount: 0)
+    /// Number of owned pixels.
+    var pixelCount: Int { pixelIndices.count }
+
+    /// Empty scaffold region (no pixels).
+    static func placeholder(id: UInt32, seed: RegionSeed) -> BuiltRegion {
+        BuiltRegion(
+            id: id,
+            seed: seed,
+            pixelIndices: [],
+            quantisedColourKey: seed.quantisedColourKey,
+            minX: seed.x,
+            maxX: seed.x,
+            minY: seed.y,
+            maxY: seed.y,
+            meanPreferredGrowth: 0,
+            meanBoundaryStrength: 0
+        )
     }
 }

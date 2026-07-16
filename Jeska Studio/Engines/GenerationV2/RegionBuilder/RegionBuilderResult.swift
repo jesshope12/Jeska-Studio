@@ -13,15 +13,15 @@ import Foundation
 /// Quantised Image + PaintabilityPlan → Region Builder → RegionBuilderResult
 /// ```
 ///
-/// Sprint G4.1: carries deterministic `seeds` from Seed Selection. Region
-/// geometry remains empty until Growth is implemented. Does not carry Visual
+/// Sprint G4.2: carries deterministic `seeds` and grown `regions`. Coverage may
+/// still be incomplete (unassigned pixels are allowed). Does not carry Visual
 /// Analysis maps.
 nonisolated struct RegionBuilderResult: Sendable {
     let quantisation: ColourQuantisationResult
     let plan: PaintabilityPlan
     /// Deterministic growth origins from Seed Selection.
     let seeds: [RegionSeed]
-    /// Initial regions. Empty until Growth is implemented.
+    /// Initial regions from Growth (disjoint pixel ownership).
     let regions: [BuiltRegion]
     /// Number of regions produced (`regions.count`).
     var regionCount: Int { regions.count }

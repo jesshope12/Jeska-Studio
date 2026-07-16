@@ -16,13 +16,13 @@ import Foundation
 ///         ↓
 /// Seed Selection      ← real (G4.1)
 ///         ↓
-/// Growth              ← placeholder
+/// Growth              ← real (G4.2)
 ///         ↓
 /// Budget              ← placeholder
 ///         ↓
 /// Coverage            ← placeholder
 ///         ↓
-/// RegionBuilderResult (seeds populated; regions empty)
+/// RegionBuilderResult (seeds + built regions; coverage may be incomplete)
 /// ```
 ///
 /// # Architectural rule
@@ -36,8 +36,8 @@ where Input == RegionBuilderInput, Output == RegionBuilderResult {}
 
 /// Region Builder orchestrator.
 ///
-/// Runs Seed Selection for real, then placeholder Growth / Budget / Coverage.
-/// Does not create paint regions in this sprint.
+/// Runs real Seed Selection and Growth, then placeholder Budget / Coverage.
+/// Unassigned pixels are acceptable until Coverage is implemented.
 nonisolated struct RegionBuilder: RegionBuilderEngine {
     private let seedSelection: any SeedSelectionEngine
     private let growth: any RegionGrowthEngine
@@ -46,7 +46,7 @@ nonisolated struct RegionBuilder: RegionBuilderEngine {
 
     init(
         seedSelection: any SeedSelectionEngine = DeterministicSeedSelectionEngine(),
-        growth: any RegionGrowthEngine = PlaceholderRegionGrowthEngine(),
+        growth: any RegionGrowthEngine = DeterministicRegionGrowthEngine(),
         budget: any RegionBudgetControlling = PlaceholderRegionBudgetController(),
         coverage: any CoverageEngine = PlaceholderCoverageEngine()
     ) {
