@@ -240,20 +240,69 @@ nonisolated struct NoiseMap: Sendable, Equatable {
 
 // MARK: - ColourContinuityMap
 
-/// Colour continuity / soft-boundary cues between neighbouring areas.
+/// Likelihood that neighbouring pixels belong to the same continuous painted surface.
 ///
-/// Responsibility: describe how smoothly colours transition so later engines
-/// can distinguish hard cuts from soft blends when planning region boundaries.
+/// # What this measures
+///
+/// Per-pixel **continuity** (`0...1`): how strongly the local neighbourhood reads
+/// as one coherent paint surface — including gradual colour changes — versus
+/// being cut by an object boundary or broken into busy detail.
+///
+/// Derived from `EdgeMap`, `GradientMap`, and `TextureMap`:
+/// - Strong edges reduce continuity (hard object cuts).
+/// - High gradient smoothness raises continuity (soft tonal ramps still one surface).
+/// - High texture density reduces continuity (flecks are not one smooth surface).
+///
+/// # Why this matters for paint-by-number
+///
+/// Painters expect a cheek, sky, or wall to feel like one area even when the
+/// palette steps through several shades. Continuity tells later engines where
+/// neighbouring colours should stay grouped, and where a silhouette must remain
+/// a hard break.
+///
+/// # Primary consumer
+///
+/// **Paintability Planner** (Generation v2 Engine 3) uses this when deciding
+/// merge/split intent and protected boundaries. **Region Builder** (Engine 4)
+/// may also consult it when growing initial regions across soft colour steps.
+///
 /// Descriptive only — does not assign palette membership or region IDs.
+///
+/// When `isPlaceholder` is `false`, `continuities` holds one value per pixel in
+/// row-major order.
 nonisolated struct ColourContinuityMap: Sendable, Equatable {
     let width: Int
     let height: Int
+    /// Per-pixel continuity in `0...1`, row-major. Empty while placeholder.
+    let continuities: [Float]
     /// `true` while continuity values have not been computed by a real analysis pass.
     let isPlaceholder: Bool
 
     /// Placeholder map sized to the source image; no continuity values yet.
     static func placeholder(width: Int, height: Int) -> ColourContinuityMap {
-        ColourContinuityMap(width: width, height: height, isPlaceholder: true)
+        ColourContinuityMap(width: width, height: height, continuities: [], isPlaceholder: true)
+    }
+
+    /// Real analysis map. `continuities.count` must equal `width * height`.
+    init(width: Int, height: Int, continuities: [Float]) {
+        precondition(continuities.count == width * height, "ColourContinuityMap continuities must match dimensions")
+        self.width = width
+        self.height = height
+        self.continuities = continuities
+        self.isPlaceholder = false
+    }
+
+    /// Continuity at `(x, y)`, or `0` when this map is still a placeholder.
+    func continuity(atX x: Int, y: Int) -> Float {
+        guard !isPlaceholder, x >= 0, y >= 0, x < width, y < height else { return 0 }
+        return continuities[(y * width) + x]
+    }
+
+    private init(width: Int, height: Int, continuities: [Float], isPlaceholder: Bool) {
+        self.width = width
+        self.height = height
+        self.continuities = continuities
+        self.isPlaceholder = isPlaceholder
     }
 }
 
