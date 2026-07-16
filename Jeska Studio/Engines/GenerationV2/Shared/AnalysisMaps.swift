@@ -358,19 +358,68 @@ nonisolated struct ColourContinuityMap: Sendable, Equatable {
 
 // MARK: - SaliencyMap
 
-/// Relative visual importance (saliency) across the quantised image.
+/// Relative visual importance across the quantised image.
 ///
-/// Responsibility: describe which areas are visually prominent so later engines
-/// can protect salient structure when planning region budgets and boundaries.
+/// # What this measures
+///
+/// Per-pixel **saliency** (`0...1`): how visually important a location is and
+/// therefore how strongly it deserves preservation during paintability planning.
+/// High values mark prominent structure (silhouettes, distinctive colours,
+/// coherent subject surfaces); low values mark noise and uninformative flats.
+///
+/// Derived from the quantised image plus all sibling analysis maps:
+/// - Strong edges and soft coherent structure raise importance.
+/// - Local contrast and colour distinctiveness raise importance.
+/// - High noise likelihood suppresses importance (do not protect speckles).
+///
+/// # Why this matters for paint-by-number
+///
+/// Region budgets are finite. Salient faces, outlines, and distinctive colours
+/// must survive simplification; background noise and low-value flecks should not
+/// consume the painter’s attention. Importance guides what to protect first.
+///
+/// # Primary consumer
+///
+/// **Paintability Planner** (Generation v2 Engine 3) uses this when allocating
+/// region budgets and protected structure. Region Builder / Refinement may also
+/// consult it when choosing what to keep.
+///
 /// Descriptive only — does not create, merge, split, or score regions.
+///
+/// When `isPlaceholder` is `false`, `scores` holds one value per pixel in
+/// row-major order.
 nonisolated struct SaliencyMap: Sendable, Equatable {
     let width: Int
     let height: Int
+    /// Per-pixel visual importance in `0...1`, row-major. Empty while placeholder.
+    let scores: [Float]
     /// `true` while saliency values have not been computed by a real analysis pass.
     let isPlaceholder: Bool
 
     /// Placeholder map sized to the source image; no saliency values yet.
     static func placeholder(width: Int, height: Int) -> SaliencyMap {
-        SaliencyMap(width: width, height: height, isPlaceholder: true)
+        SaliencyMap(width: width, height: height, scores: [], isPlaceholder: true)
+    }
+
+    /// Real analysis map. `scores.count` must equal `width * height`.
+    init(width: Int, height: Int, scores: [Float]) {
+        precondition(scores.count == width * height, "SaliencyMap scores must match dimensions")
+        self.width = width
+        self.height = height
+        self.scores = scores
+        self.isPlaceholder = false
+    }
+
+    /// Saliency at `(x, y)`, or `0` when this map is still a placeholder.
+    func score(atX x: Int, y: Int) -> Float {
+        guard !isPlaceholder, x >= 0, y >= 0, x < width, y < height else { return 0 }
+        return scores[(y * width) + x]
+    }
+
+    private init(width: Int, height: Int, scores: [Float], isPlaceholder: Bool) {
+        self.width = width
+        self.height = height
+        self.scores = scores
+        self.isPlaceholder = isPlaceholder
     }
 }

@@ -13,8 +13,7 @@ import Foundation
 /// and Region Refinement. Aggregates descriptive maps only — never regions, labels,
 /// merges, or colouring scores.
 ///
-/// Real maps from their analyzers may be populated; `saliencyMap` may still be
-/// a placeholder until its algorithm lands.
+/// All analysis maps are populated by deterministic Visual Analysis analyzers.
 nonisolated struct VisualAnalysis: Sendable, Equatable {
     /// Width of the analysed quantised image, in pixels.
     let width: Int
