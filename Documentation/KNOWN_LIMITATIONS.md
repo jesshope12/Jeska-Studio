@@ -1,4 +1,4 @@
-# Huely Studio — Known Limitations
+# Jeska Studio — Known Limitations
 
 This document records every **technical limitation** or **quality issue** discovered during development. It is a living log — not a backlog of hypothetical problems.
 
@@ -8,7 +8,7 @@ This document records every **technical limitation** or **quality issue** discov
 
 **Only add entries after testing with real artwork.**
 
-Do not log suspected issues, theoretical edge cases, or code review observations here. An entry belongs in this document only when it has been **observed on actual illustration files** used for Huely.
+Do not log suspected issues, theoretical edge cases, or code review observations here. An entry belongs in this document only when it has been **observed on actual illustration files** used for Jeska.
 
 When adding an entry, include:
 

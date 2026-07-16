@@ -1,12 +1,12 @@
-# Huely Studio Specification
+# Jeska Studio Specification
 
-This document is the **single source of truth** for Huely Studio. When product intent, architecture, or priorities are unclear, refer here first.
+This document is the **single source of truth** for Jeska Studio. When product intent, architecture, or priorities are unclear, refer here first.
 
 ---
 
 ## Purpose
 
-Huely Studio is a private macOS application used to create premium paint-by-number artwork for the **Huely iPad app**.
+Jeska Studio is a private macOS application used to create premium paint-by-number artwork for the **Jeska iPad app**.
 
 It is **not** a customer application. It is an internal creative tool built for one purpose: transforming finished illustrations into paint-by-number pages that feel beautiful and enjoyable to colour on iPad.
 
@@ -14,21 +14,21 @@ It is **not** a customer application. It is an internal creative tool built for 
 
 ---
 
-# What Huely Studio Is
+# What Jeska Studio Is
 
-Huely Studio is the internal production application used to create every paint-by-number puzzle available inside the Huely iPad app.
+Jeska Studio is the internal production application used to create every paint-by-number puzzle available inside the Jeska iPad app.
 
 It exists to transform finished illustrations into premium paint-by-number experiences through a deterministic generation pipeline.
 
-Huely Studio is designed for artists and developers—not customers.
+Jeska Studio is designed for artists and developers—not customers.
 
 ---
 
 
 
-# What Huely Studio Is Not
+# What Jeska Studio Is Not
 
-Huely Studio is not:
+Jeska Studio is not:
 
 - A customer-facing application.
 - A digital colouring app.
@@ -44,7 +44,7 @@ Generate the **highest-quality paint-by-number pages possible** from a single fi
 
 The priority is creating an **enjoyable colouring experience** rather than mathematically perfect segmentation. A page that paints well is more valuable than a page that scores well on abstract metrics.
 
-Huely Studio progressively transforms one source image through a pipeline of specialised engines. Each step refines the artwork toward something a Huely player will love to complete.
+Jeska Studio progressively transforms one source image through a pipeline of specialised engines. Each step refines the artwork toward something a Jeska player will love to complete.
 
 ---
 
@@ -111,7 +111,7 @@ Huely Studio progressively transforms one source image through a pipeline of spe
 
 - □ Dedicated shared merge infrastructure (extract shared utilities so Engine 2 does not depend on Engine 3 types)
 - □ Standalone Quality Checker engine
-- □ `.huelybundle` asset packaging (line art, thumbnails, richer media bundle)
+- □ `.jeskabundle` asset packaging (line art, thumbnails, richer media bundle)
 - □ Silhouette Protection implementation (currently an identity scaffold)
 - □ Boundary simplification stage
 - □ Merge Visualiser
@@ -268,7 +268,7 @@ Engine 2 creates **deterministic structural regions** that Engine 3 refines for 
 
 **Status:** Implemented (Engine 2).
 
-Smart Segmentation is fully implemented and forms the second stage of the Huely Studio generation pipeline.
+Smart Segmentation is fully implemented and forms the second stage of the Jeska Studio generation pipeline.
 
 Future work will focus on improving segmentation quality, reducing unnecessary fragmentation and refining region boundaries while preserving deterministic output.
 
@@ -334,19 +334,19 @@ Palette Assignment collects the colours used by the optimised regions, performs 
 
 ### 6. Export
 
-**Purpose:** Validate pipeline completeness and package the finished paint-by-number page for Huely.
+**Purpose:** Validate pipeline completeness and package the finished paint-by-number page for Jeska.
 
-Export validates Stage 9 completeness, builds a `HuelyExportPackage`, encodes deterministic sorted-key JSON, and attaches an integrity hash. The package is the Studio preview source of truth.
+Export validates Stage 9 completeness, builds a `JeskaExportPackage`, encodes deterministic sorted-key JSON, and attaches an integrity hash. The package is the Studio preview source of truth.
 
-Richer asset bundles (for example line art, thumbnails, or a `.huelybundle` container) remain future work agreed with the Huely iPad app.
+Richer asset bundles (for example line art, thumbnails, or a `.jeskabundle` container) remain future work agreed with the Jeska iPad app.
 
-**Output:** A validated `HuelyExportPackage` with deterministic JSON encoding and integrity hash.
+**Output:** A validated `JeskaExportPackage` with deterministic JSON encoding and integrity hash.
 
 **Status:** Implemented (Engine 6).
 
-The export pipeline is fully implemented and produces deterministic paint-by-number packages for preview and future consumption by the Huely iPad application.
+The export pipeline is fully implemented and produces deterministic paint-by-number packages for preview and future consumption by the Jeska iPad application.
 
-The export format will continue to evolve alongside the Huely app while maintaining backwards compatibility wherever practical.
+The export format will continue to evolve alongside the Jeska app while maintaining backwards compatibility wherever practical.
 
 ---
 
@@ -406,7 +406,7 @@ Current validation is provided through `ExportValidator`, generation diagnostics
 
 ### Diagnostics
 
-Huely Studio follows a diagnostics-first development philosophy. Developer tooling observes the pipeline without changing exported puzzle data.
+Jeska Studio follows a diagnostics-first development philosophy. Developer tooling observes the pipeline without changing exported puzzle data.
 
 Current diagnostics include:
 
@@ -427,7 +427,7 @@ Related surfaces such as Generation History and the Region Inspector present the
 - **Optimise for enjoyable colouring.** Every engine decision should ask: *will this be pleasant to paint on iPad?*
 - **Avoid frustrating tiny regions.** If a region is too small to tap and fill comfortably, it should be merged or removed — even if that slightly reduces mathematical accuracy.
 - **Keep the artwork looking beautiful.** The generated page should honour the original illustration. Quantisation, segmentation, and optimisation must preserve the artist's intent and visual harmony.
-- **The software should assist the artist, not replace them.** Huely Studio automates the mechanical work. The artist reviews, refines, and approves. Manual tools are for correction, not creation from scratch.
+- **The software should assist the artist, not replace them.** Jeska Studio automates the mechanical work. The artist reviews, refines, and approves. Manual tools are for correction, not creation from scratch.
 
 ---
 
@@ -453,7 +453,7 @@ Related surfaces such as Generation History and the Region Inspector present the
 
 # Export Philosophy
 
-Huely Studio performs all computationally expensive generation on macOS.
+Jeska Studio performs all computationally expensive generation on macOS.
 
 The iPad application never generates paint-by-number puzzles.
 
@@ -463,7 +463,7 @@ Illustration
 
 ↓
 
-Huely Studio
+Jeska Studio
 
 ↓
 
@@ -471,7 +471,7 @@ Export
 
 ↓
 
-Huely iPad App
+Jeska iPad App
 
 ↓
 
@@ -509,4 +509,4 @@ Every completed feature must satisfy the following requirements before being com
 
 ---
 
-*Huely Studio — from illustration to joyful colouring.*
+*Jeska Studio — from illustration to joyful colouring.*

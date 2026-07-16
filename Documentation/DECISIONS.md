@@ -1,4 +1,4 @@
-# Huely Studio Decisions
+# Jeska Studio Decisions
 
 ## Purpose
 
@@ -18,7 +18,7 @@ Each decision should include:
 ### 9 July 2026
 
 **Decision:**
-Huely Studio will generate paint-by-number artwork from a single finished coloured illustration.
+Jeska Studio will generate paint-by-number artwork from a single finished coloured illustration.
 
 **Reason:**
 This provides the simplest workflow for creating premium collections and removes the need to source or import separate line art.
@@ -35,7 +35,7 @@ Accepted
 ### 9 July 2026
 
 **Decision:**
-Huely Studio will use a modular engine pipeline.
+Jeska Studio will use a modular engine pipeline.
 
 **Reason:**
 Each processing stage should have a single responsibility, making the generator easier to test, improve and maintain.
@@ -55,7 +55,7 @@ Accepted
 The generator will optimise for enjoyable colouring rather than mathematically perfect segmentation.
 
 **Reason:**
-The goal of Huely is to create relaxing, beautiful paint-by-number pages. Small improvements to the colouring experience are more valuable than perfect computer vision accuracy.
+The goal of Jeska is to create relaxing, beautiful paint-by-number pages. Small improvements to the colouring experience are more valuable than perfect computer vision accuracy.
 
 **Alternatives Considered:**
 - Pure computer vision optimisation
@@ -69,7 +69,7 @@ Accepted
 ### 9 July 2026
 
 **Decision:**
-Huely Studio will be developed as a private macOS application.
+Jeska Studio will be developed as a private macOS application.
 
 **Reason:**
 The software is an internal content creation tool and is not intended for public distribution.

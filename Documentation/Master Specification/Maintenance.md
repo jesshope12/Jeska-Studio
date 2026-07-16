@@ -1,4 +1,4 @@
-# Huely Studio — Maintenance
+# Jeska Studio — Maintenance
 
 ## Status
 

@@ -1,4 +1,4 @@
-# Huely Studio — Master Project Roadmap
+# Jeska Studio — Master Project Roadmap
 
 Version: 1.0
 
@@ -6,9 +6,9 @@ Version: 1.0
 
 # Vision
 
-Huely Studio is a professional macOS application for creating premium paint-by-number puzzles.
+Jeska Studio is a professional macOS application for creating premium paint-by-number puzzles.
 
-Its purpose is to transform artwork into beautiful, printable, high-quality paint-by-number kits suitable for the Huely iPad application and commercial publishing.
+Its purpose is to transform artwork into beautiful, printable, high-quality paint-by-number kits suitable for the Jeska iPad application and commercial publishing.
 
 Every generated puzzle should be:
 
@@ -26,7 +26,7 @@ Every generated puzzle should be:
 
 # Development Philosophy
 
-Huely follows several core principles:
+Jeska follows several core principles:
 
 - Deterministic generation
 
@@ -146,7 +146,7 @@ Goals:
 
 ---
 
-## Phase 5 — Huely Studio UX
+## Phase 5 — Jeska Studio UX
 
 Status:
 
@@ -188,7 +188,7 @@ Goals:
 
 ---
 
-## Phase 7 — Huely iPad App
+## Phase 7 — Jeska iPad App
 
 Status:
 
@@ -292,4 +292,4 @@ Individual Cursor chats implement one section at a time.
 
 # Success Criteria
 
-Huely Studio is complete when it can reliably generate professional-quality paint-by-number puzzles suitable for commercial publication and seamless use within the Huely ecosystem.
+Jeska Studio is complete when it can reliably generate professional-quality paint-by-number puzzles suitable for commercial publication and seamless use within the Jeska ecosystem.

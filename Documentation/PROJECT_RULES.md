@@ -1,12 +1,12 @@
-# Huely Studio — Project Rules
+# Jeska Studio — Project Rules
 
-This document guides every future development task for Huely Studio. Read it before writing code, proposing architecture, or reviewing changes.
+This document guides every future development task for Jeska Studio. Read it before writing code, proposing architecture, or reviewing changes.
 
 ---
 
-## What Huely Studio Is
+## What Jeska Studio Is
 
-Huely Studio is a **private, internal macOS application**. It is not a public product. It exists to help create **premium paint-by-number artwork** for the **Huely iPad app**.
+Jeska Studio is a **private, internal macOS application**. It is not a public product. It exists to help create **premium paint-by-number artwork** for the **Jeska iPad app**.
 
 Every decision — technical, visual, and algorithmic — should serve that goal: producing artwork that is a joy to colour on iPad.
 
@@ -21,7 +21,7 @@ The generator should produce results that **feel good to paint**, not results th
 - Clear, readable regions
 - A palette that looks harmonious when filled
 - Numbers that are easy to find and follow
-- Artwork that matches the calm, premium tone of Huely
+- Artwork that matches the calm, premium tone of Jeska
 
 Avoid over-optimising for pixel-perfect accuracy, theoretical colour science, or algorithmic elegance at the expense of the colouring experience.
 
@@ -81,7 +81,7 @@ Comments explain *why*, not *what*. Good code should mostly speak for itself.
 
 ## Pipeline Architecture
 
-Huely Studio transforms a single finished coloured illustration into a paint-by-number page through a **pipeline of independent engines**.
+Jeska Studio transforms a single finished coloured illustration into a paint-by-number page through a **pipeline of independent engines**.
 
 ### Primary workflow
 
@@ -132,7 +132,7 @@ protocol GeneratorEngine: Sendable {
 
 ### Manual editing
 
-Manual tools exist **only to refine automatically generated results**. The generator is the heart of Huely Studio. Never design workflows that require manual work as the primary path.
+Manual tools exist **only to refine automatically generated results**. The generator is the heart of Jeska Studio. Never design workflows that require manual work as the primary path.
 
 ### Difficulty levels
 
@@ -189,7 +189,7 @@ Do not re-introduce iOS, iPadOS, or visionOS targets.
 
 ## Design Guidelines
 
-Huely Studio should feel **calm, premium, and Apple-native**:
+Jeska Studio should feel **calm, premium, and Apple-native**:
 
 - Generous spacing and clear hierarchy
 - System fonts (SF Pro) and semantic colours from `Theme.swift`
@@ -214,7 +214,7 @@ Functional UI is acceptable during engine development. Polish the interface afte
 
 ## Checklist Before Every Change
 
-- [ ] Does this serve the Huely iPad colouring experience?
+- [ ] Does this serve the Jeska iPad colouring experience?
 - [ ] Does it follow the pipeline / engine architecture?
 - [ ] Is only one feature or engine being added or changed?
 - [ ] Are native Apple frameworks used where possible?
@@ -224,4 +224,4 @@ Functional UI is acceptable during engine development. Polish the interface afte
 
 ---
 
-*Huely Studio — generator-first, engine-driven, built for beautiful colouring.*
+*Jeska Studio — generator-first, engine-driven, built for beautiful colouring.*

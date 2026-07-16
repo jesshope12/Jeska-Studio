@@ -1,4 +1,4 @@
-# Huely Studio — Architecture Review
+# Jeska Studio — Architecture Review
 
 **Review date:** 12–13 July 2026  
 **Scope:** Engines 1–6, Simplification, Difficulty, pipeline documentation  
@@ -9,7 +9,7 @@
 
 ## Executive Summary
 
-Huely Studio has a mature, production-quality generation architecture. All six numbered engines are implemented, orchestrated as a single deterministic pipeline, and supported by a diagnostics and verification culture that is unusually strong for an internal creative tool.
+Jeska Studio has a mature, production-quality generation architecture. All six numbered engines are implemented, orchestrated as a single deterministic pipeline, and supported by a diagnostics and verification culture that is unusually strong for an internal creative tool.
 
 The completed engine-by-engine review found a system that matches its founding decisions: modular engines with clear responsibilities, typed handoffs, colouring-first optimisation, and incremental delivery against documented intent. The live pipeline is complete from import through export and preview.
 
@@ -54,7 +54,7 @@ The architecture reflects deliberate engineering practice:
 
 ### Assessment in one sentence
 
-Huely Studio is a mature modular generator with clear engine boundaries, strong verification, and a complete production path; remaining work is consolidation of shared infrastructure and documentation fidelity, not architectural recovery.
+Jeska Studio is a mature modular generator with clear engine boundaries, strong verification, and a complete production path; remaining work is consolidation of shared infrastructure and documentation fidelity, not architectural recovery.
 
 ---
 
@@ -110,7 +110,7 @@ The main architectural note for Engine 2 is **dependency direction**: paintabili
 
 **Role:** Improve colouring quality by refining the region map under difficulty-aware parameters, without re-detecting regions.
 
-**Assessment:** The most sophisticated engine in the pipeline, and a clear expression of Huely’s colouring-first philosophy.
+**Assessment:** The most sophisticated engine in the pipeline, and a clear expression of Jeska’s colouring-first philosophy.
 
 Engine 3 consumes Engine 2’s structure, optional Simplification importance analysis, and Difficulty presets. It runs scored multi-pass merging with explicit stop conditions, then a paintability pipeline for conservative post-merge refinement. Diagnostics and audit layers are extensive and intentionally observation-oriented.
 
@@ -154,13 +154,13 @@ Colour count remains a Studio control at Engine 1; Engine 5 correctly finalises 
 
 ## Engine 6 Assessment — Export
 
-**Role:** Validate pipeline completeness and package a deterministic export for Huely.
+**Role:** Validate pipeline completeness and package a deterministic export for Jeska.
 
 **Assessment:** Operationally complete for the current Studio ↔ app JSON contract.
 
 Engine 6 validates Stage 9 completeness, builds a typed package, encodes sorted-key JSON, and attaches an integrity hash. Using the export package as the preview source of truth is a sound consistency choice.
 
-Richer bundle formats (for example `.huelybundle` with line art and thumbnails) and a dedicated Quality Checker engine remain future product enhancements already acknowledged in the specification. They do not diminish the quality of the export stage that exists today.
+Richer bundle formats (for example `.jeskabundle` with line art and thumbnails) and a dedicated Quality Checker engine remain future product enhancements already acknowledged in the specification. They do not diminish the quality of the export stage that exists today.
 
 **Spec alignment:** Matches the implemented Engine 6 export package. Broader packaging vision remains planned work.
 
@@ -178,7 +178,7 @@ Configuration authority for Relax / Classic / Masterpiece behaviour in Engines 3
 
 ### Diagnostics and verification
 
-A major strength of Huely Studio. Generation diagnostics, profiling, hang tracing, region inspection, benchmarks, and per-engine DEBUG verification suites make the pipeline observable and regressible. This layer should be preserved and extended as engines evolve.
+A major strength of Jeska Studio. Generation diagnostics, profiling, hang tracing, region inspection, benchmarks, and per-engine DEBUG verification suites make the pipeline observable and regressible. This layer should be preserved and extended as engines evolve.
 
 ---
 
@@ -224,7 +224,7 @@ Most items below are documentation updates, technical debt, or future enhancemen
 
 **Continue development on the current architecture with confidence.**
 
-Huely Studio’s modular pipeline is strong, complete, and production-quality. The engine-by-engine review does not support a redesign narrative. The appropriate next architectural step is a focused extraction of shared merge infrastructure to formalise an already-successful reuse pattern between Engines 2 and 3, together with a documentation update pass so the written architecture matches the system that has been built.
+Jeska Studio’s modular pipeline is strong, complete, and production-quality. The engine-by-engine review does not support a redesign narrative. The appropriate next architectural step is a focused extraction of shared merge infrastructure to formalise an already-successful reuse pattern between Engines 2 and 3, together with a documentation update pass so the written architecture matches the system that has been built.
 
 Preserve the diagnostics-first culture. Treat remaining items as ordered improvements inside a mature design.
 

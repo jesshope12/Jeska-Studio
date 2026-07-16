@@ -1,18 +1,18 @@
-# Huely Studio — Test Artwork
+# Jeska Studio — Test Artwork
 
-This document defines the **standard artwork set** used to test Huely Studio. Every engine improvement should be evaluated against the same files so quality can be compared over time.
+This document defines the **standard artwork set** used to test Jeska Studio. Every engine improvement should be evaluated against the same files so quality can be compared over time.
 
 ---
 
 ## Why a Standard Test Set?
 
-Huely Studio is tuned for **real illustrations**, not synthetic benchmarks. When an engine changes — colour quantisation, segmentation, region merging, number placement — the same artwork must be run through the pipeline again.
+Jeska Studio is tuned for **real illustrations**, not synthetic benchmarks. When an engine changes — colour quantisation, segmentation, region merging, number placement — the same artwork must be run through the pipeline again.
 
 Testing against a fixed set ensures:
 
 - Improvements in one area do not silently regress another
 - Quality trends are visible across development phases
-- Decisions are grounded in how actual Huely pages look and feel to colour
+- Decisions are grounded in how actual Jeska pages look and feel to colour
 - The team builds a shared reference for what "good" looks like
 
 **Do not judge an engine change on a single image.** Run the full test set before marking a phase complete or logging limitations in [`KNOWN_LIMITATIONS.md`](KNOWN_LIMITATIONS.md).
@@ -29,7 +29,7 @@ Testing against a fixed set ensures:
 | Mountain Lake | Sky reflections, water, and distant landscape | Not yet tested | Tests handling of smooth gradients and high-contrast edges |
 | Lighthouse | Architectural shapes, strong outlines, bold colours | Not yet tested | Tests clean region boundaries and readable number placement |
 | Rose Garden | Dense floral detail with many small elements | Not yet tested | Tests region optimisation — merging micro-regions without losing form |
-| Woodland Animals | Character illustration with fur texture and expressive detail | Not yet tested | Tests end-to-end quality on subject matter typical of Huely collections |
+| Woodland Animals | Character illustration with fur texture and expressive detail | Not yet tested | Tests end-to-end quality on subject matter typical of Jeska collections |
 
 ---
 
@@ -60,7 +60,7 @@ Keep source artwork files in a dedicated folder outside version control (or in a
 Recommended local path (not committed):
 
 ```
-~/Documents/Huely/Test Artwork/
+~/Documents/Jeska/Test Artwork/
 ├── Cherry Blossom Garden.png
 ├── Lavender Fields.png
 ├── Forest Path.png
@@ -78,7 +78,7 @@ Recommended local path (not committed):
 - [`ROADMAP.md`](ROADMAP.md) — Development phases
 - [`KNOWN_LIMITATIONS.md`](KNOWN_LIMITATIONS.md) — Observed quality issues after testing
 - [`PROJECT_RULES.md`](PROJECT_RULES.md) — Development rules
-- [`Benchmark Artwork/README.md`](../Huely%20Studio/Benchmark%20Artwork/README.md) — Committed benchmark suite (placeholders + manifest)
+- [`Benchmark Artwork/README.md`](../Jeska%20Studio/Benchmark%20Artwork/README.md) — Committed benchmark suite (placeholders + manifest)
 
 ---
 

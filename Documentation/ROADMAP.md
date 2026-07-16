@@ -1,6 +1,6 @@
-# Huely Studio Roadmap
+# Jeska Studio Roadmap
 
-Development phases for the Huely Studio generator pipeline. Each phase delivers one engine or capability. See [`SPECIFICATION.md`](SPECIFICATION.md) for product intent and [`PROJECT_RULES.md`](PROJECT_RULES.md) for development rules.
+Development phases for the Jeska Studio generator pipeline. Each phase delivers one engine or capability. See [`SPECIFICATION.md`](SPECIFICATION.md) for product intent and [`PROJECT_RULES.md`](PROJECT_RULES.md) for development rules.
 
 ---
 
@@ -107,7 +107,7 @@ Development phases for the Huely Studio generator pipeline. Each phase delivers 
 
 **Status:** ✓ Complete
 
-**Goal:** Package validated paint-by-number pages into a deterministic export the Huely iPad app and Studio preview can consume.
+**Goal:** Package validated paint-by-number pages into a deterministic export the Jeska iPad app and Studio preview can consume.
 
 **Inputs:**
 - Palette assignment result from Phase 5
@@ -115,12 +115,12 @@ Development phases for the Huely Studio generator pipeline. Each phase delivers 
 - Export parameters (schema / engine / export version)
 
 **Outputs:**
-- `HuelyExportPackage` (regions, palette, metadata, generation settings)
+- `JeskaExportPackage` (regions, palette, metadata, generation settings)
 - Deterministic sorted-key JSON encoding
 - Integrity hash (SHA-256)
 - Export confirmation or error
 
-Richer `.huelybundle` asset packaging (line art, thumbnails, numbered artwork files) remains future work — see Future Architecture.
+Richer `.jeskabundle` asset packaging (line art, thumbnails, numbered artwork files) remains future work — see Future Architecture.
 
 ---
 
@@ -167,7 +167,7 @@ These capabilities support the numbered engine phases. They are not Engines 1–
 - Boundary simplification
 - Silhouette Protection
 - Standalone Quality Checker
-- `.huelybundle` asset packaging
+- `.jeskabundle` asset packaging
 - Batch Generation
 - Collection Builder
 - Merge Visualiser

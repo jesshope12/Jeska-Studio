@@ -16,7 +16,7 @@ Status: 🚧 IN PROGRESS
 
 ### Delivered
 
-- Committed `Huely Studio/Benchmark Artwork/` category folders with placeholders
+- Committed `Jeska Studio/Benchmark Artwork/` category folders with placeholders
 - Deterministic `manifest.json` + `BenchmarkManifest` / `BenchmarkEntry` models
 - `BenchmarkManager` discovery, structure validation, missing-asset reporting
 - `BenchmarkReport` aggregate validation model
