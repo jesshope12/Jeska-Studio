@@ -14,7 +14,7 @@ import Foundation
 /// Does not alter pipeline behaviour.
 #if DEBUG
 nonisolated enum HangTrace {
-    /// Stages requested for Phase 5.2 hang investigation.
+    /// Stages requested for Phase 5.2 hang investigation (+ Generation v2 Region Builder).
     enum Stage: String, Sendable {
         case quantisation = "Quantisation"
         case connectedComponents = "Connected Components"
@@ -27,6 +27,13 @@ nonisolated enum HangTrace {
         case difficultyAdjustment = "Difficulty Adjustment"
         case numberPlacement = "Number Placement"
         case export = "Export"
+        // Generation Engine v2 — Region Builder (G4.5 diagnostics)
+        case regionBuilder = "Region Builder"
+        case seedSelection = "Seed Selection"
+        case regionGrowth = "Region Growth"
+        case regionBudget = "Region Budget"
+        case coverage = "Coverage"
+        case generationV2TailAdapter = "GenerationV2 Tail Adapter"
     }
 
     private static let lock = NSLock()

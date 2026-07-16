@@ -653,6 +653,9 @@ final class GeneratorViewModel {
         isSegmenting = false
         isOptimising = true
 
+        print(
+            "[GenerationV2] TailAdapter starting | regions=\(generationV2.regionCount)"
+        )
         let placementInputMeasured = try await PipelineProfiler.measureDetached {
             try GenerationV2TailAdapter.makeNumberPlacementInput(
                 from: generationV2,
@@ -660,6 +663,9 @@ final class GeneratorViewModel {
             )
         }
         let placementInput = placementInputMeasured.value
+        print(
+            "[GenerationV2] TailAdapter finished | regions=\(placementInput.regionCount)"
+        )
 
         guard !Task.isCancelled else { return }
 

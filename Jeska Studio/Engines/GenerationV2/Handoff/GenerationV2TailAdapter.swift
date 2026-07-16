@@ -65,6 +65,17 @@ nonisolated enum GenerationV2TailAdapter {
         let pixelCount = width * height
         let builtRegions = refinement.regions
 
+        #if DEBUG
+        HangTrace.begin(
+            .generationV2TailAdapter,
+            detail: "\(width)×\(height) regions=\(builtRegions.count)"
+        )
+        print(
+            "[GenerationV2] TailAdapter BEGIN | \(width)×\(height) "
+                + "regions=\(builtRegions.count)"
+        )
+        #endif
+
         guard width > 0, height > 0 else {
             throw AdapterError.dimensionMismatch
         }
@@ -83,7 +94,24 @@ nonisolated enum GenerationV2TailAdapter {
         var paintable: [PaintableRegion] = []
         paintable.reserveCapacity(builtRegions.count)
 
+        #if DEBUG
+        HangTrace.enter(
+            "GenerationV2TailAdapter.writeLabels",
+            detail: "regions=\(builtRegions.count)"
+        )
+        var regionOrdinal = 0
+        #endif
+
         for built in builtRegions.sorted(by: { $0.id < $1.id }) {
+            #if DEBUG
+            regionOrdinal += 1
+            HangTrace.loopTick(
+                "GenerationV2TailAdapter.regions",
+                index: regionOrdinal,
+                total: builtRegions.count,
+                interval: max(builtRegions.count / 20, 1)
+            )
+            #endif
             guard !built.pixelIndices.isEmpty else {
                 throw AdapterError.emptyRegion(built.id)
             }
@@ -136,6 +164,14 @@ nonisolated enum GenerationV2TailAdapter {
             )
         }
 
+        #if DEBUG
+        HangTrace.leave(
+            "GenerationV2TailAdapter.writeLabels",
+            detail: "paintable=\(paintable.count)"
+        )
+        HangTrace.enter("GenerationV2TailAdapter.validateCoverage")
+        #endif
+
         let unassigned = labels.reduce(0) { partial, label in
             partial + (label == 0 ? 1 : 0)
         }
@@ -144,13 +180,25 @@ nonisolated enum GenerationV2TailAdapter {
         }
 
         let labelMap = RegionLabelMap(labels: labels, width: width, height: height)
-        return NumberPlacementInput(
+        let input = NumberPlacementInput(
             labelMap: labelMap,
             regions: paintable,
             regionCount: paintable.count,
             palette: refinement.quantisation.palette,
             parameters: parameters
         )
+        #if DEBUG
+        HangTrace.leave("GenerationV2TailAdapter.validateCoverage", detail: "unassigned=0")
+        HangTrace.end(
+            .generationV2TailAdapter,
+            detail: "regions=\(paintable.count) pixels=\(pixelCount)"
+        )
+        print(
+            "[GenerationV2] TailAdapter END | regions=\(paintable.count) "
+                + "pixels=\(pixelCount)"
+        )
+        #endif
+        return input
     }
 
     private static func paletteKeyLookup(_ palette: [PaletteColour]) throws -> [UInt32: Int] {

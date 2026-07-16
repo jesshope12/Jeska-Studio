@@ -60,10 +60,14 @@ nonisolated struct PlaceholderGenerationV2Pipeline: GenerationV2Pipeline {
         )
         print("[GenerationV2] Paintability Decision complete")
 
+        print("[GenerationV2] Region Builder starting")
         let builderResult = try regionBuilderEngine.process(
             RegionBuilderInput(decisionResult: decisionResult)
         )
-        print("[GenerationV2] Region Builder complete")
+        print(
+            "[GenerationV2] Region Builder complete | regions=\(builderResult.regionCount) "
+                + "coverageComplete=\(builderResult.coverageComplete)"
+        )
 
         let refinementResult = try regionRefinementEngine.process(
             RegionRefinementInput(builderResult: builderResult)

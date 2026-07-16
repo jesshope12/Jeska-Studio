@@ -58,11 +58,45 @@ nonisolated struct RegionBuilder: RegionBuilderEngine {
 
     func process(_ input: RegionBuilderInput) throws -> RegionBuilderResult {
         let context = RegionBuilderContext(input: input)
+        #if DEBUG
+        HangTrace.begin(
+            .regionBuilder,
+            detail: "\(context.width)×\(context.height)"
+        )
+        print("[GenerationV2] Region Builder BEGIN")
+        #endif
 
         let seeds = try seedSelection.selectSeeds(context: context)
+        #if DEBUG
+        HangTrace.progress("Region Builder after Seed Selection | seeds=\(seeds.count)")
+        #endif
+
         let grown = try growth.growRegions(context: context, seeds: seeds)
+        #if DEBUG
+        HangTrace.progress("Region Builder after Growth | regions=\(grown.count)")
+        #endif
+
         let budgeted = try budget.enforceBudget(context: context, regions: grown)
+        #if DEBUG
+        HangTrace.progress(
+            "Region Builder after Budget | regions=\(budgeted.regions.count) "
+                + "absorbed=\(budgeted.diagnostics.absorbedCount)"
+        )
+        #endif
+
         let covered = try coverage.ensureCoverage(context: context, regions: budgeted.regions)
+        #if DEBUG
+        HangTrace.progress(
+            "Region Builder after Coverage | regions=\(covered.regions.count) "
+                + "complete=\(covered.isComplete) "
+                + "filled=\(covered.diagnostics.pixelsAssignedDuringCoverage)"
+        )
+        HangTrace.end(
+            .regionBuilder,
+            detail: "regions=\(covered.regions.count) coverageComplete=\(covered.isComplete)"
+        )
+        print("[GenerationV2] Region Builder END")
+        #endif
 
         return RegionBuilderResult(
             quantisation: context.quantisation,

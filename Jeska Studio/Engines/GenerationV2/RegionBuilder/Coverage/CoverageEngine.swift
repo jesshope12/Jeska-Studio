@@ -130,7 +130,21 @@ nonisolated struct DeterministicCoverageEngine: CoverageEngine {
         let height = image.height
         let totalPixels = width * height
 
+        #if DEBUG
+        HangTrace.begin(
+            .coverage,
+            detail: "\(width)×\(height) regions=\(regions.count)"
+        )
+        print(
+            "[GenerationV2] Coverage BEGIN | \(width)×\(height) regions=\(regions.count)"
+        )
+        #endif
+
         guard width > 0, height > 0 else {
+            #if DEBUG
+            HangTrace.end(.coverage, detail: "empty image")
+            print("[GenerationV2] Coverage END | empty")
+            #endif
             return CoverageResult(
                 regions: regions,
                 isComplete: true,
@@ -146,6 +160,10 @@ nonisolated struct DeterministicCoverageEngine: CoverageEngine {
 
         guard !regions.isEmpty else {
             // Cannot invent regions — report full shortfall.
+            #if DEBUG
+            HangTrace.end(.coverage, detail: "no regions")
+            print("[GenerationV2] Coverage END | no regions")
+            #endif
             return CoverageResult(
                 regions: [],
                 isComplete: false,
@@ -157,10 +175,16 @@ nonisolated struct DeterministicCoverageEngine: CoverageEngine {
             )
         }
 
+        #if DEBUG
+        HangTrace.enter("Coverage.extractRGB")
+        #endif
         let (pixels, extractedWidth, extractedHeight) = try PixelBuffer.extractRGB(from: image)
         guard extractedWidth == width, extractedHeight == height, pixels.count == totalPixels else {
             throw CoverageError.dimensionMismatch
         }
+        #if DEBUG
+        HangTrace.leave("Coverage.extractRGB", detail: "pixels=\(pixels.count)")
+        #endif
 
         var colourKeys = [UInt32](repeating: 0, count: totalPixels)
         for index in pixels.indices {
@@ -181,6 +205,12 @@ nonisolated struct DeterministicCoverageEngine: CoverageEngine {
                 }
             }
         }
+        #if DEBUG
+        HangTrace.progress(
+            "Coverage ownership seeded | assignedBefore=\(assignedBefore)/\(totalPixels)"
+        )
+        HangTrace.enter("Coverage.expandNormal")
+        #endif
 
         let assignedDuringNormal = expandCoverage(
             ownership: &ownership,
@@ -192,6 +222,13 @@ nonisolated struct DeterministicCoverageEngine: CoverageEngine {
             plan: plan,
             relaxed: false
         )
+        #if DEBUG
+        HangTrace.leave(
+            "Coverage.expandNormal",
+            detail: "assigned=\(assignedDuringNormal)"
+        )
+        HangTrace.enter("Coverage.resolveLeftovers")
+        #endif
 
         let assignedDuringRelaxed = resolveLeftovers(
             ownership: &ownership,
@@ -202,11 +239,20 @@ nonisolated struct DeterministicCoverageEngine: CoverageEngine {
             height: height,
             plan: plan
         )
+        #if DEBUG
+        HangTrace.leave(
+            "Coverage.resolveLeftovers",
+            detail: "assigned=\(assignedDuringRelaxed)"
+        )
+        #endif
 
         let pixelsAssignedDuringCoverage = assignedDuringNormal + assignedDuringRelaxed
         let assignedAfter = assignedBefore + pixelsAssignedDuringCoverage
         let isComplete = assignedAfter == totalPixels
 
+        #if DEBUG
+        HangTrace.enter("Coverage.rebuildRegions")
+        #endif
         let rebuilt = rebuildRegions(
             from: ownership,
             originals: regions,
@@ -214,12 +260,28 @@ nonisolated struct DeterministicCoverageEngine: CoverageEngine {
             height: height,
             plan: plan
         )
+        #if DEBUG
+        HangTrace.leave("Coverage.rebuildRegions", detail: "regions=\(rebuilt.count)")
+        #endif
 
         let diagnostics = CoverageDiagnostics.make(
             totalPixels: totalPixels,
             assignedAfter: assignedAfter,
             pixelsAssignedDuringCoverage: pixelsAssignedDuringCoverage
         )
+
+        #if DEBUG
+        HangTrace.end(
+            .coverage,
+            detail: "complete=\(isComplete) assigned=\(assignedAfter)/\(totalPixels) "
+                + "filled=\(pixelsAssignedDuringCoverage)"
+        )
+        print(
+            "[GenerationV2] Coverage END | complete=\(isComplete) "
+                + "assigned=\(assignedAfter)/\(totalPixels) "
+                + "filled=\(pixelsAssignedDuringCoverage)"
+        )
+        #endif
 
         return CoverageResult(
             regions: rebuilt,
@@ -248,6 +310,10 @@ nonisolated struct DeterministicCoverageEngine: CoverageEngine {
         plan: PaintabilityPlan,
         relaxed: Bool
     ) -> Int {
+        #if DEBUG
+        let mode = relaxed ? "relaxed" : "normal"
+        HangTrace.enter("Coverage.initialFrontier", detail: mode)
+        #endif
         var frontier = initialFrontier(
             ownership: ownership,
             regionSizes: regionSizes,
@@ -258,14 +324,91 @@ nonisolated struct DeterministicCoverageEngine: CoverageEngine {
             plan: plan,
             relaxed: relaxed
         )
+        #if DEBUG
+        HangTrace.leave(
+            "Coverage.initialFrontier",
+            detail: "\(mode) size=\(frontier.count)"
+        )
+        HangTrace.progress(
+            "Coverage expand start | mode=\(mode) frontier=\(frontier.count)"
+        )
+        #endif
 
         var assigned = 0
+        #if DEBUG
+        var frontierIterations = 0
+        var skippedOwned = 0
+        var skippedNoChoice = 0
+        var stagnantNoAssign = 0
+        var dequeueCounts: [Int: Int] = [:]
+        let pixelBudget = width * height
+        let diagnosticCap = max(pixelBudget * 8, 10_000)
+        var lastAssignedTotal = 0
+        #endif
 
         while !frontier.isEmpty {
+            #if DEBUG
+            frontierIterations += 1
+            let frontierBefore = frontier.count
+            HangTrace.loopTick(
+                "Coverage.frontier.\(mode)",
+                index: frontierIterations,
+                interval: 2_000
+            )
+            if frontierIterations % 2_000 == 0 {
+                let ownedNow = ownership.reduce(0) { $0 + ($1 == 0 ? 0 : 1) }
+                HangTrace.progress(
+                    "Coverage frontier | mode=\(mode) iter=\(frontierIterations) "
+                        + "frontier=\(frontierBefore) assigned=\(assigned) "
+                        + "owned=\(ownedNow)/\(pixelBudget) "
+                        + "skipOwned=\(skippedOwned) skipNone=\(skippedNoChoice) "
+                        + "stagnant=\(stagnantNoAssign)"
+                )
+                if assigned == lastAssignedTotal, frontierBefore > 0 {
+                    HangTrace.progress(
+                        "Coverage ownership not converging | mode=\(mode) "
+                            + "assigned stuck at \(assigned) frontier=\(frontierBefore)"
+                    )
+                }
+                lastAssignedTotal = assigned
+            }
+            if frontierIterations > diagnosticCap {
+                HangTrace.progress(
+                    "STUCK Coverage non-terminating frontier | mode=\(mode) "
+                        + "iter=\(frontierIterations) frontier=\(frontierBefore) "
+                        + "assigned=\(assigned) cap=\(diagnosticCap)"
+                )
+                assertionFailure(
+                    "Coverage frontier exceeded diagnostic cap (\(mode))"
+                )
+            }
+            #endif
+
             frontier.sort(by: Self.frontierOrder)
             let next = frontier.removeFirst()
 
-            if ownership[next.index] != 0 { continue }
+            #if DEBUG
+            let priorVisits = dequeueCounts[next.index, default: 0] + 1
+            dequeueCounts[next.index] = priorVisits
+            if priorVisits > 64 {
+                HangTrace.progress(
+                    "STUCK Coverage repeated pixel | mode=\(mode) "
+                        + "index=\(next.index) visits=\(priorVisits) "
+                        + "frontier=\(frontier.count) owned=\(ownership[next.index])"
+                )
+                assertionFailure(
+                    "Coverage repeatedly dequeued pixel \(next.index) (\(priorVisits) times)"
+                )
+            }
+            #endif
+
+            if ownership[next.index] != 0 {
+                #if DEBUG
+                skippedOwned += 1
+                stagnantNoAssign += 1
+                #endif
+                continue
+            }
 
             // Re-validate against current ownership (neighbours may have changed).
             guard let choice = bestAssignment(
@@ -281,12 +424,19 @@ nonisolated struct DeterministicCoverageEngine: CoverageEngine {
                 plan: plan,
                 relaxed: relaxed
             ) else {
+                #if DEBUG
+                skippedNoChoice += 1
+                stagnantNoAssign += 1
+                #endif
                 continue
             }
 
             ownership[next.index] = choice.regionID
             regionSizes[choice.regionID, default: 0] += 1
             assigned += 1
+            #if DEBUG
+            stagnantNoAssign = 0
+            #endif
 
             enqueueUnassignedNeighbours(
                 ofX: next.x,
@@ -301,8 +451,34 @@ nonisolated struct DeterministicCoverageEngine: CoverageEngine {
                 relaxed: relaxed,
                 frontier: &frontier
             )
+
+            #if DEBUG
+            let frontierAfter = frontier.count
+            if frontierAfter >= frontierBefore, frontierIterations % 500 == 0 {
+                HangTrace.progress(
+                    "Coverage frontier not shrinking | mode=\(mode) "
+                        + "before=\(frontierBefore) after=\(frontierAfter) "
+                        + "iter=\(frontierIterations)"
+                )
+            }
+            if stagnantNoAssign > 100_000 {
+                HangTrace.progress(
+                    "STUCK Coverage queue stagnating | mode=\(mode) "
+                        + "stagnant=\(stagnantNoAssign) frontier=\(frontierAfter) "
+                        + "assigned=\(assigned)"
+                )
+                assertionFailure(
+                    "Coverage frontier stagnating without assignments (\(mode))"
+                )
+            }
+            #endif
         }
 
+        #if DEBUG
+        HangTrace.progress(
+            "Coverage expand done | mode=\(mode) iter=\(frontierIterations) assigned=\(assigned)"
+        )
+        #endif
         return assigned
     }
 
@@ -317,8 +493,19 @@ nonisolated struct DeterministicCoverageEngine: CoverageEngine {
         relaxed: Bool
     ) -> [FrontierItem] {
         var frontier: [FrontierItem] = []
+        let totalPixels = width * height
+        var scanned = 0
         for y in 0..<height {
             for x in 0..<width {
+                scanned += 1
+                #if DEBUG
+                HangTrace.loopTick(
+                    "Coverage.scanInitialFrontier",
+                    index: scanned,
+                    total: totalPixels,
+                    interval: max(totalPixels / 10, 50_000)
+                )
+                #endif
                 let index = (y * width) + x
                 guard ownership[index] == 0 else { continue }
                 guard let choice = bestAssignment(
@@ -627,9 +814,34 @@ nonisolated struct DeterministicCoverageEngine: CoverageEngine {
             queue.append(index)
         }
 
+        #if DEBUG
+        HangTrace.enter(
+            "Coverage.nearestOwnedBFS",
+            detail: "seeds=\(queue.count) pixels=\(count)"
+        )
+        var bfsSteps = 0
+        let bfsCap = max(count * 8, 10_000)
+        #endif
+
         var head = 0
         let deltas = [(0, -1), (1, 0), (0, 1), (-1, 0)]
         while head < queue.count {
+            #if DEBUG
+            bfsSteps += 1
+            HangTrace.loopTick(
+                "Coverage.nearestOwnedBFS",
+                index: bfsSteps,
+                total: count,
+                interval: max(count / 10, 50_000)
+            )
+            if bfsSteps > bfsCap {
+                HangTrace.progress(
+                    "STUCK Coverage nearestOwnedBFS | steps=\(bfsSteps) "
+                        + "queue=\(queue.count) head=\(head) cap=\(bfsCap)"
+                )
+                assertionFailure("Coverage nearestOwnedBFS exceeded diagnostic cap")
+            }
+            #endif
             let index = queue[head]
             head += 1
             let x = index % width
@@ -654,6 +866,12 @@ nonisolated struct DeterministicCoverageEngine: CoverageEngine {
             }
         }
 
+        #if DEBUG
+        HangTrace.leave(
+            "Coverage.nearestOwnedBFS",
+            detail: "steps=\(bfsSteps) queueFinal=\(queue.count)"
+        )
+        #endif
         return nearest
     }
 

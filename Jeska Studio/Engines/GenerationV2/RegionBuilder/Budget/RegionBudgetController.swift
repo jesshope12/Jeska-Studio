@@ -128,12 +128,26 @@ nonisolated struct DeterministicRegionBudgetController: RegionBudgetControlling 
         let width = image.width
         let height = image.height
 
+        #if DEBUG
+        HangTrace.begin(
+            .regionBudget,
+            detail: "\(width)×\(height) regions=\(regions.count)"
+        )
+        print(
+            "[GenerationV2] Region Budget BEGIN | \(width)×\(height) regions=\(regions.count)"
+        )
+        #endif
+
         guard !regions.isEmpty, width > 0, height > 0 else {
             let diagnostics = RegionBudgetDiagnostics.make(
                 regions: regions,
                 budget: plan.regionBudget,
                 absorbedCount: 0
             )
+            #if DEBUG
+            HangTrace.end(.regionBudget, detail: "passthrough regions=\(regions.count)")
+            print("[GenerationV2] Region Budget END | regions=\(regions.count)")
+            #endif
             return RegionBudgetResult(regions: regions, diagnostics: diagnostics)
         }
 
@@ -143,7 +157,20 @@ nonisolated struct DeterministicRegionBudgetController: RegionBudgetControlling 
             }
         }
 
-        var working = regions.map { region in
+        #if DEBUG
+        HangTrace.enter("RegionBudget.classify", detail: "regions=\(regions.count)")
+        #endif
+        var classifyIndex = 0
+        var working = regions.map { region -> BuiltRegion in
+            classifyIndex += 1
+            #if DEBUG
+            HangTrace.loopTick(
+                "RegionBudget.classify",
+                index: classifyIndex,
+                total: regions.count,
+                interval: max(regions.count / 20, 1)
+            )
+            #endif
             let evaluation = evaluate(region, plan: plan)
             return annotated(
                 region,
@@ -152,6 +179,10 @@ nonisolated struct DeterministicRegionBudgetController: RegionBudgetControlling 
                 mergeTargets: []
             )
         }
+        #if DEBUG
+        HangTrace.leave("RegionBudget.classify", detail: "regions=\(working.count)")
+        HangTrace.enter("RegionBudget.absorbTinyRegions")
+        #endif
 
         let absorbed = absorbTinyRegions(
             regions: &working,
@@ -159,6 +190,13 @@ nonisolated struct DeterministicRegionBudgetController: RegionBudgetControlling 
             height: height,
             plan: plan
         )
+        #if DEBUG
+        HangTrace.leave(
+            "RegionBudget.absorbTinyRegions",
+            detail: "absorbed=\(absorbed) remaining=\(working.count)"
+        )
+        HangTrace.enter("RegionBudget.finalise", detail: "regions=\(working.count)")
+        #endif
 
         // Final classification + neighbours + merge preferences after absorption.
         let finalEvaluations = Dictionary(
@@ -173,6 +211,9 @@ nonisolated struct DeterministicRegionBudgetController: RegionBudgetControlling 
                 mergeTargets: []
             )
         }
+        #if DEBUG
+        HangTrace.progress("RegionBudget building final adjacency")
+        #endif
         let finalAdjacency = buildAdjacency(
             regions: working,
             width: width,
@@ -191,6 +232,19 @@ nonisolated struct DeterministicRegionBudgetController: RegionBudgetControlling 
             budget: plan.regionBudget,
             absorbedCount: absorbed
         )
+        #if DEBUG
+        HangTrace.leave("RegionBudget.finalise", detail: "regions=\(working.count)")
+        HangTrace.end(
+            .regionBudget,
+            detail: "regions=\(working.count) absorbed=\(absorbed) "
+                + "preserve=\(diagnostics.preservedCount) "
+                + "merge=\(diagnostics.regionsMarkedForMerging)"
+        )
+        print(
+            "[GenerationV2] Region Budget END | regions=\(working.count) "
+                + "absorbed=\(absorbed)"
+        )
+        #endif
         return RegionBudgetResult(regions: working, diagnostics: diagnostics)
     }
 
@@ -334,8 +388,19 @@ nonisolated struct DeterministicRegionBudgetController: RegionBudgetControlling 
         var lengthByPair: [EdgeKey: Int] = [:]
         var boundarySumByPair: [EdgeKey: Float] = [:]
 
+        let totalPixels = width * height
+        var scanned = 0
         for y in 0..<height {
             for x in 0..<width {
+                scanned += 1
+                #if DEBUG
+                HangTrace.loopTick(
+                    "RegionBudget.adjacencyScan",
+                    index: scanned,
+                    total: totalPixels,
+                    interval: max(totalPixels / 10, 50_000)
+                )
+                #endif
                 let index = (y * width) + x
                 let label = ownership[index]
                 guard label > 0 else { continue }
@@ -511,6 +576,10 @@ nonisolated struct DeterministicRegionBudgetController: RegionBudgetControlling 
 
         var absorbedCount = 0
         var changed = true
+        #if DEBUG
+        var absorbPasses = 0
+        let absorbPassCap = max((regions.count) * 2, 100)
+        #endif
 
         while changed {
             changed = false
@@ -521,13 +590,39 @@ nonisolated struct DeterministicRegionBudgetController: RegionBudgetControlling 
             let overTarget = target.map { count > $0 } ?? false
             guard overMaximum || overTarget else { break }
 
+            #if DEBUG
+            absorbPasses += 1
+            HangTrace.loopTick(
+                "RegionBudget.absorbPass",
+                index: absorbPasses,
+                interval: 1
+            )
+            HangTrace.progress(
+                "RegionBudget absorb pass | #\(absorbPasses) regions=\(count) "
+                    + "overMax=\(overMaximum) overTarget=\(overTarget) absorbed=\(absorbedCount)"
+            )
+            if absorbPasses > absorbPassCap {
+                HangTrace.progress(
+                    "STUCK RegionBudget absorb loop | passes=\(absorbPasses) "
+                        + "regions=\(count) absorbed=\(absorbedCount) cap=\(absorbPassCap)"
+                )
+                assertionFailure("RegionBudget absorbTinyRegions exceeded diagnostic pass cap")
+            }
+            #endif
+
             // Rebuild adjacency each pass so merge targets stay valid.
+            #if DEBUG
+            HangTrace.enter("RegionBudget.buildAdjacency", detail: "pass=\(absorbPasses)")
+            #endif
             let adjacency = buildAdjacency(
                 regions: regions,
                 width: width,
                 height: height,
                 plan: plan
             )
+            #if DEBUG
+            HangTrace.leave("RegionBudget.buildAdjacency", detail: "pass=\(absorbPasses)")
+            #endif
             let evals = Dictionary(
                 uniqueKeysWithValues: regions.map { ($0.id, evaluate($0, plan: plan)) }
             )

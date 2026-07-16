@@ -68,7 +68,18 @@ nonisolated struct DeterministicSeedSelectionEngine: SeedSelectionEngine {
         let width = image.width
         let height = image.height
 
-        guard width > 0, height > 0 else { return [] }
+        #if DEBUG
+        HangTrace.begin(.seedSelection, detail: "\(width)×\(height)")
+        print("[GenerationV2] Seed Selection BEGIN | \(width)×\(height)")
+        #endif
+
+        guard width > 0, height > 0 else {
+            #if DEBUG
+            HangTrace.end(.seedSelection, detail: "empty image")
+            print("[GenerationV2] Seed Selection END | seeds=0")
+            #endif
+            return []
+        }
 
         if plan.width != 0 || plan.height != 0 {
             guard plan.width == width, plan.height == height else {
@@ -76,23 +87,51 @@ nonisolated struct DeterministicSeedSelectionEngine: SeedSelectionEngine {
             }
         }
 
+        #if DEBUG
+        HangTrace.enter("SeedSelection.extractRGB")
+        #endif
         let (pixels, extractedWidth, extractedHeight) = try PixelBuffer.extractRGB(from: image)
         guard extractedWidth == width, extractedHeight == height, pixels.count == width * height else {
             throw SelectionError.dimensionMismatch
         }
+        #if DEBUG
+        HangTrace.leave("SeedSelection.extractRGB", detail: "pixels=\(pixels.count)")
+        #endif
 
         let pixelCount = width * height
         let targetCount = targetSeedCount(plan: plan, pixelCount: pixelCount)
-        guard targetCount > 0 else { return [] }
+        guard targetCount > 0 else {
+            #if DEBUG
+            HangTrace.end(.seedSelection, detail: "targetCount=0")
+            print("[GenerationV2] Seed Selection END | seeds=0")
+            #endif
+            return []
+        }
 
         let spacing = minimumSpacing(pixelCount: pixelCount, targetCount: targetCount)
+        #if DEBUG
+        HangTrace.progress(
+            "SeedSelection scoring start | target=\(targetCount) spacing=\(spacing) pixels=\(pixelCount)"
+        )
+        HangTrace.enter("SeedSelection.scorePixels", detail: "pixels=\(pixelCount)")
+        #endif
 
         var candidates: [Candidate] = []
         candidates.reserveCapacity(pixelCount)
 
+        var scoredPixels = 0
         for y in 0..<height {
             for x in 0..<width {
                 let index = (y * width) + x
+                scoredPixels += 1
+                #if DEBUG
+                HangTrace.loopTick(
+                    "SeedSelection.scorePixels",
+                    index: scoredPixels,
+                    total: pixelCount,
+                    interval: max(pixelCount / 10, 50_000)
+                )
+                #endif
                 let structure = planValue(plan.protectedStructures, at: index)
                 let growth = planValue(plan.preferredRegionGrowth, at: index)
                 let gradient = planValue(plan.protectedGradients, at: index)
@@ -132,6 +171,10 @@ nonisolated struct DeterministicSeedSelectionEngine: SeedSelectionEngine {
                 )
             }
         }
+        #if DEBUG
+        HangTrace.leave("SeedSelection.scorePixels", detail: "candidates=\(candidates.count)")
+        HangTrace.enter("SeedSelection.rankAndSuppress", detail: "target=\(targetCount)")
+        #endif
 
         // Prefer scored peaks; if almost everything is below threshold (e.g. weak
         // plan signals), still take the global ranking so we meet the budget.
@@ -142,7 +185,17 @@ nonisolated struct DeterministicSeedSelectionEngine: SeedSelectionEngine {
         var accepted: [Candidate] = []
         accepted.reserveCapacity(targetCount)
 
+        var nmsIndex = 0
         for candidate in pool {
+            nmsIndex += 1
+            #if DEBUG
+            HangTrace.loopTick(
+                "SeedSelection.nms",
+                index: nmsIndex,
+                total: pool.count,
+                interval: max(pool.count / 20, 10_000)
+            )
+            #endif
             if accepted.count >= targetCount { break }
             if accepted.contains(where: { chebyshev($0, candidate) < spacing }) {
                 continue
@@ -152,9 +205,24 @@ nonisolated struct DeterministicSeedSelectionEngine: SeedSelectionEngine {
 
         // If spacing was too aggressive for a sparse score field, relax once.
         if accepted.count < minimumSeedCount(plan: plan, targetCount: targetCount) {
+            #if DEBUG
+            HangTrace.progress(
+                "SeedSelection relaxing spacing | accepted=\(accepted.count) target=\(targetCount)"
+            )
+            #endif
             let relaxed = max(Self.minimumSpacingPixels, spacing / 2)
             accepted.removeAll(keepingCapacity: true)
+            var relaxedIndex = 0
             for candidate in pool {
+                relaxedIndex += 1
+                #if DEBUG
+                HangTrace.loopTick(
+                    "SeedSelection.nmsRelaxed",
+                    index: relaxedIndex,
+                    total: pool.count,
+                    interval: max(pool.count / 20, 10_000)
+                )
+                #endif
                 if accepted.count >= targetCount { break }
                 if accepted.contains(where: { chebyshev($0, candidate) < relaxed }) {
                     continue
@@ -163,7 +231,7 @@ nonisolated struct DeterministicSeedSelectionEngine: SeedSelectionEngine {
             }
         }
 
-        return accepted.enumerated().map { offset, candidate in
+        let seeds = accepted.enumerated().map { offset, candidate in
             RegionSeed(
                 id: UInt32(offset + 1),
                 x: candidate.x,
@@ -175,6 +243,12 @@ nonisolated struct DeterministicSeedSelectionEngine: SeedSelectionEngine {
                 quantisedColourKey: candidate.quantisedColourKey
             )
         }
+        #if DEBUG
+        HangTrace.leave("SeedSelection.rankAndSuppress", detail: "accepted=\(seeds.count)")
+        HangTrace.end(.seedSelection, detail: "seeds=\(seeds.count) target=\(targetCount)")
+        print("[GenerationV2] Seed Selection END | seeds=\(seeds.count)")
+        #endif
+        return seeds
     }
 
     // MARK: - Scoring helpers

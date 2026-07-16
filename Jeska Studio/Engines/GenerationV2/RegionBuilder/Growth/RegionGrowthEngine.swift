@@ -78,7 +78,17 @@ nonisolated struct DeterministicRegionGrowthEngine: RegionGrowthEngine {
         let image = context.quantisation.quantisedImage
         let width = image.width
         let height = image.height
-        guard width > 0, height > 0 else { return [] }
+        #if DEBUG
+        HangTrace.begin(.regionGrowth, detail: "\(width)×\(height) seeds=\(seeds.count)")
+        print("[GenerationV2] Region Growth BEGIN | \(width)×\(height) seeds=\(seeds.count)")
+        #endif
+        guard width > 0, height > 0 else {
+            #if DEBUG
+            HangTrace.end(.regionGrowth, detail: "empty image")
+            print("[GenerationV2] Region Growth END | regions=0")
+            #endif
+            return []
+        }
 
         if plan.width != 0 || plan.height != 0 {
             guard plan.width == width, plan.height == height else {
@@ -86,26 +96,61 @@ nonisolated struct DeterministicRegionGrowthEngine: RegionGrowthEngine {
             }
         }
 
+        #if DEBUG
+        HangTrace.enter("RegionGrowth.extractRGB")
+        #endif
         let (pixels, extractedWidth, extractedHeight) = try PixelBuffer.extractRGB(from: image)
         guard extractedWidth == width, extractedHeight == height, pixels.count == width * height else {
             throw GrowthError.dimensionMismatch
         }
+        #if DEBUG
+        HangTrace.leave("RegionGrowth.extractRGB", detail: "pixels=\(pixels.count)")
+        HangTrace.enter("RegionGrowth.buildColourKeys")
+        #endif
 
         var colourKeys = [UInt32](repeating: 0, count: pixels.count)
         for index in pixels.indices {
             colourKeys[index] = rgbKey(pixels[index])
+            #if DEBUG
+            HangTrace.loopTick(
+                "RegionGrowth.colourKeys",
+                index: index + 1,
+                total: pixels.count,
+                interval: max(pixels.count / 10, 50_000)
+            )
+            #endif
         }
+        #if DEBUG
+        HangTrace.leave("RegionGrowth.buildColourKeys")
+        HangTrace.enter("RegionGrowth.growAllSeeds", detail: "seeds=\(seeds.count)")
+        #endif
 
         var ownership = [UInt32](repeating: 0, count: pixels.count)
         let orderedSeeds = seeds.sorted(by: Self.seedOrder)
         var regions: [BuiltRegion] = []
         regions.reserveCapacity(orderedSeeds.count)
 
+        var seedOrdinal = 0
         for seed in orderedSeeds {
+            seedOrdinal += 1
+            #if DEBUG
+            HangTrace.loopTick(
+                "RegionGrowth.seedLoop",
+                index: seedOrdinal,
+                total: orderedSeeds.count,
+                interval: max(1, orderedSeeds.count / 20)
+            )
+            #endif
             guard seed.x >= 0, seed.y >= 0, seed.x < width, seed.y < height else { continue }
             let seedIndex = (seed.y * width) + seed.x
             guard ownership[seedIndex] == 0 else { continue }
 
+            #if DEBUG
+            HangTrace.enter(
+                "RegionGrowth.growOneRegion",
+                detail: "seed=\(seed.id) (\(seed.x),\(seed.y)) ordinal=\(seedOrdinal)/\(orderedSeeds.count)"
+            )
+            #endif
             let region = growOneRegion(
                 seed: seed,
                 width: width,
@@ -114,13 +159,35 @@ nonisolated struct DeterministicRegionGrowthEngine: RegionGrowthEngine {
                 plan: plan,
                 ownership: &ownership
             )
+            #if DEBUG
+            HangTrace.leave(
+                "RegionGrowth.growOneRegion",
+                detail: "seed=\(seed.id) pixels=\(region.pixelCount)"
+            )
+            #endif
             if region.pixelCount > 0 {
                 regions.append(region)
             }
         }
 
         // Stable output order by region id (seed id).
-        return regions.sorted { $0.id < $1.id }
+        let sorted = regions.sorted { $0.id < $1.id }
+        #if DEBUG
+        let ownedPixels = ownership.reduce(0) { $0 + ($1 == 0 ? 0 : 1) }
+        HangTrace.leave(
+            "RegionGrowth.growAllSeeds",
+            detail: "regions=\(sorted.count) ownedPixels=\(ownedPixels)/\(pixels.count)"
+        )
+        HangTrace.end(
+            .regionGrowth,
+            detail: "regions=\(sorted.count) ownedPixels=\(ownedPixels)/\(pixels.count)"
+        )
+        print(
+            "[GenerationV2] Region Growth END | regions=\(sorted.count) "
+                + "owned=\(ownedPixels)/\(pixels.count)"
+        )
+        #endif
+        return sorted
     }
 
     // MARK: - Per-seed growth
@@ -161,11 +228,72 @@ nonisolated struct DeterministicRegionGrowthEngine: RegionGrowthEngine {
             frontier: &frontier
         )
 
+        #if DEBUG
+        var frontierIterations = 0
+        var assignedThisRegion = 1
+        var skippedOwned = 0
+        var skippedConfidence = 0
+        var lastFrontierCount = frontier.count
+        var stagnantNoAssign = 0
+        var dequeueCounts: [Int: Int] = [:]
+        let pixelBudget = width * height
+        let diagnosticCap = max(pixelBudget * 8, 10_000)
+        #endif
+
         while !frontier.isEmpty {
+            #if DEBUG
+            frontierIterations += 1
+            let frontierBefore = frontier.count
+            HangTrace.loopTick(
+                "RegionGrowth.frontier",
+                index: frontierIterations,
+                interval: 2_000
+            )
+            if frontierIterations % 2_000 == 0 {
+                HangTrace.progress(
+                    "RegionGrowth frontier | seed=\(regionID) iter=\(frontierIterations) "
+                        + "frontier=\(frontierBefore) owned=\(ownedIndices.count) "
+                        + "assigned=\(assignedThisRegion) skipOwned=\(skippedOwned) "
+                        + "skipConf=\(skippedConfidence) stagnant=\(stagnantNoAssign)"
+                )
+            }
+            if frontierIterations > diagnosticCap {
+                HangTrace.progress(
+                    "STUCK RegionGrowth non-terminating frontier | seed=\(regionID) "
+                        + "iter=\(frontierIterations) frontier=\(frontierBefore) "
+                        + "owned=\(ownedIndices.count) cap=\(diagnosticCap)"
+                )
+                assertionFailure(
+                    "RegionGrowth frontier exceeded diagnostic cap for seed \(regionID)"
+                )
+            }
+            #endif
+
             frontier.sort(by: Self.frontierOrder)
             let next = frontier.removeFirst()
 
-            if ownership[next.index] != 0 { continue }
+            #if DEBUG
+            let priorVisits = dequeueCounts[next.index, default: 0] + 1
+            dequeueCounts[next.index] = priorVisits
+            if priorVisits > 64 {
+                HangTrace.progress(
+                    "STUCK RegionGrowth repeated pixel | seed=\(regionID) "
+                        + "index=\(next.index) visits=\(priorVisits) "
+                        + "frontier=\(frontier.count) owned=\(ownership[next.index])"
+                )
+                assertionFailure(
+                    "RegionGrowth repeatedly dequeued pixel \(next.index) (\(priorVisits) times)"
+                )
+            }
+            #endif
+
+            if ownership[next.index] != 0 {
+                #if DEBUG
+                skippedOwned += 1
+                stagnantNoAssign += 1
+                #endif
+                continue
+            }
 
             guard let confidence = expansionConfidence(
                 regionColour: regionColour,
@@ -175,6 +303,10 @@ nonisolated struct DeterministicRegionGrowthEngine: RegionGrowthEngine {
                 gradient: planValue(plan.protectedGradients, at: next.index),
                 simplification: planValue(plan.simplificationZones, at: next.index)
             ) else {
+                #if DEBUG
+                skippedConfidence += 1
+                stagnantNoAssign += 1
+                #endif
                 continue
             }
 
@@ -190,6 +322,11 @@ nonisolated struct DeterministicRegionGrowthEngine: RegionGrowthEngine {
             minY = min(minY, next.y)
             maxY = max(maxY, next.y)
 
+            #if DEBUG
+            assignedThisRegion += 1
+            stagnantNoAssign = 0
+            #endif
+
             enqueueNeighbours(
                 ofX: next.x,
                 y: next.y,
@@ -201,6 +338,34 @@ nonisolated struct DeterministicRegionGrowthEngine: RegionGrowthEngine {
                 ownership: ownership,
                 frontier: &frontier
             )
+
+            #if DEBUG
+            let frontierAfter = frontier.count
+            if frontierAfter >= frontierBefore, assignedThisRegion > 1 {
+                // Popped one item but frontier did not shrink — possible re-enqueue storm.
+                if frontierIterations % 500 == 0 {
+                    HangTrace.progress(
+                        "RegionGrowth frontier not shrinking | seed=\(regionID) "
+                            + "before=\(frontierBefore) after=\(frontierAfter) "
+                            + "iter=\(frontierIterations)"
+                    )
+                }
+            }
+            if frontierAfter == lastFrontierCount {
+                // size unchanged across an assign path is unusual; track via stagnantNoAssign above
+            }
+            lastFrontierCount = frontierAfter
+            if stagnantNoAssign > 100_000 {
+                HangTrace.progress(
+                    "STUCK RegionGrowth queue stagnating | seed=\(regionID) "
+                        + "stagnant=\(stagnantNoAssign) frontier=\(frontierAfter) "
+                        + "owned=\(ownedIndices.count)"
+                )
+                assertionFailure(
+                    "RegionGrowth frontier stagnating without assignments for seed \(regionID)"
+                )
+            }
+            #endif
         }
 
         ownedIndices.sort()
