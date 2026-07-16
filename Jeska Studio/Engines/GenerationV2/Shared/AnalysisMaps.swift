@@ -55,20 +55,100 @@ nonisolated struct EdgeMap: Sendable, Equatable {
 
 // MARK: - GradientMap
 
-/// Local gradient magnitude and direction cues across the quantised image.
+/// Local tonal-gradient cues across the quantised image.
 ///
-/// Responsibility: describe shading transitions and soft structure that may
-/// indicate paintable areas versus detail that should be simplified.
-/// Descriptive only — does not create or score regions.
+/// # What this measures
+///
+/// Per-pixel **magnitude** (how fast colour/luminance changes), **direction**
+/// (orientation of steepest ascent), and **smoothness** (how gradual that
+/// change is versus an abrupt palette boundary).
+///
+/// Complements `EdgeMap`:
+/// - Strong edges → meaningful object boundaries to protect.
+/// - Strong gradient smoothness → smooth continuous surfaces / soft ramps
+///   that should not be hard-cut into many tiny regions.
+///
+/// # Why this matters for paint-by-number
+///
+/// Smooth shading should stay readable as continuous paint areas. Treating
+/// soft ramps like hard outlines produces over-fragmented, unsatisfying
+/// colouring. Gradient cues let later engines preserve tonal flow.
+///
+/// # Primary consumer
+///
+/// **Paintability Planner** (Generation v2 Engine 3) uses this when deciding
+/// region budgets and which structure to protect or simplify. Region Builder
+/// may also consult it when placing initial boundaries.
+///
+/// Descriptive only — does not create, merge, split, or score regions.
+///
+/// Arrays are row-major and empty while `isPlaceholder` is `true`.
 nonisolated struct GradientMap: Sendable, Equatable {
     let width: Int
     let height: Int
+    /// Local luminance-gradient magnitude in `0...1`.
+    let magnitudes: [Float]
+    /// Direction of steepest ascent in radians (`-π...π`). `0` where magnitude is negligible.
+    let directions: [Float]
+    /// Gradual-transition score in `0...1` (high ⇒ smooth ramp; low ⇒ flat or abrupt edge).
+    let smoothnesses: [Float]
     /// `true` while gradient fields have not been computed by a real analysis pass.
     let isPlaceholder: Bool
 
     /// Placeholder map sized to the source image; no gradient values yet.
     static func placeholder(width: Int, height: Int) -> GradientMap {
-        GradientMap(width: width, height: height, isPlaceholder: true)
+        GradientMap(
+            width: width,
+            height: height,
+            magnitudes: [],
+            directions: [],
+            smoothnesses: [],
+            isPlaceholder: true
+        )
+    }
+
+    /// Real analysis map. All arrays must equal `width * height`.
+    init(width: Int, height: Int, magnitudes: [Float], directions: [Float], smoothnesses: [Float]) {
+        precondition(magnitudes.count == width * height, "GradientMap magnitudes must match dimensions")
+        precondition(directions.count == width * height, "GradientMap directions must match dimensions")
+        precondition(smoothnesses.count == width * height, "GradientMap smoothnesses must match dimensions")
+        self.width = width
+        self.height = height
+        self.magnitudes = magnitudes
+        self.directions = directions
+        self.smoothnesses = smoothnesses
+        self.isPlaceholder = false
+    }
+
+    func magnitude(atX x: Int, y: Int) -> Float {
+        guard !isPlaceholder, x >= 0, y >= 0, x < width, y < height else { return 0 }
+        return magnitudes[(y * width) + x]
+    }
+
+    func direction(atX x: Int, y: Int) -> Float {
+        guard !isPlaceholder, x >= 0, y >= 0, x < width, y < height else { return 0 }
+        return directions[(y * width) + x]
+    }
+
+    func smoothness(atX x: Int, y: Int) -> Float {
+        guard !isPlaceholder, x >= 0, y >= 0, x < width, y < height else { return 0 }
+        return smoothnesses[(y * width) + x]
+    }
+
+    private init(
+        width: Int,
+        height: Int,
+        magnitudes: [Float],
+        directions: [Float],
+        smoothnesses: [Float],
+        isPlaceholder: Bool
+    ) {
+        self.width = width
+        self.height = height
+        self.magnitudes = magnitudes
+        self.directions = directions
+        self.smoothnesses = smoothnesses
+        self.isPlaceholder = isPlaceholder
     }
 }
 

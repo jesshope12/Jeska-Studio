@@ -13,8 +13,8 @@ import Foundation
 /// and Region Refinement. Aggregates descriptive maps only — never regions, labels,
 /// merges, or colouring scores.
 ///
-/// `edgeMap` may contain real strengths from `EdgeAnalyzer`; other maps may still
-/// be placeholders until their algorithms land.
+/// `edgeMap` / `gradientMap` may contain real values from their analyzers;
+/// remaining maps may still be placeholders until their algorithms land.
 nonisolated struct VisualAnalysis: Sendable, Equatable {
     /// Width of the analysed quantised image, in pixels.
     let width: Int
