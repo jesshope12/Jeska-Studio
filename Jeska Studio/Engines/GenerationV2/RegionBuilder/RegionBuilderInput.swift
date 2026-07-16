@@ -9,15 +9,27 @@ import Foundation
 
 /// Input for Generation v2 Engine 4: Region Builder.
 ///
-/// Consumes Paintability Planner output without mutating it.
+/// ```
+/// Quantised Image + PaintabilityPlan → Region Builder
+/// ```
+///
+/// Strictly excludes Visual Analysis maps. Those are Decision Engine inputs only.
 nonisolated struct RegionBuilderInput: Sendable {
     let quantisation: ColourQuantisationResult
-    let analysis: VisualAnalysis
     let plan: PaintabilityPlan
+
+    init(quantisation: ColourQuantisationResult, plan: PaintabilityPlan) {
+        self.quantisation = quantisation
+        self.plan = plan
+    }
+
+    init(decisionResult: PaintabilityDecisionResult) {
+        self.quantisation = decisionResult.quantisation
+        self.plan = decisionResult.plan
+    }
 
     init(plannerResult: PaintabilityPlannerResult) {
         self.quantisation = plannerResult.quantisation
-        self.analysis = plannerResult.analysis
         self.plan = plannerResult.plan
     }
 }

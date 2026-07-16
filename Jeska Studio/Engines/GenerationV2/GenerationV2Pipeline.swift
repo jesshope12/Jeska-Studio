@@ -15,8 +15,8 @@ import Foundation
 /// Import Image
 ///   → Engine 1 Colour Quantisation          (shared with Generation v1)
 ///   → Engine 2 Visual Analysis              (v2)
-///   → Engine 3 Paintability Planner         (v2)
-///   → Engine 4 Region Builder               (v2)
+///   → Engine 3 Paintability Decision        (v2)
+///   → Engine 4 Region Builder               (v2)  ← quantised image + plan only
 ///   → Engine 5 Region Refinement            (v2)
 ///   → Engine 6 Number Placement             (shared; handoff TBD)
 ///   → Export                                (shared; handoff TBD)
@@ -29,24 +29,26 @@ nonisolated protocol GenerationV2Pipeline: Sendable {
     func process(_ input: GenerationV2Input) throws -> GenerationV2Result
 }
 
-/// Composes the Generation v2 placeholder engines end-to-end.
+/// Composes the Generation v2 scaffold engines end-to-end.
 ///
 /// Compiles and runs as a pass-through scaffold. Not invoked by the Studio UI,
 /// so Generation v1 output is unchanged.
+///
+/// Region Builder receives only quantisation + `PaintabilityPlan` (never analysis maps).
 nonisolated struct PlaceholderGenerationV2Pipeline: GenerationV2Pipeline {
     private let visualAnalysisEngine: PlaceholderVisualAnalysisEngine
-    private let paintabilityPlannerEngine: PlaceholderPaintabilityPlannerEngine
-    private let regionBuilderEngine: PlaceholderRegionBuilderEngine
+    private let paintabilityDecisionEngine: DeterministicPaintabilityDecisionEngine
+    private let regionBuilderEngine: RegionBuilder
     private let regionRefinementEngine: PlaceholderRegionRefinementEngine
 
     init(
         visualAnalysisEngine: PlaceholderVisualAnalysisEngine = PlaceholderVisualAnalysisEngine(),
-        paintabilityPlannerEngine: PlaceholderPaintabilityPlannerEngine = PlaceholderPaintabilityPlannerEngine(),
-        regionBuilderEngine: PlaceholderRegionBuilderEngine = PlaceholderRegionBuilderEngine(),
+        paintabilityDecisionEngine: DeterministicPaintabilityDecisionEngine = DeterministicPaintabilityDecisionEngine(),
+        regionBuilderEngine: RegionBuilder = RegionBuilder(),
         regionRefinementEngine: PlaceholderRegionRefinementEngine = PlaceholderRegionRefinementEngine()
     ) {
         self.visualAnalysisEngine = visualAnalysisEngine
-        self.paintabilityPlannerEngine = paintabilityPlannerEngine
+        self.paintabilityDecisionEngine = paintabilityDecisionEngine
         self.regionBuilderEngine = regionBuilderEngine
         self.regionRefinementEngine = regionRefinementEngine
     }
@@ -55,11 +57,11 @@ nonisolated struct PlaceholderGenerationV2Pipeline: GenerationV2Pipeline {
         let analysisResult = try visualAnalysisEngine.process(
             VisualAnalysisInput(quantisationResult: input.quantisation)
         )
-        let plannerResult = try paintabilityPlannerEngine.process(
-            PaintabilityPlannerInput(visualAnalysisResult: analysisResult)
+        let decisionResult = try paintabilityDecisionEngine.process(
+            PaintabilityDecisionInput(visualAnalysisResult: analysisResult)
         )
         let builderResult = try regionBuilderEngine.process(
-            RegionBuilderInput(plannerResult: plannerResult)
+            RegionBuilderInput(decisionResult: decisionResult)
         )
         let refinementResult = try regionRefinementEngine.process(
             RegionRefinementInput(builderResult: builderResult)
@@ -67,7 +69,7 @@ nonisolated struct PlaceholderGenerationV2Pipeline: GenerationV2Pipeline {
 
         return GenerationV2Result(
             quantisation: refinementResult.quantisation,
-            analysis: refinementResult.analysis,
+            analysis: analysisResult.analysis,
             plan: refinementResult.plan,
             regionCount: refinementResult.regionCount,
             refinement: refinementResult

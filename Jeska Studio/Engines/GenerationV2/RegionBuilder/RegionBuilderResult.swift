@@ -9,13 +9,29 @@ import Foundation
 
 /// Output from Generation v2 Engine 4: Region Builder.
 ///
-/// Region geometry will be added here in a later phase. The scaffold carries only
-/// upstream context and a placeholder region count so v2 can evolve without
-/// depending on Generation v1 `RegionLabelMap` / `PaintableRegion` types.
+/// ```
+/// Quantised Image + PaintabilityPlan → Region Builder → RegionBuilderResult
+/// ```
+///
+/// Sprint G4.0: empty region collection and incomplete coverage until generation
+/// sprints land. Does not carry Visual Analysis maps.
 nonisolated struct RegionBuilderResult: Sendable {
     let quantisation: ColourQuantisationResult
-    let analysis: VisualAnalysis
     let plan: PaintabilityPlan
-    /// Number of regions produced. Zero in the architectural scaffold.
-    let regionCount: Int
+    /// Initial regions. Empty in the architectural scaffold.
+    let regions: [BuiltRegion]
+    /// Number of regions produced (`regions.count`).
+    var regionCount: Int { regions.count }
+    /// `true` when every pixel is assigned to a region. `false` in the scaffold.
+    let coverageComplete: Bool
+
+    /// Scaffold result with no regions and incomplete coverage.
+    static func empty(quantisation: ColourQuantisationResult, plan: PaintabilityPlan) -> RegionBuilderResult {
+        RegionBuilderResult(
+            quantisation: quantisation,
+            plan: plan,
+            regions: [],
+            coverageComplete: false
+        )
+    }
 }
