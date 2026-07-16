@@ -18,23 +18,33 @@ import Foundation
 ///
 /// Independent from Generation v1 merge / colouring-optimiser decision logic.
 ///
-/// Sprint G3.0: protocol + placeholder only. Not wired into
-/// `GenerationV2Pipeline` or the Studio UI yet — see
-/// `PaintabilityDecisionSpecification` for the rules this engine will apply.
+/// Rules R1–R8 are documented on `PaintabilityDecisionSpecification` and
+/// implemented by `PaintabilityDecisionEvaluator`.
 nonisolated protocol PaintabilityDecisionEngine: GeneratorEngine
 where Input == PaintabilityDecisionInput, Output == PaintabilityDecisionResult {}
 
-/// Architectural placeholder for Engine 3 decisions.
+/// Deterministic Paintability Decision Engine (Sprint G3.1).
 ///
-/// Passes quantisation and analysis through unchanged and emits a sized
-/// placeholder `PaintabilityPlan`. No decision rules are evaluated yet.
-nonisolated struct PlaceholderPaintabilityDecisionEngine: PaintabilityDecisionEngine {
+/// Evaluates Visual Analysis maps into a meaningful `PaintabilityPlan`.
+/// Does not generate regions or alter Generation v1.
+nonisolated struct DeterministicPaintabilityDecisionEngine: PaintabilityDecisionEngine {
     func process(_ input: PaintabilityDecisionInput) throws -> PaintabilityDecisionResult {
-        let analysis = input.analysis
+        let plan = try PaintabilityDecisionEvaluator.evaluate(input.analysis)
         return PaintabilityDecisionResult(
             quantisation: input.quantisation,
-            analysis: analysis,
-            plan: .placeholder(width: analysis.width, height: analysis.height)
+            analysis: input.analysis,
+            plan: plan
         )
+    }
+}
+
+/// Compatibility alias that forwards to `DeterministicPaintabilityDecisionEngine`.
+///
+/// Kept so existing call sites compile; behaviour is the real decision engine.
+nonisolated struct PlaceholderPaintabilityDecisionEngine: PaintabilityDecisionEngine {
+    private let engine = DeterministicPaintabilityDecisionEngine()
+
+    func process(_ input: PaintabilityDecisionInput) throws -> PaintabilityDecisionResult {
+        try engine.process(input)
     }
 }

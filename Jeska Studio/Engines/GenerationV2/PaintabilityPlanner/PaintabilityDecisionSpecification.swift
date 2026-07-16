@@ -11,13 +11,12 @@ import Foundation
 ///
 /// # Role
 ///
-/// The Paintability Decision Engine reads `VisualAnalysis` (and shared
-/// quantisation context) and emits a `PaintabilityPlan` **before** any regions
-/// exist. It does not label pixels, create regions, merge, or split.
+/// The Paintability Decision Engine reads `VisualAnalysis` and emits a
+/// `PaintabilityPlan` **before** any regions exist. It does not label pixels,
+/// create regions, merge, or split.
 ///
-/// Region Builder (Engine 4) and Region Refinement (Engine 5) are the consumers.
-/// This file documents the decision rules those engines will eventually honour;
-/// Sprint G3.0 is architecture only — no rule evaluation is implemented yet.
+/// Implemented by `PaintabilityDecisionEvaluator` /
+/// `DeterministicPaintabilityDecisionEngine` (Sprint G3.1).
 ///
 /// # Inputs
 ///
@@ -28,42 +27,41 @@ import Foundation
 /// - `NoiseMap` — insignificant speckles
 /// - `SaliencyMap` — visual importance to preserve
 ///
-/// # Decision rules (future behaviour)
+/// # Decision rules (implemented)
 ///
 /// ## R1 — Protect strong object boundaries
-/// Where edge strength is high **and** colour continuity is low, mark
-/// `protectedBoundaries`. Region Builder must not grow across these cuts.
+/// Where edge strength ≥ 0.35 **and** colour continuity ≤ 0.45, mark
+/// `protectedBoundaries` with strength `edge × (1 − continuity)`.
+/// Region Builder must not grow across these cuts.
+/// Gated by R7 (noise cannot create protected boundaries).
 ///
 /// ## R2 — Protect soft gradients as continuous surfaces
-/// Where gradient smoothness is high **and** continuity is supportive, mark
-/// `protectedGradients`. Neighbouring palette steps on a ramp should stay
-/// coherent rather than becoming hard-cut micro-regions.
+/// Where gradient smoothness ≥ 0.12, continuity ≥ 0.40, and edge < 0.50, mark
+/// `protectedGradients` with strength `smoothness × continuity × (1 − edge)`.
+/// Neighbouring palette steps on a ramp should stay coherent.
 ///
 /// ## R3 — Mark simplification zones in busy / noisy areas
-/// Where texture density is high and/or noise likelihood is high — and saliency
-/// is not protecting the fleck — mark `simplificationZones`. Prefer fewer,
-/// larger regions; do not spend budget on speckles.
+/// Where texture ≥ 0.35 and/or noise ≥ 0.25 — and saliency < 0.55 — mark
+/// `simplificationZones` with strength `max(texture, noise) × (1 − saliency)`.
+/// Prefer fewer, larger regions; do not spend budget on speckles.
 ///
-/// ## R4 — Set a region budget from difficulty and content pressure
-/// Derive `regionBudget` (target / min / max) from:
-/// - intended puzzle difficulty (when supplied by a future input),
-/// - saliency mass (more important structure ⇒ allow more regions),
-/// - simplification pressure (more noise/texture ⇒ lean toward fewer regions).
-/// Budget is a plan constraint, not a region list.
+/// ## R4 — Set a region budget from content pressure
+/// Derive `regionBudget` from pixel count (base ≈ pixels / 1200, clamped
+/// 24…400), raised by mean saliency, lowered by mean texture/noise
+/// simplification pressure. Difficulty knobs are reserved for a later input.
 ///
 /// ## R5 — Prefer growth along continuous paint
-/// Where continuity is high and boundaries are unprotected, mark
-/// `preferredRegionGrowth` so Region Builder expands along the surface
-/// (including soft ramps) instead of fragmenting every palette step.
+/// Where continuity ≥ 0.45 and protected-boundary strength < 0.50, mark
+/// `preferredRegionGrowth` with
+/// `continuity × (1 − boundary) × (0.70 + 0.30 × gradientProtection)`.
 ///
 /// ## R6 — Protect salient structures within the budget
-/// Where saliency is high — especially when reinforced by edges — mark
-/// `protectedStructures`. Simplification must not erase these first; they
-/// consume budget preferentially over low-saliency background.
+/// Where saliency ≥ 0.40, mark `protectedStructures` with
+/// `saliency × (0.60 + 0.40 × edge)`. Gated by R7.
 ///
 /// ## R7 — Noise never outranks structure
-/// High `NoiseMap` likelihood cannot create protected boundaries or protected
-/// structures. Noise feeds simplification zones only.
+/// If noise likelihood ≥ 0.50, R1 and R6 strengths are forced to `0`.
+/// Noise feeds simplification zones (R3) only.
 ///
 /// ## R8 — Decision-only stage
 /// The engine outputs a `PaintabilityPlan` only. Creating, merging, splitting,
@@ -72,10 +70,8 @@ import Foundation
 /// # Generation v1
 ///
 /// These rules do not alter Connected Components or the Colouring Optimiser.
-/// Generation v1 remains the production path until v2 is wired deliberately.
 nonisolated enum PaintabilityDecisionSpecification {
-    /// Identifiers for the documented decision rules (for future implementation
-    /// and tracing). Not evaluated in Sprint G3.0.
+    /// Identifiers for the implemented decision rules.
     nonisolated enum Rule: String, Sendable, CaseIterable {
         /// R1 — strong edges + low continuity → protected boundaries.
         case protectStrongBoundaries = "R1"
@@ -83,7 +79,7 @@ nonisolated enum PaintabilityDecisionSpecification {
         case protectSoftGradients = "R2"
         /// R3 — texture / noise (without saliency) → simplification zones.
         case markSimplificationZones = "R3"
-        /// R4 — difficulty + saliency + simplification → region budget.
+        /// R4 — saliency + simplification pressure → region budget.
         case setRegionBudget = "R4"
         /// R5 — high continuity, open boundaries → preferred growth.
         case preferContinuousGrowth = "R5"

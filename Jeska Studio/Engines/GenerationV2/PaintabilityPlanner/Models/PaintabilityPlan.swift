@@ -13,8 +13,8 @@ import Foundation
 /// (simplification). Descriptive planning only — this type never contains region
 /// labels, merges, or pixel ownership.
 ///
-/// See `PaintabilityDecisionSpecification` for the rules that will populate these
-/// fields from `VisualAnalysis`.
+/// Populated by `DeterministicPaintabilityDecisionEngine` from `VisualAnalysis`
+/// using `PaintabilityDecisionSpecification` rules R1–R8.
 nonisolated struct PaintabilityPlan: Sendable, Equatable {
     /// Width of the planned image, in pixels.
     let width: Int
@@ -60,7 +60,7 @@ nonisolated struct PaintabilityPlan: Sendable, Equatable {
 
 /// Target and bounds for how many paintable regions Engine 4 may create.
 ///
-/// Derived eventually from difficulty, saliency mass, and simplification pressure.
+/// Derived from image size, saliency mass, and simplification pressure (R4).
 nonisolated struct RegionBudget: Sendable, Equatable {
     /// Soft target region count (unset while placeholder).
     let targetRegionCount: Int?
@@ -77,88 +77,171 @@ nonisolated struct RegionBudget: Sendable, Equatable {
         maximumRegionCount: nil,
         isPlaceholder: true
     )
+
+    init(targetRegionCount: Int, minimumRegionCount: Int, maximumRegionCount: Int) {
+        self.targetRegionCount = targetRegionCount
+        self.minimumRegionCount = minimumRegionCount
+        self.maximumRegionCount = maximumRegionCount
+        self.isPlaceholder = false
+    }
+
+    private init(
+        targetRegionCount: Int?,
+        minimumRegionCount: Int?,
+        maximumRegionCount: Int?,
+        isPlaceholder: Bool
+    ) {
+        self.targetRegionCount = targetRegionCount
+        self.minimumRegionCount = minimumRegionCount
+        self.maximumRegionCount = maximumRegionCount
+        self.isPlaceholder = isPlaceholder
+    }
 }
 
 // MARK: - Protected boundaries
 
-/// Pixels / edges that Region Builder must treat as hard cuts.
+/// Pixels that Region Builder must treat as hard cuts (R1).
 ///
-/// Sourced primarily from strong `EdgeMap` responses that coincide with
-/// low colour continuity (true object silhouettes).
+/// When `isPlaceholder` is `false`, `strengths` is row-major in `0...1`
+/// (higher ⇒ stronger protection).
 nonisolated struct ProtectedBoundaryPlan: Sendable, Equatable {
     let width: Int
     let height: Int
-    /// `true` while protection masks have not been decided.
+    let strengths: [Float]
     let isPlaceholder: Bool
 
     static func placeholder(width: Int, height: Int) -> ProtectedBoundaryPlan {
-        ProtectedBoundaryPlan(width: width, height: height, isPlaceholder: true)
+        ProtectedBoundaryPlan(width: width, height: height, strengths: [], isPlaceholder: true)
+    }
+
+    init(width: Int, height: Int, strengths: [Float]) {
+        precondition(strengths.count == width * height)
+        self.width = width
+        self.height = height
+        self.strengths = strengths
+        self.isPlaceholder = false
+    }
+
+    private init(width: Int, height: Int, strengths: [Float], isPlaceholder: Bool) {
+        self.width = width
+        self.height = height
+        self.strengths = strengths
+        self.isPlaceholder = isPlaceholder
     }
 }
 
 // MARK: - Protected gradients
 
-/// Soft tonal transitions that should remain coherent painted surfaces.
-///
-/// Sourced primarily from high `GradientMap` smoothness with supportive
-/// `ColourContinuityMap` scores — colours may differ, surface continues.
+/// Soft tonal transitions that should remain coherent (R2).
 nonisolated struct ProtectedGradientPlan: Sendable, Equatable {
     let width: Int
     let height: Int
-    /// `true` while protection masks have not been decided.
+    let strengths: [Float]
     let isPlaceholder: Bool
 
     static func placeholder(width: Int, height: Int) -> ProtectedGradientPlan {
-        ProtectedGradientPlan(width: width, height: height, isPlaceholder: true)
+        ProtectedGradientPlan(width: width, height: height, strengths: [], isPlaceholder: true)
+    }
+
+    init(width: Int, height: Int, strengths: [Float]) {
+        precondition(strengths.count == width * height)
+        self.width = width
+        self.height = height
+        self.strengths = strengths
+        self.isPlaceholder = false
+    }
+
+    private init(width: Int, height: Int, strengths: [Float], isPlaceholder: Bool) {
+        self.width = width
+        self.height = height
+        self.strengths = strengths
+        self.isPlaceholder = isPlaceholder
     }
 }
 
 // MARK: - Simplification zones
 
-/// Areas where Region Builder / Refinement should prefer fewer, larger regions.
-///
-/// Sourced primarily from high `TextureMap` density and/or high `NoiseMap`
-/// likelihood — busy flecks that should not become tiny paint cells.
+/// Areas where Builder / Refinement should prefer fewer, larger regions (R3).
 nonisolated struct SimplificationZonePlan: Sendable, Equatable {
     let width: Int
     let height: Int
-    /// `true` while zone masks have not been decided.
+    let strengths: [Float]
     let isPlaceholder: Bool
 
     static func placeholder(width: Int, height: Int) -> SimplificationZonePlan {
-        SimplificationZonePlan(width: width, height: height, isPlaceholder: true)
+        SimplificationZonePlan(width: width, height: height, strengths: [], isPlaceholder: true)
+    }
+
+    init(width: Int, height: Int, strengths: [Float]) {
+        precondition(strengths.count == width * height)
+        self.width = width
+        self.height = height
+        self.strengths = strengths
+        self.isPlaceholder = false
+    }
+
+    private init(width: Int, height: Int, strengths: [Float], isPlaceholder: Bool) {
+        self.width = width
+        self.height = height
+        self.strengths = strengths
+        self.isPlaceholder = isPlaceholder
     }
 }
 
 // MARK: - Preferred region growth
 
-/// Guidance for how Region Builder should expand regions across continuous paint.
-///
-/// Prefer growth along high `ColourContinuityMap` / protected-gradient areas and
-/// away from protected boundaries.
+/// Guidance for expanding regions across continuous paint (R5).
 nonisolated struct PreferredRegionGrowthPlan: Sendable, Equatable {
     let width: Int
     let height: Int
-    /// `true` while growth guidance has not been decided.
+    let strengths: [Float]
     let isPlaceholder: Bool
 
     static func placeholder(width: Int, height: Int) -> PreferredRegionGrowthPlan {
-        PreferredRegionGrowthPlan(width: width, height: height, isPlaceholder: true)
+        PreferredRegionGrowthPlan(width: width, height: height, strengths: [], isPlaceholder: true)
+    }
+
+    init(width: Int, height: Int, strengths: [Float]) {
+        precondition(strengths.count == width * height)
+        self.width = width
+        self.height = height
+        self.strengths = strengths
+        self.isPlaceholder = false
+    }
+
+    private init(width: Int, height: Int, strengths: [Float], isPlaceholder: Bool) {
+        self.width = width
+        self.height = height
+        self.strengths = strengths
+        self.isPlaceholder = isPlaceholder
     }
 }
 
 // MARK: - Protected structures
 
-/// High-importance structures that must be preserved within the region budget.
-///
-/// Sourced primarily from `SaliencyMap`, reinforced by strong edges.
+/// High-importance structures to preserve within the region budget (R6 / R7).
 nonisolated struct ProtectedStructurePlan: Sendable, Equatable {
     let width: Int
     let height: Int
-    /// `true` while protection masks have not been decided.
+    let strengths: [Float]
     let isPlaceholder: Bool
 
     static func placeholder(width: Int, height: Int) -> ProtectedStructurePlan {
-        ProtectedStructurePlan(width: width, height: height, isPlaceholder: true)
+        ProtectedStructurePlan(width: width, height: height, strengths: [], isPlaceholder: true)
+    }
+
+    init(width: Int, height: Int, strengths: [Float]) {
+        precondition(strengths.count == width * height)
+        self.width = width
+        self.height = height
+        self.strengths = strengths
+        self.isPlaceholder = false
+    }
+
+    private init(width: Int, height: Int, strengths: [Float], isPlaceholder: Bool) {
+        self.width = width
+        self.height = height
+        self.strengths = strengths
+        self.isPlaceholder = isPlaceholder
     }
 }
