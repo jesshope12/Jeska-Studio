@@ -274,12 +274,14 @@ nonisolated struct DeterministicCoverageEngine: CoverageEngine {
         HangTrace.end(
             .coverage,
             detail: "complete=\(isComplete) assigned=\(assignedAfter)/\(totalPixels) "
-                + "filled=\(pixelsAssignedDuringCoverage)"
+                + "filled=\(pixelsAssignedDuringCoverage) "
+                + "unassigned=\(diagnostics.unassignedPixels)"
         )
         print(
             "[GenerationV2] Coverage END | complete=\(isComplete) "
                 + "assigned=\(assignedAfter)/\(totalPixels) "
-                + "filled=\(pixelsAssignedDuringCoverage)"
+                + "filled=\(pixelsAssignedDuringCoverage) "
+                + "unassigned=\(diagnostics.unassignedPixels)"
         )
         #endif
 
@@ -310,10 +312,19 @@ nonisolated struct DeterministicCoverageEngine: CoverageEngine {
         plan: PaintabilityPlan,
         relaxed: Bool
     ) -> Int {
+        let totalPixels = width * height
         #if DEBUG
         let mode = relaxed ? "relaxed" : "normal"
         HangTrace.enter("Coverage.initialFrontier", detail: mode)
         #endif
+
+        // Termination bookkeeping (does not alter paintability scoring):
+        // - `enqueued` prevents duplicate frontier entries for the same pixel.
+        // - `retired` permanently drops pixels that cannot legally be assigned
+        //   under the current mode, so they are not reconsidered forever.
+        var enqueued = [Bool](repeating: false, count: totalPixels)
+        var retired = [Bool](repeating: false, count: totalPixels)
+
         var frontier = initialFrontier(
             ownership: ownership,
             regionSizes: regionSizes,
@@ -322,7 +333,9 @@ nonisolated struct DeterministicCoverageEngine: CoverageEngine {
             width: width,
             height: height,
             plan: plan,
-            relaxed: relaxed
+            relaxed: relaxed,
+            enqueued: &enqueued,
+            retired: retired
         )
         #if DEBUG
         HangTrace.leave(
@@ -335,15 +348,15 @@ nonisolated struct DeterministicCoverageEngine: CoverageEngine {
         #endif
 
         var assigned = 0
+        var dequeuesSinceLastAssign = 0
+        // Streak limit = frontier size at last successful assignment (or start).
+        // If we dequeue that many times with zero assignments, stop cleanly.
+        var zeroProgressLimit = max(frontier.count, 1)
         #if DEBUG
         var frontierIterations = 0
         var skippedOwned = 0
-        var skippedNoChoice = 0
-        var stagnantNoAssign = 0
-        var dequeueCounts: [Int: Int] = [:]
-        let pixelBudget = width * height
-        let diagnosticCap = max(pixelBudget * 8, 10_000)
-        var lastAssignedTotal = 0
+        var retiredCount = 0
+        var zeroProgressExits = 0
         #endif
 
         while !frontier.isEmpty {
@@ -360,58 +373,25 @@ nonisolated struct DeterministicCoverageEngine: CoverageEngine {
                 HangTrace.progress(
                     "Coverage frontier | mode=\(mode) iter=\(frontierIterations) "
                         + "frontier=\(frontierBefore) assigned=\(assigned) "
-                        + "owned=\(ownedNow)/\(pixelBudget) "
-                        + "skipOwned=\(skippedOwned) skipNone=\(skippedNoChoice) "
-                        + "stagnant=\(stagnantNoAssign)"
-                )
-                if assigned == lastAssignedTotal, frontierBefore > 0 {
-                    HangTrace.progress(
-                        "Coverage ownership not converging | mode=\(mode) "
-                            + "assigned stuck at \(assigned) frontier=\(frontierBefore)"
-                    )
-                }
-                lastAssignedTotal = assigned
-            }
-            if frontierIterations > diagnosticCap {
-                HangTrace.progress(
-                    "STUCK Coverage non-terminating frontier | mode=\(mode) "
-                        + "iter=\(frontierIterations) frontier=\(frontierBefore) "
-                        + "assigned=\(assigned) cap=\(diagnosticCap)"
-                )
-                assertionFailure(
-                    "Coverage frontier exceeded diagnostic cap (\(mode))"
+                        + "owned=\(ownedNow)/\(totalPixels) "
+                        + "skipOwned=\(skippedOwned) retired=\(retiredCount) "
+                        + "sinceAssign=\(dequeuesSinceLastAssign)/\(zeroProgressLimit)"
                 )
             }
             #endif
 
             frontier.sort(by: Self.frontierOrder)
             let next = frontier.removeFirst()
-
-            #if DEBUG
-            let priorVisits = dequeueCounts[next.index, default: 0] + 1
-            dequeueCounts[next.index] = priorVisits
-            if priorVisits > 64 {
-                HangTrace.progress(
-                    "STUCK Coverage repeated pixel | mode=\(mode) "
-                        + "index=\(next.index) visits=\(priorVisits) "
-                        + "frontier=\(frontier.count) owned=\(ownership[next.index])"
-                )
-                assertionFailure(
-                    "Coverage repeatedly dequeued pixel \(next.index) (\(priorVisits) times)"
-                )
-            }
-            #endif
+            enqueued[next.index] = false
 
             if ownership[next.index] != 0 {
                 #if DEBUG
                 skippedOwned += 1
-                stagnantNoAssign += 1
                 #endif
-                continue
-            }
-
-            // Re-validate against current ownership (neighbours may have changed).
-            guard let choice = bestAssignment(
+                dequeuesSinceLastAssign += 1
+            } else if retired[next.index] {
+                dequeuesSinceLastAssign += 1
+            } else if let choice = bestAssignment(
                 x: next.x,
                 y: next.y,
                 index: next.index,
@@ -423,60 +403,63 @@ nonisolated struct DeterministicCoverageEngine: CoverageEngine {
                 height: height,
                 plan: plan,
                 relaxed: relaxed
-            ) else {
-                #if DEBUG
-                skippedNoChoice += 1
-                stagnantNoAssign += 1
-                #endif
+            ) {
+                ownership[next.index] = choice.regionID
+                regionSizes[choice.regionID, default: 0] += 1
+                assigned += 1
+                dequeuesSinceLastAssign = 0
+
+                enqueueUnassignedNeighbours(
+                    ofX: next.x,
+                    y: next.y,
+                    ownership: ownership,
+                    regionSizes: regionSizes,
+                    regionMeta: regionMeta,
+                    colourKeys: colourKeys,
+                    width: width,
+                    height: height,
+                    plan: plan,
+                    relaxed: relaxed,
+                    frontier: &frontier,
+                    enqueued: &enqueued,
+                    retired: retired
+                )
+                zeroProgressLimit = max(frontier.count, 1)
                 continue
+            } else {
+                // Cannot legally assign under current rules — retire permanently
+                // for this expansion mode so the pixel is not looped forever.
+                retired[next.index] = true
+                #if DEBUG
+                retiredCount += 1
+                #endif
+                dequeuesSinceLastAssign += 1
             }
 
-            ownership[next.index] = choice.regionID
-            regionSizes[choice.regionID, default: 0] += 1
-            assigned += 1
-            #if DEBUG
-            stagnantNoAssign = 0
-            #endif
-
-            enqueueUnassignedNeighbours(
-                ofX: next.x,
-                y: next.y,
-                ownership: ownership,
-                regionSizes: regionSizes,
-                regionMeta: regionMeta,
-                colourKeys: colourKeys,
-                width: width,
-                height: height,
-                plan: plan,
-                relaxed: relaxed,
-                frontier: &frontier
-            )
-
-            #if DEBUG
-            let frontierAfter = frontier.count
-            if frontierAfter >= frontierBefore, frontierIterations % 500 == 0 {
+            if dequeuesSinceLastAssign >= zeroProgressLimit {
+                #if DEBUG
+                zeroProgressExits += 1
+                let remainingFree = ownership.reduce(0) { $0 + ($1 == 0 ? 1 : 0) }
                 HangTrace.progress(
-                    "Coverage frontier not shrinking | mode=\(mode) "
-                        + "before=\(frontierBefore) after=\(frontierAfter) "
-                        + "iter=\(frontierIterations)"
+                    "Coverage zero-progress terminate | mode=\(mode) "
+                        + "assigned=\(assigned) frontier=\(frontier.count) "
+                        + "free=\(remainingFree) retired=\(retiredCount)"
                 )
+                print(
+                    "[GenerationV2] Coverage zero-progress exit (\(mode)) | "
+                        + "assigned=\(assigned) remainingFree=\(remainingFree)"
+                )
+                #endif
+                break
             }
-            if stagnantNoAssign > 100_000 {
-                HangTrace.progress(
-                    "STUCK Coverage queue stagnating | mode=\(mode) "
-                        + "stagnant=\(stagnantNoAssign) frontier=\(frontierAfter) "
-                        + "assigned=\(assigned)"
-                )
-                assertionFailure(
-                    "Coverage frontier stagnating without assignments (\(mode))"
-                )
-            }
-            #endif
         }
 
         #if DEBUG
+        let remainingFree = ownership.reduce(0) { $0 + ($1 == 0 ? 1 : 0) }
         HangTrace.progress(
-            "Coverage expand done | mode=\(mode) iter=\(frontierIterations) assigned=\(assigned)"
+            "Coverage expand done | mode=\(mode) iter=\(frontierIterations) "
+                + "assigned=\(assigned) free=\(remainingFree) "
+                + "retired=\(retiredCount) zeroProgressExits=\(zeroProgressExits)"
         )
         #endif
         return assigned
@@ -490,7 +473,9 @@ nonisolated struct DeterministicCoverageEngine: CoverageEngine {
         width: Int,
         height: Int,
         plan: PaintabilityPlan,
-        relaxed: Bool
+        relaxed: Bool,
+        enqueued: inout [Bool],
+        retired: [Bool]
     ) -> [FrontierItem] {
         var frontier: [FrontierItem] = []
         let totalPixels = width * height
@@ -508,6 +493,8 @@ nonisolated struct DeterministicCoverageEngine: CoverageEngine {
                 #endif
                 let index = (y * width) + x
                 guard ownership[index] == 0 else { continue }
+                guard !retired[index] else { continue }
+                guard !enqueued[index] else { continue }
                 guard let choice = bestAssignment(
                     x: x,
                     y: y,
@@ -523,6 +510,7 @@ nonisolated struct DeterministicCoverageEngine: CoverageEngine {
                 ) else {
                     continue
                 }
+                enqueued[index] = true
                 frontier.append(
                     FrontierItem(
                         score: choice.score,
@@ -548,7 +536,9 @@ nonisolated struct DeterministicCoverageEngine: CoverageEngine {
         height: Int,
         plan: PaintabilityPlan,
         relaxed: Bool,
-        frontier: inout [FrontierItem]
+        frontier: inout [FrontierItem],
+        enqueued: inout [Bool],
+        retired: [Bool]
     ) {
         let deltas = [(0, -1), (1, 0), (0, 1), (-1, 0)]
         for (dx, dy) in deltas {
@@ -557,6 +547,8 @@ nonisolated struct DeterministicCoverageEngine: CoverageEngine {
             guard nx >= 0, ny >= 0, nx < width, ny < height else { continue }
             let index = (ny * width) + nx
             guard ownership[index] == 0 else { continue }
+            guard !retired[index] else { continue }
+            guard !enqueued[index] else { continue }
             guard let choice = bestAssignment(
                 x: nx,
                 y: ny,
@@ -572,6 +564,7 @@ nonisolated struct DeterministicCoverageEngine: CoverageEngine {
             ) else {
                 continue
             }
+            enqueued[index] = true
             frontier.append(
                 FrontierItem(
                     score: choice.score,
