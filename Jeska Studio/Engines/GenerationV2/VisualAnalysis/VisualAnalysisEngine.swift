@@ -5,27 +5,47 @@
 //  Created by Jessica Hope on 16/07/2026.
 //
 
+import CoreGraphics
 import Foundation
 
 /// Generation v2 Engine 2 — analyses the quantised image for paintability-relevant structure.
 ///
-/// Responsibility: derive edge, gradient, texture, noise, visual-importance, and colour-continuity
-/// cues that later v2 engines use to plan and build regions. Does not create regions or mutate
-/// the quantised image / palette.
+/// Responsibility: derive descriptive edge, gradient, texture, noise, colour-continuity,
+/// and saliency maps that later v2 engines use to plan and build regions.
+///
+/// Purely descriptive: analyses the image only. Must not create, merge, split, or
+/// score regions, and must not mutate the quantised image or palette.
 ///
 /// Independent from Generation v1 Smart Segmentation and Colouring Optimiser.
 nonisolated protocol VisualAnalysisEngine: GeneratorEngine
 where Input == VisualAnalysisInput, Output == VisualAnalysisResult {}
 
-/// Architectural scaffold for Visual Analysis.
+/// Generation v2 Visual Analysis engine.
 ///
-/// Passes quantisation through unchanged and emits an empty `VisualAnalysis` until
-/// real analysis algorithms are implemented.
+/// Computes a real `EdgeMap` via `EdgeAnalyzer`. Other maps remain sized
+/// placeholders until their algorithms land. Passes quantisation through unchanged.
 nonisolated struct PlaceholderVisualAnalysisEngine: VisualAnalysisEngine {
     func process(_ input: VisualAnalysisInput) throws -> VisualAnalysisResult {
-        VisualAnalysisResult(
+        let image = input.quantisation.quantisedImage
+        let width = image.width
+        let height = image.height
+
+        let edgeMap = try EdgeAnalyzer.analyze(quantisedImage: image)
+
+        let analysis = VisualAnalysis(
+            width: width,
+            height: height,
+            edgeMap: edgeMap,
+            gradientMap: .placeholder(width: width, height: height),
+            textureMap: .placeholder(width: width, height: height),
+            noiseMap: .placeholder(width: width, height: height),
+            colourContinuityMap: .placeholder(width: width, height: height),
+            saliencyMap: .placeholder(width: width, height: height)
+        )
+
+        return VisualAnalysisResult(
             quantisation: input.quantisation,
-            analysis: .empty
+            analysis: analysis
         )
     }
 }
