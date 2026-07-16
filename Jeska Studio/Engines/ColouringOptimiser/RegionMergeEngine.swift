@@ -8,6 +8,47 @@
 import CoreGraphics
 import Foundation
 
+/// Deferred absorb map: `absorbedID → immediate survivingID`.
+///
+/// Used by `RegionMergeEngine.apply` so merges record remaps in `O(1)` instead of
+/// scanning the label map. Transitive chains (`A→B`, then `B→C`) resolve to the
+/// final survivor via `resolve(_:)`. Final pixel labels are materialised once
+/// during `RegionGraphBuilder.rebuild`'s existing scan.
+nonisolated struct RegionLabelRemap: Sendable, Equatable {
+    /// Immediate absorb edges only; not necessarily transitively closed.
+    private(set) var parent: [UInt32: UInt32]
+
+    init(parent: [UInt32: UInt32] = [:]) {
+        self.parent = parent
+    }
+
+    var isEmpty: Bool { parent.isEmpty }
+
+    /// Records one absorb. Overwrites any prior mapping for `absorbedID`.
+    mutating func recordAbsorb(absorbedID: UInt32, survivingID: UInt32) {
+        guard absorbedID != survivingID else { return }
+        parent[absorbedID] = survivingID
+    }
+
+    /// Returns the final survivor for `regionID` after all recorded absorbs.
+    ///
+    /// Applies path compression so repeated lookups on the same chain are `O(1)`.
+    mutating func resolve(_ regionID: UInt32) -> UInt32 {
+        guard !parent.isEmpty, regionID > 0 else { return regionID }
+
+        var current = regionID
+        var path: [UInt32] = []
+        while let next = parent[current], next != current {
+            path.append(current)
+            current = next
+        }
+        for node in path {
+            parent[node] = current
+        }
+        return current
+    }
+}
+
 /// Applies accepted merge candidates to a label-map copy and rebuilds structure.
 ///
 /// Stage 6 — Region Merge Engine. Consumes the deterministic acceptance pipeline
@@ -18,8 +59,9 @@ import Foundation
 /// - Source label map and Engine 2 metadata are never mutated.
 /// - Only accepted, non-conflicting candidates are applied.
 /// - Survivor rule: larger `pixelCount` wins; equal size → lower ID.
-/// - Absorbed IDs are rewritten in place (no renumbering).
-/// - After merges, adjacency and region metadata are rebuilt via `RegionGraphBuilder`.
+/// - Absorbed IDs are remapped (no renumbering); pixel writes are deferred.
+/// - After merges, adjacency and region metadata are rebuilt via `RegionGraphBuilder`,
+///   which resolves the deferred remap during its existing pixel scan.
 /// - Every surviving region is verified 4-connected; disconnected results are rejected.
 nonisolated enum RegionMergeEngine {
     /// Result of applying one merge pass to a label map.
@@ -30,8 +72,17 @@ nonisolated enum RegionMergeEngine {
         let decisions: [MergeDecision]
     }
 
+    /// Instrumentation only — sequential `apply()` call index for console logs.
+    private static let applyCallLock = NSLock()
+    private static var applyCallIndexStorage = 0
+
     /// Applies accepted candidates in the given order, rebuilds the region graph,
     /// and validates connectivity of every surviving region.
+    ///
+    /// Label updates are deferred: each merge records `absorbedID → survivingID`
+    /// in `O(1)`. Final labels are resolved once during
+    /// `RegionGraphBuilder.rebuild` (`O(P + M)` total), preserving identical
+    /// output to eager per-merge full-map rewrites.
     ///
     /// - Parameters:
     ///   - scoredCandidates: Deterministically ordered scored candidates
@@ -65,7 +116,7 @@ nonisolated enum RegionMergeEngine {
             throw ColouringOptimisationError.invalidParameters
         }
 
-        var workingLabels = labelMap.labels
+        var labelRemap = RegionLabelRemap()
         var absorbed = Set<UInt32>()
         var decisions: [MergeDecision] = []
         decisions.reserveCapacity(min(scoredCandidates.count, maximumMerges))
@@ -103,11 +154,8 @@ nonisolated enum RegionMergeEngine {
                 regionB: entry.candidate.regionB
             )
 
-            rewriteLabels(
-                absorbing: absorbedID,
-                into: survivingID,
-                labels: &workingLabels
-            )
+            // Deferred remap — O(1). Pixel materialisation happens in rebuild.
+            labelRemap.recordAbsorb(absorbedID: absorbedID, survivingID: survivingID)
 
             absorbed.insert(absorbedID)
             decisions.append(
@@ -129,15 +177,9 @@ nonisolated enum RegionMergeEngine {
         #if DEBUG
         HangTrace.progress(
             "RegionMergeEngine.mergeLoop complete | applied=\(decisions.count) "
-                + "(note: each rewriteLabels scans full label map)"
+                + "deferredRemaps=\(labelRemap.parent.count)"
         )
         #endif
-
-        let updatedLabelMap = RegionLabelMap(
-            labels: workingLabels,
-            width: labelMap.width,
-            height: labelMap.height
-        )
 
         let sourceResult = SmartSegmentationResult(
             labelMap: labelMap,
@@ -154,12 +196,40 @@ nonisolated enum RegionMergeEngine {
             )
         )
 
+        // Performance 1.0 diagnostics — observe remap materialisation only.
+        let applyCallIndex = nextApplyCallIndex()
+        let uniqueLabelsBeforeRebuild = uniquePositiveLabelCount(in: labelMap.labels)
+        let regionsBeforeRebuild = regions.count
+
         #if DEBUG
         HangTrace.enter("RegionMergeEngine.rebuild+validate")
         #endif
+        // Source labels + deferred remap; rebuild resolves labels in its pixel scan.
         let segmentationResult = try RegionGraphBuilder.rebuild(
-            from: updatedLabelMap,
-            sourceResult: sourceResult
+            from: labelMap,
+            sourceResult: sourceResult,
+            labelRemap: labelRemap
+        )
+
+        let uniqueLabelsAfterRebuild = uniquePositiveLabelCount(
+            in: segmentationResult.labelMap.labels
+        )
+        let rebuiltRegionCount = segmentationResult.regionCount
+        let improvementAchieved = regionsBeforeRebuild - rebuiltRegionCount
+        let uniqueLabelReduction = uniqueLabelsBeforeRebuild - uniqueLabelsAfterRebuild
+
+        print(
+            """
+            === RegionMergeEngine.apply [#\(applyCallIndex)] ===
+            accepted merge count: \(decisions.count)
+            deferred remap entries: \(labelRemap.parent.count)
+            unique labels BEFORE rebuild: \(uniqueLabelsBeforeRebuild)
+            unique labels AFTER rebuild: \(uniqueLabelsAfterRebuild)
+            rebuilt region count: \(rebuiltRegionCount)
+            improvementAchieved (regionCount Δ): \(improvementAchieved)
+            unique label Δ: \(uniqueLabelReduction)
+            reduction failed: \(decisions.count > 0 && improvementAchieved == 0)
+            """
         )
 
         try validateLabelConsistency(segmentationResult)
@@ -185,7 +255,27 @@ nonisolated enum RegionMergeEngine {
         )
     }
 
-    /// Rewrites every pixel labelled `absorbedID` to `survivingID`.
+    /// Counts distinct positive region IDs present on a label buffer.
+    private static func uniquePositiveLabelCount(in labels: [UInt32]) -> Int {
+        var seen = Set<UInt32>()
+        for label in labels where label > 0 {
+            seen.insert(label)
+        }
+        return seen.count
+    }
+
+    private static func nextApplyCallIndex() -> Int {
+        applyCallLock.lock()
+        applyCallIndexStorage += 1
+        let index = applyCallIndexStorage
+        applyCallLock.unlock()
+        return index
+    }
+
+    /// Eagerly rewrites every pixel labelled `absorbedID` to `survivingID`.
+    ///
+    /// Retained for Stage 5 fixtures / `MergeExecutor.applyMerge`. The production
+    /// merge path uses deferred `RegionLabelRemap` instead.
     static func rewriteLabels(
         absorbing absorbedID: UInt32,
         into survivingID: UInt32,

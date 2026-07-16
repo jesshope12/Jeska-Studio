@@ -16,9 +16,9 @@ nonisolated struct ScoredMergeCandidate: Sendable, Equatable {
 
 /// Scores candidates and applies accepted merges for one optimisation pass.
 ///
-/// Never mutates Engine 2 output. Scoring and ordering remain here; label
-/// rewriting, graph rebuild, and connectivity validation are delegated to
-/// `RegionMergeEngine` (Stage 6).
+/// Never mutates Engine 2 output. Scoring and ordering remain here; deferred
+/// label remapping, graph rebuild, and connectivity validation are delegated
+/// to `RegionMergeEngine` (Stage 6).
 nonisolated enum MergeExecutor {
     /// Result of a single optimisation pass.
     nonisolated struct PassResult: Sendable {
@@ -76,9 +76,10 @@ nonisolated enum MergeExecutor {
         )
     }
 
-    /// Rewrites every pixel labelled `absorbedID` to `survivingID`.
+    /// Eagerly rewrites every pixel labelled `absorbedID` to `survivingID`.
     ///
-    /// Kept as a thin wrapper for existing call sites and Stage 5 fixtures.
+    /// Fixture / Stage 5 helper only. Production merges use deferred
+    /// `RegionLabelRemap` inside `RegionMergeEngine.apply`.
     static func applyMerge(
         absorbing absorbedID: UInt32,
         into survivingID: UInt32,

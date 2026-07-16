@@ -12,22 +12,31 @@ import Foundation
 ///
 /// Used after merge execution. Does not re-segment, score, or merge.
 /// Palette assignments for surviving region IDs are taken from the source result.
+///
+/// When a deferred `RegionLabelRemap` is supplied, absorb chains are resolved
+/// during the existing pixel scan (no extra full-image pass). The returned
+/// label map contains final survivor IDs only.
 nonisolated enum RegionGraphBuilder {
     /// Rebuilds regions, adjacency, and statistics from `labelMap`.
     ///
     /// - Parameters:
-    ///   - labelMap: Updated pixel → region mapping (typically a post-merge copy).
+    ///   - labelMap: Pixel → region mapping. When `labelRemap` is non-empty this
+    ///     may still contain absorbed IDs; they are resolved during the scan.
     ///   - sourceResult: Original segmentation providing palette indices and
     ///     pass-through palette / quantised image. Never mutated.
+    ///   - labelRemap: Deferred absorb map from `RegionMergeEngine`. Empty keeps
+    ///     prior behaviour (labels used as-is).
     static func rebuild(
         from labelMap: RegionLabelMap,
-        sourceResult: SmartSegmentationResult
+        sourceResult: SmartSegmentationResult,
+        labelRemap: RegionLabelRemap = RegionLabelRemap()
     ) throws -> SmartSegmentationResult {
         #if DEBUG
         HangTrace.noteRegionGraphRebuild(caller: "RegionGraphBuilder.rebuild")
         HangTrace.enter(
             "RegionGraphBuilder.rebuild",
-            detail: "\(labelMap.width)×\(labelMap.height) sourceRegions=\(sourceResult.regionCount)"
+            detail: "\(labelMap.width)×\(labelMap.height) sourceRegions=\(sourceResult.regionCount) "
+                + "remaps=\(labelRemap.parent.count)"
         )
         #endif
         guard labelMap.labels.count == labelMap.width * labelMap.height else {
@@ -38,26 +47,10 @@ nonisolated enum RegionGraphBuilder {
             uniqueKeysWithValues: sourceResult.regions.map { ($0.id, $0.paletteIndex) }
         )
 
-        var accumulators: [UInt32: RegionRebuildAccumulator] = [:]
-
-        for y in 0..<labelMap.height {
-            for x in 0..<labelMap.width {
-                let label = labelMap.label(atX: x, y: y)
-                guard label > 0 else { continue }
-
-                var accumulator = accumulators[label] ?? RegionRebuildAccumulator()
-                accumulator.addPixel(x: x, y: y)
-                accumulators[label] = accumulator
-            }
-            #if DEBUG
-            HangTrace.loopTick(
-                "RegionGraphBuilder.scanRows",
-                index: y + 1,
-                total: labelMap.height,
-                interval: max(labelMap.height / 4, 1)
-            )
-            #endif
-        }
+        let (effectiveLabelMap, accumulators) = accumulateRegions(
+            labelMap: labelMap,
+            labelRemap: labelRemap
+        )
 
         let rebuiltRegions: [PaintableRegion] = accumulators.keys.sorted().compactMap { regionID in
             guard let accumulator = accumulators[regionID],
@@ -86,14 +79,14 @@ nonisolated enum RegionGraphBuilder {
         }
 
         let (adjacencyGraph, regionsWithNeighbours) = RegionAdjacencyGraphBuilder.build(
-            labelMap: labelMap,
+            labelMap: effectiveLabelMap,
             regions: rebuiltRegions
         )
 
         let statistics = makeStatistics(from: regionsWithNeighbours)
 
         let result = SmartSegmentationResult(
-            labelMap: labelMap,
+            labelMap: effectiveLabelMap,
             regions: regionsWithNeighbours,
             regionCount: regionsWithNeighbours.count,
             adjacencyGraph: adjacencyGraph,
@@ -110,6 +103,73 @@ nonisolated enum RegionGraphBuilder {
         )
         #endif
         return result
+    }
+
+    // MARK: - Pixel scan
+
+    /// Single image scan: accumulate region geometry and optionally materialise
+    /// deferred absorb remaps into the returned label map.
+    private static func accumulateRegions(
+        labelMap: RegionLabelMap,
+        labelRemap: RegionLabelRemap
+    ) -> (RegionLabelMap, [UInt32: RegionRebuildAccumulator]) {
+        var accumulators: [UInt32: RegionRebuildAccumulator] = [:]
+        var workingRemap = labelRemap
+
+        if workingRemap.isEmpty {
+            for y in 0..<labelMap.height {
+                for x in 0..<labelMap.width {
+                    let label = labelMap.label(atX: x, y: y)
+                    guard label > 0 else { continue }
+                    var accumulator = accumulators[label] ?? RegionRebuildAccumulator()
+                    accumulator.addPixel(x: x, y: y)
+                    accumulators[label] = accumulator
+                }
+                #if DEBUG
+                HangTrace.loopTick(
+                    "RegionGraphBuilder.scanRows",
+                    index: y + 1,
+                    total: labelMap.height,
+                    interval: max(labelMap.height / 4, 1)
+                )
+                #endif
+            }
+            return (labelMap, accumulators)
+        }
+
+        // Copy once; resolve absorbs while accumulating — still one O(P) pass.
+        var resolvedLabels = labelMap.labels
+        for y in 0..<labelMap.height {
+            for x in 0..<labelMap.width {
+                let index = (y * labelMap.width) + x
+                let rawLabel = resolvedLabels[index]
+                guard rawLabel > 0 else { continue }
+
+                let label = workingRemap.resolve(rawLabel)
+                if label != rawLabel {
+                    resolvedLabels[index] = label
+                }
+
+                var accumulator = accumulators[label] ?? RegionRebuildAccumulator()
+                accumulator.addPixel(x: x, y: y)
+                accumulators[label] = accumulator
+            }
+            #if DEBUG
+            HangTrace.loopTick(
+                "RegionGraphBuilder.scanRows",
+                index: y + 1,
+                total: labelMap.height,
+                interval: max(labelMap.height / 4, 1)
+            )
+            #endif
+        }
+
+        let resolvedMap = RegionLabelMap(
+            labels: resolvedLabels,
+            width: labelMap.width,
+            height: labelMap.height
+        )
+        return (resolvedMap, accumulators)
     }
 
     // MARK: - Statistics
