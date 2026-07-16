@@ -7,25 +7,28 @@
 
 import Foundation
 
-/// Generation v2 Engine 3 — decides how the image should be turned into paintable regions.
+/// Legacy scaffold name for Engine 3 used by `PlaceholderGenerationV2Pipeline`.
 ///
-/// Responsibility: interpret `VisualAnalysis` into a `PaintabilityPlan` (region budget,
-/// protected structure, merge/split intent, difficulty-aware targets). Does not build
-/// pixel regions; that is Region Builder’s job.
-///
-/// Independent from Generation v1 merge / colouring-optimiser decision logic.
+/// The formal Engine 3 contract is `PaintabilityDecisionEngine`
+/// (`PlaceholderPaintabilityDecisionEngine`), which is **not** wired into the
+/// pipeline in Sprint G3.0. This planner type remains a pass-through so existing
+/// scaffold composition keeps compiling without adopting Decision Engine yet.
 nonisolated protocol PaintabilityPlannerEngine: GeneratorEngine
 where Input == PaintabilityPlannerInput, Output == PaintabilityPlannerResult {}
 
-/// Architectural scaffold for Paintability Planning.
+/// Pipeline scaffold for Engine 3 — emits a sized placeholder plan only.
 ///
-/// Passes analysis through unchanged and emits an empty `PaintabilityPlan`.
+/// Does not evaluate `PaintabilityDecisionSpecification` rules and does not
+/// create regions.
 nonisolated struct PlaceholderPaintabilityPlannerEngine: PaintabilityPlannerEngine {
     func process(_ input: PaintabilityPlannerInput) throws -> PaintabilityPlannerResult {
         PaintabilityPlannerResult(
             quantisation: input.quantisation,
             analysis: input.analysis,
-            plan: .empty
+            plan: .placeholder(
+                width: input.analysis.width,
+                height: input.analysis.height
+            )
         )
     }
 }
