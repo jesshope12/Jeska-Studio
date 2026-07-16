@@ -5,22 +5,21 @@
 //  Created by Jessica Hope on 16/07/2026.
 //
 
+import CoreGraphics
 import Foundation
 
 /// Ensures the built region set covers the full quantised image.
 ///
-/// # Future responsibility
+/// # Responsibility
 ///
-/// - Detect uncovered pixels after growth.
-/// - Assign leftover pixels without violating protected boundaries.
-/// - Report whether coverage is complete for `RegionBuilderResult`.
+/// Assign every remaining unassigned pixel to an existing neighbouring
+/// `BuiltRegion` using deterministic, plan-guided rules. Does **not** create
+/// regions, split regions, refine geometry, or optimise shapes.
 ///
 /// # Architectural rule
 ///
 /// Uses quantised image dimensions and the plan from `RegionBuilderContext`.
 /// Must not read Visual Analysis maps.
-///
-/// Sprint G4.0: architecture scaffold — reports incomplete coverage.
 nonisolated protocol CoverageEngine: Sendable {
     func ensureCoverage(
         context: RegionBuilderContext,
@@ -30,10 +29,781 @@ nonisolated protocol CoverageEngine: Sendable {
 
 /// Result of a coverage pass.
 nonisolated struct CoverageResult: Sendable {
-    /// Regions after any coverage fill-in (unchanged in the scaffold).
+    /// Regions after coverage fill-in (complete ownership when `isComplete`).
     let regions: [BuiltRegion]
-    /// `true` when every image pixel belongs to a region.
+    /// `true` when every image pixel belongs to exactly one region.
     let isComplete: Bool
+    /// Coverage tallies for benchmarking against prior Region Builder stages.
+    let diagnostics: CoverageDiagnostics
+}
+
+/// Snapshot of coverage completion progress (Sprint G4.4).
+nonisolated struct CoverageDiagnostics: Sendable, Equatable {
+    let totalPixels: Int
+    let assignedPixels: Int
+    let unassignedPixels: Int
+    /// `assignedPixels / totalPixels` as a percentage in `0...100`.
+    let coveragePercentage: Float
+    /// Pixels that were free before Coverage and owned afterward.
+    let pixelsAssignedDuringCoverage: Int
+
+    static func make(
+        totalPixels: Int,
+        assignedAfter: Int,
+        pixelsAssignedDuringCoverage: Int
+    ) -> CoverageDiagnostics {
+        let unassigned = max(totalPixels - assignedAfter, 0)
+        let percentage: Float
+        if totalPixels > 0 {
+            percentage = (Float(assignedAfter) / Float(totalPixels)) * 100
+        } else {
+            percentage = 100
+        }
+        return CoverageDiagnostics(
+            totalPixels: totalPixels,
+            assignedPixels: assignedAfter,
+            unassignedPixels: unassigned,
+            coveragePercentage: percentage,
+            pixelsAssignedDuringCoverage: pixelsAssignedDuringCoverage
+        )
+    }
+
+    static let empty = CoverageDiagnostics(
+        totalPixels: 0,
+        assignedPixels: 0,
+        unassignedPixels: 0,
+        coveragePercentage: 100,
+        pixelsAssignedDuringCoverage: 0
+    )
+}
+
+/// Deterministic coverage completion (Sprint G4.4).
+///
+/// # Philosophy
+///
+/// Coverage only closes gaps left by Growth and Budget. Existing region
+/// identity, classification, and colour keys are preserved; unassigned pixels
+/// join the most appropriate neighbouring region.
+///
+/// # Algorithm
+///
+/// 1. Build ownership from existing regions (`0` = free).
+/// 2. Iterative frontier expansion: each free pixel adjacent to an owned
+///    neighbour is scored against candidate regions (colour, growth, gradient,
+///    boundary, simplification, seed confidence). Highest score wins; ties by
+///    region size then region id; frontier order by score, then `(y, x)`.
+/// 3. Strong protected boundaries block normal expansion; soft ramps require
+///    gradient / growth support for cross-colour steps.
+/// 4. Leftover pixels (blocked or isolated) are resolved with relaxed ranking
+///    against owned 4-neighbours, then nearest owned pixel if needed.
+/// 5. Rebuild region pixel lists, bounds, means, and neighbour ids. Budget
+///    classifications are kept; merge-target lists are filtered to still-valid
+///    neighbours.
+///
+/// Never creates regions. Identical input ⇒ identical ownership.
+nonisolated struct DeterministicCoverageEngine: CoverageEngine {
+    /// Boundary strength at/above which normal coverage stops.
+    private static let significantBoundary: Float = 0.55
+    /// Soft-ramp: minimum preferred growth to cross a colour step.
+    private static let softRampGrowthMinimum: Float = 0.35
+    /// Soft-ramp: minimum gradient protection to cross a colour step.
+    private static let softRampGradientMinimum: Float = 0.10
+    /// Soft-ramp: maximum boundary allowed when crossing a colour step.
+    private static let softRampBoundaryMaximum: Float = 0.45
+    /// Simplification strength that blocks cross-colour normal assignment.
+    private static let simplificationColourBlock: Float = 0.80
+    /// Minimum normal-assignment score.
+    private static let minimumAssignmentScore: Float = 0.18
+
+    enum CoverageError: Error {
+        case dimensionMismatch
+        case pixelExtractionFailed
+    }
+
+    func ensureCoverage(
+        context: RegionBuilderContext,
+        regions: [BuiltRegion]
+    ) throws -> CoverageResult {
+        let plan = context.plan
+        let image = context.quantisation.quantisedImage
+        let width = image.width
+        let height = image.height
+        let totalPixels = width * height
+
+        guard width > 0, height > 0 else {
+            return CoverageResult(
+                regions: regions,
+                isComplete: true,
+                diagnostics: .empty
+            )
+        }
+
+        if plan.width != 0 || plan.height != 0 {
+            guard plan.width == width, plan.height == height else {
+                throw CoverageError.dimensionMismatch
+            }
+        }
+
+        guard !regions.isEmpty else {
+            // Cannot invent regions — report full shortfall.
+            return CoverageResult(
+                regions: [],
+                isComplete: false,
+                diagnostics: .make(
+                    totalPixels: totalPixels,
+                    assignedAfter: 0,
+                    pixelsAssignedDuringCoverage: 0
+                )
+            )
+        }
+
+        let (pixels, extractedWidth, extractedHeight) = try PixelBuffer.extractRGB(from: image)
+        guard extractedWidth == width, extractedHeight == height, pixels.count == totalPixels else {
+            throw CoverageError.dimensionMismatch
+        }
+
+        var colourKeys = [UInt32](repeating: 0, count: totalPixels)
+        for index in pixels.indices {
+            colourKeys[index] = rgbKey(pixels[index])
+        }
+
+        var ownership = [UInt32](repeating: 0, count: totalPixels)
+        let regionMeta = Dictionary(uniqueKeysWithValues: regions.map { ($0.id, $0) })
+        var regionSizes: [UInt32: Int] = [:]
+
+        var assignedBefore = 0
+        for region in regions {
+            regionSizes[region.id] = region.pixelCount
+            for index in region.pixelIndices where index >= 0 && index < totalPixels {
+                if ownership[index] == 0 {
+                    ownership[index] = region.id
+                    assignedBefore += 1
+                }
+            }
+        }
+
+        let assignedDuringNormal = expandCoverage(
+            ownership: &ownership,
+            regionSizes: &regionSizes,
+            regionMeta: regionMeta,
+            colourKeys: colourKeys,
+            width: width,
+            height: height,
+            plan: plan,
+            relaxed: false
+        )
+
+        let assignedDuringRelaxed = resolveLeftovers(
+            ownership: &ownership,
+            regionSizes: &regionSizes,
+            regionMeta: regionMeta,
+            colourKeys: colourKeys,
+            width: width,
+            height: height,
+            plan: plan
+        )
+
+        let pixelsAssignedDuringCoverage = assignedDuringNormal + assignedDuringRelaxed
+        let assignedAfter = assignedBefore + pixelsAssignedDuringCoverage
+        let isComplete = assignedAfter == totalPixels
+
+        let rebuilt = rebuildRegions(
+            from: ownership,
+            originals: regions,
+            width: width,
+            height: height,
+            plan: plan
+        )
+
+        let diagnostics = CoverageDiagnostics.make(
+            totalPixels: totalPixels,
+            assignedAfter: assignedAfter,
+            pixelsAssignedDuringCoverage: pixelsAssignedDuringCoverage
+        )
+
+        return CoverageResult(
+            regions: rebuilt,
+            isComplete: isComplete,
+            diagnostics: diagnostics
+        )
+    }
+
+    // MARK: - Iterative expansion
+
+    private struct FrontierItem {
+        let score: Float
+        let regionID: UInt32
+        let x: Int
+        let y: Int
+        let index: Int
+    }
+
+    private func expandCoverage(
+        ownership: inout [UInt32],
+        regionSizes: inout [UInt32: Int],
+        regionMeta: [UInt32: BuiltRegion],
+        colourKeys: [UInt32],
+        width: Int,
+        height: Int,
+        plan: PaintabilityPlan,
+        relaxed: Bool
+    ) -> Int {
+        var frontier = initialFrontier(
+            ownership: ownership,
+            regionSizes: regionSizes,
+            regionMeta: regionMeta,
+            colourKeys: colourKeys,
+            width: width,
+            height: height,
+            plan: plan,
+            relaxed: relaxed
+        )
+
+        var assigned = 0
+
+        while !frontier.isEmpty {
+            frontier.sort(by: Self.frontierOrder)
+            let next = frontier.removeFirst()
+
+            if ownership[next.index] != 0 { continue }
+
+            // Re-validate against current ownership (neighbours may have changed).
+            guard let choice = bestAssignment(
+                x: next.x,
+                y: next.y,
+                index: next.index,
+                ownership: ownership,
+                regionSizes: regionSizes,
+                regionMeta: regionMeta,
+                colourKeys: colourKeys,
+                width: width,
+                height: height,
+                plan: plan,
+                relaxed: relaxed
+            ) else {
+                continue
+            }
+
+            ownership[next.index] = choice.regionID
+            regionSizes[choice.regionID, default: 0] += 1
+            assigned += 1
+
+            enqueueUnassignedNeighbours(
+                ofX: next.x,
+                y: next.y,
+                ownership: ownership,
+                regionSizes: regionSizes,
+                regionMeta: regionMeta,
+                colourKeys: colourKeys,
+                width: width,
+                height: height,
+                plan: plan,
+                relaxed: relaxed,
+                frontier: &frontier
+            )
+        }
+
+        return assigned
+    }
+
+    private func initialFrontier(
+        ownership: [UInt32],
+        regionSizes: [UInt32: Int],
+        regionMeta: [UInt32: BuiltRegion],
+        colourKeys: [UInt32],
+        width: Int,
+        height: Int,
+        plan: PaintabilityPlan,
+        relaxed: Bool
+    ) -> [FrontierItem] {
+        var frontier: [FrontierItem] = []
+        for y in 0..<height {
+            for x in 0..<width {
+                let index = (y * width) + x
+                guard ownership[index] == 0 else { continue }
+                guard let choice = bestAssignment(
+                    x: x,
+                    y: y,
+                    index: index,
+                    ownership: ownership,
+                    regionSizes: regionSizes,
+                    regionMeta: regionMeta,
+                    colourKeys: colourKeys,
+                    width: width,
+                    height: height,
+                    plan: plan,
+                    relaxed: relaxed
+                ) else {
+                    continue
+                }
+                frontier.append(
+                    FrontierItem(
+                        score: choice.score,
+                        regionID: choice.regionID,
+                        x: x,
+                        y: y,
+                        index: index
+                    )
+                )
+            }
+        }
+        return frontier
+    }
+
+    private func enqueueUnassignedNeighbours(
+        ofX x: Int,
+        y: Int,
+        ownership: [UInt32],
+        regionSizes: [UInt32: Int],
+        regionMeta: [UInt32: BuiltRegion],
+        colourKeys: [UInt32],
+        width: Int,
+        height: Int,
+        plan: PaintabilityPlan,
+        relaxed: Bool,
+        frontier: inout [FrontierItem]
+    ) {
+        let deltas = [(0, -1), (1, 0), (0, 1), (-1, 0)]
+        for (dx, dy) in deltas {
+            let nx = x + dx
+            let ny = y + dy
+            guard nx >= 0, ny >= 0, nx < width, ny < height else { continue }
+            let index = (ny * width) + nx
+            guard ownership[index] == 0 else { continue }
+            guard let choice = bestAssignment(
+                x: nx,
+                y: ny,
+                index: index,
+                ownership: ownership,
+                regionSizes: regionSizes,
+                regionMeta: regionMeta,
+                colourKeys: colourKeys,
+                width: width,
+                height: height,
+                plan: plan,
+                relaxed: relaxed
+            ) else {
+                continue
+            }
+            frontier.append(
+                FrontierItem(
+                    score: choice.score,
+                    regionID: choice.regionID,
+                    x: nx,
+                    y: ny,
+                    index: index
+                )
+            )
+        }
+    }
+
+    private struct AssignmentChoice {
+        let regionID: UInt32
+        let score: Float
+        let regionSize: Int
+    }
+
+    private func bestAssignment(
+        x: Int,
+        y: Int,
+        index: Int,
+        ownership: [UInt32],
+        regionSizes: [UInt32: Int],
+        regionMeta: [UInt32: BuiltRegion],
+        colourKeys: [UInt32],
+        width: Int,
+        height: Int,
+        plan: PaintabilityPlan,
+        relaxed: Bool
+    ) -> AssignmentChoice? {
+        let pixelKey = colourKeys[index]
+        let boundary = planValue(plan.protectedBoundaries, at: index)
+        let growth = planValue(plan.preferredRegionGrowth, at: index)
+        let gradient = planValue(plan.protectedGradients, at: index)
+        let simplification = planValue(plan.simplificationZones, at: index)
+
+        var best: AssignmentChoice?
+
+        let deltas = [(0, -1), (1, 0), (0, 1), (-1, 0)]
+        for (dx, dy) in deltas {
+            let nx = x + dx
+            let ny = y + dy
+            guard nx >= 0, ny >= 0, nx < width, ny < height else { continue }
+            let neighbourIndex = (ny * width) + nx
+            let regionID = ownership[neighbourIndex]
+            guard regionID > 0, let region = regionMeta[regionID] else { continue }
+
+            guard let score = assignmentScore(
+                regionColour: region.quantisedColourKey,
+                pixelKey: pixelKey,
+                boundary: boundary,
+                growth: growth,
+                gradient: gradient,
+                simplification: simplification,
+                regionConfidence: region.seed.confidence,
+                relaxed: relaxed
+            ) else {
+                continue
+            }
+
+            let size = regionSizes[regionID] ?? region.pixelCount
+            let candidate = AssignmentChoice(regionID: regionID, score: score, regionSize: size)
+            if shouldPrefer(candidate, over: best) {
+                best = candidate
+            }
+        }
+
+        return best
+    }
+
+    private func assignmentScore(
+        regionColour: UInt32,
+        pixelKey: UInt32,
+        boundary: Float,
+        growth: Float,
+        gradient: Float,
+        simplification: Float,
+        regionConfidence: Float,
+        relaxed: Bool
+    ) -> Float? {
+        let sameColour = regionColour == pixelKey
+
+        if !relaxed {
+            if boundary >= Self.significantBoundary {
+                return nil
+            }
+            if !sameColour {
+                guard growth >= Self.softRampGrowthMinimum,
+                      gradient >= Self.softRampGradientMinimum,
+                      boundary < Self.softRampBoundaryMaximum,
+                      simplification < Self.simplificationColourBlock
+                else {
+                    return nil
+                }
+            }
+        }
+
+        let colourScore = colourCompatibility(regionColour, pixelKey)
+        // Cross-colour without gradient support is heavily penalised even when relaxed.
+        let gradientGate: Float
+        if sameColour {
+            gradientGate = 1
+        } else if gradient >= Self.softRampGradientMinimum || colourScore >= 0.85 {
+            gradientGate = 0.85 + (0.15 * gradient)
+        } else if relaxed {
+            gradientGate = 0.55 + (0.25 * colourScore)
+        } else {
+            return nil
+        }
+
+        let open = 1 - boundary
+        let growthFactor = 0.40 + (0.60 * growth)
+        let simplifyFactor = 1 - (0.40 * simplification)
+        let confidenceFactor = 0.70 + (0.30 * regionConfidence)
+
+        let score =
+            (0.30 * colourScore * gradientGate)
+            + (0.20 * growthFactor)
+            + (0.15 * (sameColour ? max(gradient, 0.35) : gradient))
+            + (0.15 * open)
+            + (0.10 * simplifyFactor)
+            + (0.10 * confidenceFactor)
+
+        if !relaxed, score < Self.minimumAssignmentScore {
+            return nil
+        }
+        return min(max(score, 0), 1)
+    }
+
+    private func shouldPrefer(_ candidate: AssignmentChoice, over best: AssignmentChoice?) -> Bool {
+        guard let best else { return true }
+        if candidate.score != best.score { return candidate.score > best.score }
+        // Size is a stable tie-breaker only.
+        if candidate.regionSize != best.regionSize {
+            return candidate.regionSize > best.regionSize
+        }
+        return candidate.regionID < best.regionID
+    }
+
+    private static func frontierOrder(_ lhs: FrontierItem, _ rhs: FrontierItem) -> Bool {
+        if lhs.score != rhs.score { return lhs.score > rhs.score }
+        if lhs.y != rhs.y { return lhs.y < rhs.y }
+        if lhs.x != rhs.x { return lhs.x < rhs.x }
+        return lhs.regionID < rhs.regionID
+    }
+
+    // MARK: - Leftover resolution
+
+    private func resolveLeftovers(
+        ownership: inout [UInt32],
+        regionSizes: inout [UInt32: Int],
+        regionMeta: [UInt32: BuiltRegion],
+        colourKeys: [UInt32],
+        width: Int,
+        height: Int,
+        plan: PaintabilityPlan
+    ) -> Int {
+        // First try relaxed neighbour expansion for remaining reachable gaps.
+        var assigned = expandCoverage(
+            ownership: &ownership,
+            regionSizes: &regionSizes,
+            regionMeta: regionMeta,
+            colourKeys: colourKeys,
+            width: width,
+            height: height,
+            plan: plan,
+            relaxed: true
+        )
+
+        // Remaining free pixels: prefer relaxed 4-neighbour choice, else nearest
+        // owned region via deterministic multi-source BFS (distance, then region id).
+        var leftovers: [(x: Int, y: Int, index: Int)] = []
+        for y in 0..<height {
+            for x in 0..<width {
+                let index = (y * width) + x
+                if ownership[index] == 0 {
+                    leftovers.append((x, y, index))
+                }
+            }
+        }
+        guard !leftovers.isEmpty else { return assigned }
+
+        var stillOpen: [(x: Int, y: Int, index: Int)] = []
+        for pixel in leftovers {
+            if ownership[pixel.index] != 0 { continue }
+            if let choice = bestAssignment(
+                x: pixel.x,
+                y: pixel.y,
+                index: pixel.index,
+                ownership: ownership,
+                regionSizes: regionSizes,
+                regionMeta: regionMeta,
+                colourKeys: colourKeys,
+                width: width,
+                height: height,
+                plan: plan,
+                relaxed: true
+            ) {
+                ownership[pixel.index] = choice.regionID
+                regionSizes[choice.regionID, default: 0] += 1
+                assigned += 1
+            } else {
+                stillOpen.append(pixel)
+            }
+        }
+
+        if !stillOpen.isEmpty {
+            let nearest = nearestOwnedRegionMap(
+                ownership: ownership,
+                width: width,
+                height: height
+            )
+            for pixel in stillOpen where ownership[pixel.index] == 0 {
+                let nearestID = nearest[pixel.index]
+                guard nearestID > 0 else { continue }
+                ownership[pixel.index] = nearestID
+                regionSizes[nearestID, default: 0] += 1
+                assigned += 1
+            }
+        }
+
+        return assigned
+    }
+
+    /// For every free pixel, the nearest owned region id (Manhattan; ties → lower id).
+    private func nearestOwnedRegionMap(
+        ownership: [UInt32],
+        width: Int,
+        height: Int
+    ) -> [UInt32] {
+        let count = width * height
+        var nearest = ownership
+        var distance = [Int](repeating: Int.max, count: count)
+        var queue: [Int] = []
+        queue.reserveCapacity(count)
+
+        for index in 0..<count where ownership[index] > 0 {
+            distance[index] = 0
+            queue.append(index)
+        }
+
+        var head = 0
+        let deltas = [(0, -1), (1, 0), (0, 1), (-1, 0)]
+        while head < queue.count {
+            let index = queue[head]
+            head += 1
+            let x = index % width
+            let y = index / width
+            let baseDistance = distance[index]
+            let baseID = nearest[index]
+
+            for (dx, dy) in deltas {
+                let nx = x + dx
+                let ny = y + dy
+                guard nx >= 0, ny >= 0, nx < width, ny < height else { continue }
+                let neighbour = (ny * width) + nx
+                let nextDistance = baseDistance + 1
+                if nextDistance < distance[neighbour] {
+                    distance[neighbour] = nextDistance
+                    nearest[neighbour] = baseID
+                    queue.append(neighbour)
+                } else if nextDistance == distance[neighbour], baseID < nearest[neighbour] {
+                    nearest[neighbour] = baseID
+                    queue.append(neighbour)
+                }
+            }
+        }
+
+        return nearest
+    }
+
+    // MARK: - Rebuild regions
+
+    private func rebuildRegions(
+        from ownership: [UInt32],
+        originals: [BuiltRegion],
+        width: Int,
+        height: Int,
+        plan: PaintabilityPlan
+    ) -> [BuiltRegion] {
+        var pixelsByID: [UInt32: [Int]] = [:]
+        for (index, id) in ownership.enumerated() where id > 0 {
+            pixelsByID[id, default: []].append(index)
+        }
+
+        let neighboursByID = neighbourLists(
+            ownership: ownership,
+            width: width,
+            height: height
+        )
+
+        var rebuilt: [BuiltRegion] = []
+        rebuilt.reserveCapacity(originals.count)
+
+        for original in originals.sorted(by: { $0.id < $1.id }) {
+            guard var indices = pixelsByID[original.id], !indices.isEmpty else {
+                continue
+            }
+            indices.sort()
+
+            var minX = width
+            var maxX = -1
+            var minY = height
+            var maxY = -1
+            var sumGrowth: Float = 0
+            var sumBoundary: Float = 0
+
+            for index in indices {
+                let px = index % width
+                let py = index / width
+                minX = min(minX, px)
+                maxX = max(maxX, px)
+                minY = min(minY, py)
+                maxY = max(maxY, py)
+                sumGrowth += planValue(plan.preferredRegionGrowth, at: index)
+                sumBoundary += planValue(plan.protectedBoundaries, at: index)
+            }
+
+            let count = Float(indices.count)
+            let neighbours = neighboursByID[original.id] ?? []
+            let mergeTargets = original.preferredMergeTargetIDs.filter { neighbours.contains($0) }
+
+            rebuilt.append(
+                BuiltRegion(
+                    id: original.id,
+                    seed: original.seed,
+                    pixelIndices: indices,
+                    quantisedColourKey: original.quantisedColourKey,
+                    minX: minX,
+                    maxX: maxX,
+                    minY: minY,
+                    maxY: maxY,
+                    meanPreferredGrowth: sumGrowth / count,
+                    meanBoundaryStrength: sumBoundary / count,
+                    budgetClassification: original.budgetClassification,
+                    neighbourRegionIDs: neighbours,
+                    preferredMergeTargetIDs: mergeTargets
+                )
+            )
+        }
+
+        return rebuilt
+    }
+
+    private func neighbourLists(
+        ownership: [UInt32],
+        width: Int,
+        height: Int
+    ) -> [UInt32: [UInt32]] {
+        var sets: [UInt32: Set<UInt32>] = [:]
+
+        for y in 0..<height {
+            for x in 0..<width {
+                let index = (y * width) + x
+                let label = ownership[index]
+                guard label > 0 else { continue }
+
+                if x + 1 < width {
+                    let right = ownership[index + 1]
+                    if right > 0, right != label {
+                        sets[label, default: []].insert(right)
+                        sets[right, default: []].insert(label)
+                    }
+                }
+                if y + 1 < height {
+                    let below = ownership[index + width]
+                    if below > 0, below != label {
+                        sets[label, default: []].insert(below)
+                        sets[below, default: []].insert(label)
+                    }
+                }
+            }
+        }
+
+        return sets.mapValues { Array($0).sorted() }
+    }
+
+    // MARK: - Helpers
+
+    private func colourCompatibility(_ a: UInt32, _ b: UInt32) -> Float {
+        if a == b { return 1 }
+        let ar = Float((a >> 16) & 0xFF)
+        let ag = Float((a >> 8) & 0xFF)
+        let ab = Float(a & 0xFF)
+        let br = Float((b >> 16) & 0xFF)
+        let bg = Float((b >> 8) & 0xFF)
+        let bb = Float(b & 0xFF)
+        let distance = sqrt((ar - br) * (ar - br) + (ag - bg) * (ag - bg) + (ab - bb) * (ab - bb))
+        let normalised = distance / (255 * sqrt(3) as Float)
+        return max(0, 1 - normalised)
+    }
+
+    private func planValue(_ field: ProtectedBoundaryPlan, at index: Int) -> Float {
+        guard !field.isPlaceholder, index < field.strengths.count else { return 0 }
+        return field.strengths[index]
+    }
+
+    private func planValue(_ field: PreferredRegionGrowthPlan, at index: Int) -> Float {
+        guard !field.isPlaceholder, index < field.strengths.count else { return 0.55 }
+        return field.strengths[index]
+    }
+
+    private func planValue(_ field: ProtectedGradientPlan, at index: Int) -> Float {
+        guard !field.isPlaceholder, index < field.strengths.count else { return 0 }
+        return field.strengths[index]
+    }
+
+    private func planValue(_ field: SimplificationZonePlan, at index: Int) -> Float {
+        guard !field.isPlaceholder, index < field.strengths.count else { return 0 }
+        return field.strengths[index]
+    }
+
+    private func rgbKey(_ pixel: PixelBuffer.RGBPixel) -> UInt32 {
+        let red = UInt32(clamping: Int((pixel.x * 255).rounded()))
+        let green = UInt32(clamping: Int((pixel.y * 255).rounded()))
+        let blue = UInt32(clamping: Int((pixel.z * 255).rounded()))
+        return (red << 16) | (green << 8) | blue
+    }
 }
 
 /// Placeholder coverage — does not fill gaps; marks coverage incomplete.
@@ -42,7 +812,23 @@ nonisolated struct PlaceholderCoverageEngine: CoverageEngine {
         context: RegionBuilderContext,
         regions: [BuiltRegion]
     ) throws -> CoverageResult {
-        _ = context
-        return CoverageResult(regions: regions, isComplete: false)
+        let image = context.quantisation.quantisedImage
+        let total = max(image.width * image.height, 0)
+        var assigned = 0
+        var seen = Set<Int>()
+        for region in regions {
+            for index in region.pixelIndices where seen.insert(index).inserted {
+                assigned += 1
+            }
+        }
+        return CoverageResult(
+            regions: regions,
+            isComplete: false,
+            diagnostics: .make(
+                totalPixels: total,
+                assignedAfter: assigned,
+                pixelsAssignedDuringCoverage: 0
+            )
+        )
     }
 }

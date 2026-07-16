@@ -20,9 +20,9 @@ import Foundation
 ///         ↓
 /// Budget              ← real (G4.3)
 ///         ↓
-/// Coverage            ← placeholder
+/// Coverage            ← real (G4.4)
 ///         ↓
-/// RegionBuilderResult (seeds + built regions; coverage may be incomplete)
+/// RegionBuilderResult (seeds + complete built regions + diagnostics)
 /// ```
 ///
 /// # Architectural rule
@@ -36,8 +36,8 @@ where Input == RegionBuilderInput, Output == RegionBuilderResult {}
 
 /// Region Builder orchestrator.
 ///
-/// Runs real Seed Selection, Growth, and Budget, then placeholder Coverage.
-/// Unassigned pixels are acceptable until Coverage is implemented.
+/// Runs real Seed Selection, Growth, Budget, and Coverage. After Coverage,
+/// every paintable pixel belongs to exactly one `BuiltRegion` when regions exist.
 nonisolated struct RegionBuilder: RegionBuilderEngine {
     private let seedSelection: any SeedSelectionEngine
     private let growth: any RegionGrowthEngine
@@ -48,7 +48,7 @@ nonisolated struct RegionBuilder: RegionBuilderEngine {
         seedSelection: any SeedSelectionEngine = DeterministicSeedSelectionEngine(),
         growth: any RegionGrowthEngine = DeterministicRegionGrowthEngine(),
         budget: any RegionBudgetControlling = DeterministicRegionBudgetController(),
-        coverage: any CoverageEngine = PlaceholderCoverageEngine()
+        coverage: any CoverageEngine = DeterministicCoverageEngine()
     ) {
         self.seedSelection = seedSelection
         self.growth = growth
@@ -70,7 +70,8 @@ nonisolated struct RegionBuilder: RegionBuilderEngine {
             seeds: seeds,
             regions: covered.regions,
             coverageComplete: covered.isComplete,
-            budgetDiagnostics: budgeted.diagnostics
+            budgetDiagnostics: budgeted.diagnostics,
+            coverageDiagnostics: covered.diagnostics
         )
     }
 }
