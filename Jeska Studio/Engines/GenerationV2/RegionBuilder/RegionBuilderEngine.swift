@@ -14,38 +14,30 @@ import Foundation
 /// ```
 /// Quantised Image + PaintabilityPlan
 ///         ↓
-/// Region Builder
+/// Seed Selection      ← real (G4.1)
 ///         ↓
-/// RegionBuilderResult
+/// Growth              ← placeholder
+///         ↓
+/// Budget              ← placeholder
+///         ↓
+/// Coverage            ← placeholder
+///         ↓
+/// RegionBuilderResult (seeds populated; regions empty)
 /// ```
-///
-/// # Future responsibility
-///
-/// - Select initial region seeds (`SeedSelectionEngine`)
-/// - Grow regions (`RegionGrowthEngine`)
-/// - Respect protected boundaries and protected gradients
-/// - Follow preferred region growth
-/// - Honour `RegionBudget` (`RegionBudgetControlling`)
-/// - Produce complete image coverage (`CoverageEngine`)
-///
-/// Does not refine regions for colouring quality — that is Engine 5.
 ///
 /// # Architectural rule
 ///
 /// Must **not** consume Visual Analysis maps. Only the quantised image and
-/// `PaintabilityPlan` are allowed. Analysis maps remain exclusive to the
-/// Paintability Decision Engine.
+/// `PaintabilityPlan` are allowed.
 ///
 /// Independent from Generation v1 Connected-Component Smart Segmentation.
-///
-/// Sprint G4.0: architecture only — no flood fill, growth, or region creation.
 nonisolated protocol RegionBuilderEngine: GeneratorEngine
 where Input == RegionBuilderInput, Output == RegionBuilderResult {}
 
-/// Region Builder orchestrator (architecture scaffold).
+/// Region Builder orchestrator.
 ///
-/// Runs the documented sub-pipeline with placeholder engines that return empty
-/// seeds / regions and incomplete coverage. Deterministic and side-effect free.
+/// Runs Seed Selection for real, then placeholder Growth / Budget / Coverage.
+/// Does not create paint regions in this sprint.
 nonisolated struct RegionBuilder: RegionBuilderEngine {
     private let seedSelection: any SeedSelectionEngine
     private let growth: any RegionGrowthEngine
@@ -53,7 +45,7 @@ nonisolated struct RegionBuilder: RegionBuilderEngine {
     private let coverage: any CoverageEngine
 
     init(
-        seedSelection: any SeedSelectionEngine = PlaceholderSeedSelectionEngine(),
+        seedSelection: any SeedSelectionEngine = DeterministicSeedSelectionEngine(),
         growth: any RegionGrowthEngine = PlaceholderRegionGrowthEngine(),
         budget: any RegionBudgetControlling = PlaceholderRegionBudgetController(),
         coverage: any CoverageEngine = PlaceholderCoverageEngine()
@@ -75,6 +67,7 @@ nonisolated struct RegionBuilder: RegionBuilderEngine {
         return RegionBuilderResult(
             quantisation: context.quantisation,
             plan: context.plan,
+            seeds: seeds,
             regions: covered.regions,
             coverageComplete: covered.isComplete
         )
