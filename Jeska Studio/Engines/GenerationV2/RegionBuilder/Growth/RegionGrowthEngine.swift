@@ -215,7 +215,11 @@ nonisolated struct DeterministicRegionGrowthEngine: RegionGrowthEngine {
             minY: minY,
             maxY: maxY,
             meanPreferredGrowth: sumGrowth / count,
-            meanBoundaryStrength: sumBoundary / count
+            meanBoundaryStrength: sumBoundary / count,
+            // Budget stage fills classification, neighbours, and merge targets.
+            budgetClassification: .preserve,
+            neighbourRegionIDs: [],
+            preferredMergeTargetIDs: []
         )
     }
 

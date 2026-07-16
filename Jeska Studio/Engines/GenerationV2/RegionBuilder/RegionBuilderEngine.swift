@@ -18,7 +18,7 @@ import Foundation
 ///         ↓
 /// Growth              ← real (G4.2)
 ///         ↓
-/// Budget              ← placeholder
+/// Budget              ← real (G4.3)
 ///         ↓
 /// Coverage            ← placeholder
 ///         ↓
@@ -36,7 +36,7 @@ where Input == RegionBuilderInput, Output == RegionBuilderResult {}
 
 /// Region Builder orchestrator.
 ///
-/// Runs real Seed Selection and Growth, then placeholder Budget / Coverage.
+/// Runs real Seed Selection, Growth, and Budget, then placeholder Coverage.
 /// Unassigned pixels are acceptable until Coverage is implemented.
 nonisolated struct RegionBuilder: RegionBuilderEngine {
     private let seedSelection: any SeedSelectionEngine
@@ -47,7 +47,7 @@ nonisolated struct RegionBuilder: RegionBuilderEngine {
     init(
         seedSelection: any SeedSelectionEngine = DeterministicSeedSelectionEngine(),
         growth: any RegionGrowthEngine = DeterministicRegionGrowthEngine(),
-        budget: any RegionBudgetControlling = PlaceholderRegionBudgetController(),
+        budget: any RegionBudgetControlling = DeterministicRegionBudgetController(),
         coverage: any CoverageEngine = PlaceholderCoverageEngine()
     ) {
         self.seedSelection = seedSelection
@@ -62,14 +62,15 @@ nonisolated struct RegionBuilder: RegionBuilderEngine {
         let seeds = try seedSelection.selectSeeds(context: context)
         let grown = try growth.growRegions(context: context, seeds: seeds)
         let budgeted = try budget.enforceBudget(context: context, regions: grown)
-        let covered = try coverage.ensureCoverage(context: context, regions: budgeted)
+        let covered = try coverage.ensureCoverage(context: context, regions: budgeted.regions)
 
         return RegionBuilderResult(
             quantisation: context.quantisation,
             plan: context.plan,
             seeds: seeds,
             regions: covered.regions,
-            coverageComplete: covered.isComplete
+            coverageComplete: covered.isComplete,
+            budgetDiagnostics: budgeted.diagnostics
         )
     }
 }

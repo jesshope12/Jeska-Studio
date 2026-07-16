@@ -13,7 +13,8 @@ import Foundation
 /// Quantised Image + PaintabilityPlan → Region Builder → RegionBuilderResult
 /// ```
 ///
-/// Sprint G4.2: carries deterministic `seeds` and grown `regions`. Coverage may
+/// Sprint G4.3: carries deterministic `seeds`, budget-classified `regions`
+/// (neighbours + preferred merge targets), and budget diagnostics. Coverage may
 /// still be incomplete (unassigned pixels are allowed). Does not carry Visual
 /// Analysis maps.
 nonisolated struct RegionBuilderResult: Sendable {
@@ -21,12 +22,14 @@ nonisolated struct RegionBuilderResult: Sendable {
     let plan: PaintabilityPlan
     /// Deterministic growth origins from Seed Selection.
     let seeds: [RegionSeed]
-    /// Initial regions from Growth (disjoint pixel ownership).
+    /// Regions after Growth and Budget (disjoint pixel ownership).
     let regions: [BuiltRegion]
     /// Number of regions produced (`regions.count`).
     var regionCount: Int { regions.count }
     /// `true` when every pixel is assigned to a region. `false` until Coverage lands.
     let coverageComplete: Bool
+    /// Budget enforcement tallies (counts vs target, merge classifications).
+    let budgetDiagnostics: RegionBudgetDiagnostics
 
     /// Scaffold result with no seeds or regions.
     static func empty(quantisation: ColourQuantisationResult, plan: PaintabilityPlan) -> RegionBuilderResult {
@@ -35,7 +38,12 @@ nonisolated struct RegionBuilderResult: Sendable {
             plan: plan,
             seeds: [],
             regions: [],
-            coverageComplete: false
+            coverageComplete: false,
+            budgetDiagnostics: RegionBudgetDiagnostics.make(
+                regions: [],
+                budget: plan.regionBudget,
+                absorbedCount: 0
+            )
         )
     }
 }
