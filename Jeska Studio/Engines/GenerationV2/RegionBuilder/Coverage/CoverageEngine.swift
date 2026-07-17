@@ -505,11 +505,7 @@ nonisolated struct DeterministicCoverageEngine: CoverageEngine {
                 )
                 #endif
                 let index = (y * width) + x
-                guard ownership[index] == 0 else { continue }
-                guard !retired[index] else { continue }
-                guard !processed[index] else { continue }
-                guard !enqueued[index] else { continue }
-                guard let choice = bestAssignment(
+                tryEnqueue(
                     x: x,
                     y: y,
                     index: index,
@@ -520,19 +516,11 @@ nonisolated struct DeterministicCoverageEngine: CoverageEngine {
                     width: width,
                     height: height,
                     plan: plan,
-                    relaxed: relaxed
-                ) else {
-                    continue
-                }
-                enqueued[index] = true
-                frontier.append(
-                    FrontierItem(
-                        score: choice.score,
-                        regionID: choice.regionID,
-                        x: x,
-                        y: y,
-                        index: index
-                    )
+                    relaxed: relaxed,
+                    frontier: &frontier,
+                    enqueued: &enqueued,
+                    retired: retired,
+                    processed: processed
                 )
             }
         }
@@ -561,11 +549,7 @@ nonisolated struct DeterministicCoverageEngine: CoverageEngine {
             let ny = y + dy
             guard nx >= 0, ny >= 0, nx < width, ny < height else { continue }
             let index = (ny * width) + nx
-            guard ownership[index] == 0 else { continue }
-            guard !retired[index] else { continue }
-            guard !processed[index] else { continue }
-            guard !enqueued[index] else { continue }
-            guard let choice = bestAssignment(
+            tryEnqueue(
                 x: nx,
                 y: ny,
                 index: index,
@@ -576,21 +560,65 @@ nonisolated struct DeterministicCoverageEngine: CoverageEngine {
                 width: width,
                 height: height,
                 plan: plan,
-                relaxed: relaxed
-            ) else {
-                continue
-            }
-            enqueued[index] = true
-            frontier.append(
-                FrontierItem(
-                    score: choice.score,
-                    regionID: choice.regionID,
-                    x: nx,
-                    y: ny,
-                    index: index
-                )
+                relaxed: relaxed,
+                frontier: &frontier,
+                enqueued: &enqueued,
+                retired: retired,
+                processed: processed
             )
         }
+    }
+
+    /// Sole frontier insertion path. Rejects owned / processed / retired /
+    /// already-queued pixels before scoring; never appends without these guards.
+    @discardableResult
+    private func tryEnqueue(
+        x: Int,
+        y: Int,
+        index: Int,
+        ownership: [UInt32],
+        regionSizes: [UInt32: Int],
+        regionMeta: [UInt32: BuiltRegion],
+        colourKeys: [UInt32],
+        width: Int,
+        height: Int,
+        plan: PaintabilityPlan,
+        relaxed: Bool,
+        frontier: inout [FrontierItem],
+        enqueued: inout [Bool],
+        retired: [Bool],
+        processed: [Bool]
+    ) -> Bool {
+        guard ownership[index] == 0 else { return false }
+        guard !processed[index] else { return false }
+        guard !retired[index] else { return false }
+        guard !enqueued[index] else { return false }
+        guard let choice = bestAssignment(
+            x: x,
+            y: y,
+            index: index,
+            ownership: ownership,
+            regionSizes: regionSizes,
+            regionMeta: regionMeta,
+            colourKeys: colourKeys,
+            width: width,
+            height: height,
+            plan: plan,
+            relaxed: relaxed
+        ) else {
+            return false
+        }
+        enqueued[index] = true
+        frontier.append(
+            FrontierItem(
+                score: choice.score,
+                regionID: choice.regionID,
+                x: x,
+                y: y,
+                index: index
+            )
+        )
+        return true
     }
 
     private struct AssignmentChoice {
