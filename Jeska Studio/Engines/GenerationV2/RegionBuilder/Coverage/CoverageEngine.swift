@@ -322,8 +322,11 @@ nonisolated struct DeterministicCoverageEngine: CoverageEngine {
         // - `enqueued` prevents duplicate frontier entries for the same pixel.
         // - `retired` permanently drops pixels that cannot legally be assigned
         //   under the current mode, so they are not reconsidered forever.
+        // - `processed` (relaxed only): each pixel may enter the frontier at most
+        //   once; after dequeue it is never re-enqueued in this pass.
         var enqueued = [Bool](repeating: false, count: totalPixels)
         var retired = [Bool](repeating: false, count: totalPixels)
+        var processed = [Bool](repeating: false, count: totalPixels)
 
         var frontier = initialFrontier(
             ownership: ownership,
@@ -335,7 +338,8 @@ nonisolated struct DeterministicCoverageEngine: CoverageEngine {
             plan: plan,
             relaxed: relaxed,
             enqueued: &enqueued,
-            retired: retired
+            retired: retired,
+            processed: processed
         )
         #if DEBUG
         HangTrace.leave(
@@ -382,7 +386,14 @@ nonisolated struct DeterministicCoverageEngine: CoverageEngine {
 
             frontier.sort(by: Self.frontierOrder)
             let next = frontier.removeFirst()
-            enqueued[next.index] = false
+
+            if relaxed {
+                // Relaxed pass: each pixel is processed at most once. Keep
+                // `enqueued` set so it cannot re-enter; mark `processed`.
+                processed[next.index] = true
+            } else {
+                enqueued[next.index] = false
+            }
 
             if ownership[next.index] != 0 {
                 #if DEBUG
@@ -422,7 +433,8 @@ nonisolated struct DeterministicCoverageEngine: CoverageEngine {
                     relaxed: relaxed,
                     frontier: &frontier,
                     enqueued: &enqueued,
-                    retired: retired
+                    retired: retired,
+                    processed: processed
                 )
                 zeroProgressLimit = max(frontier.count, 1)
                 continue
@@ -475,7 +487,8 @@ nonisolated struct DeterministicCoverageEngine: CoverageEngine {
         plan: PaintabilityPlan,
         relaxed: Bool,
         enqueued: inout [Bool],
-        retired: [Bool]
+        retired: [Bool],
+        processed: [Bool]
     ) -> [FrontierItem] {
         var frontier: [FrontierItem] = []
         let totalPixels = width * height
@@ -494,6 +507,7 @@ nonisolated struct DeterministicCoverageEngine: CoverageEngine {
                 let index = (y * width) + x
                 guard ownership[index] == 0 else { continue }
                 guard !retired[index] else { continue }
+                guard !processed[index] else { continue }
                 guard !enqueued[index] else { continue }
                 guard let choice = bestAssignment(
                     x: x,
@@ -538,7 +552,8 @@ nonisolated struct DeterministicCoverageEngine: CoverageEngine {
         relaxed: Bool,
         frontier: inout [FrontierItem],
         enqueued: inout [Bool],
-        retired: [Bool]
+        retired: [Bool],
+        processed: [Bool]
     ) {
         let deltas = [(0, -1), (1, 0), (0, 1), (-1, 0)]
         for (dx, dy) in deltas {
@@ -548,6 +563,7 @@ nonisolated struct DeterministicCoverageEngine: CoverageEngine {
             let index = (ny * width) + nx
             guard ownership[index] == 0 else { continue }
             guard !retired[index] else { continue }
+            guard !processed[index] else { continue }
             guard !enqueued[index] else { continue }
             guard let choice = bestAssignment(
                 x: nx,
