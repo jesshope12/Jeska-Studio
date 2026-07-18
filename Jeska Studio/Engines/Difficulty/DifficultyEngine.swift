@@ -40,15 +40,18 @@ nonisolated struct DifficultyEngine: DifficultyResolving {
     // MARK: - Profiles
 
     /// Calm, forgiving painting — aggressively simplify while keeping the subject.
+    ///
+    /// Sprint G4.4: Relax V2 intent pushed further from Classic so large regions
+    /// and reduced leaf/texture detail read clearly below the balanced preset.
     static let relax = makeProfile(
         difficulty: .relax,
         primaryObjective: "Most approachable, enjoyable painting experience.",
         strategySummary: "Aggressive simplification: merge freely, enlarge regions, suppress tinies and slivers, favour readable numbers.",
-        edgeSensitivity: 0.28,
-        textureSensitivity: 0.28,
-        colourSensitivity: 0.28,
-        targetComplexity: 0.28,
-        detailPreservation: 0.28,
+        edgeSensitivity: 0.16,
+        textureSensitivity: 0.14,
+        colourSensitivity: 0.20,
+        targetComplexity: 0.16,
+        detailPreservation: 0.16,
         optimisationParameters: ColouringOptimisationParameters(
             minimumPaintablePixels: 400,
             maximumThinnessRatio: 50,
@@ -172,8 +175,10 @@ nonisolated struct DifficultyEngine: DifficultyResolving {
     ///
     /// Analysis sensitivities diverge for Visual Analysis (G4.2).
     /// `targetComplexity` / `detailPreservation` diverge for Paintability
-    /// Decision (G4.3). Remaining intent knobs stay Classic-balanced until
-    /// later behaviour sprints. V1 parameter packages remain mode-specific.
+    /// Decision (G4.3). Sprint G4.4 calibrates Relax further from Classic
+    /// while Classic remains the identity baseline (`0.5`) and Masterpiece
+    /// stays at current detail. Remaining intent knobs stay Classic-balanced
+    /// until later behaviour sprints. V1 parameter packages remain mode-specific.
     private static func makeProfile(
         difficulty: Difficulty,
         primaryObjective: String,
