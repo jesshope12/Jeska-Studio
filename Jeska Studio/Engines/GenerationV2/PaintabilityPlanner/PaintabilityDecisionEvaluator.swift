@@ -218,8 +218,9 @@ nonisolated enum PaintabilityDecisionEvaluator {
     /// **R4 — Set a region budget from content pressure**
     ///
     /// Base target scales with pixel count. Mean saliency raises the budget;
-    /// mean texture/noise (simplification pressure) lowers it. Difficulty knobs
-    /// are not in the input yet, so defaults are content-driven only.
+    /// mean texture/noise (simplification pressure) lowers it. `DifficultyProfile`
+    /// is available on the decision input (G4.1) but unread here — budget stays
+    /// content-driven only until a behaviour sprint.
     private static func rule4RegionBudget(
         width: Int,
         height: Int,

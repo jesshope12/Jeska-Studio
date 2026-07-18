@@ -10,14 +10,14 @@ import Foundation
 /// Output from Generation v2 Engine 4: Region Builder.
 ///
 /// ```
-/// Quantised Image + PaintabilityPlan → Region Builder → RegionBuilderResult
+/// GenerationContext + PaintabilityPlan → Region Builder → RegionBuilderResult
 /// ```
 ///
 /// Sprint G4.4: carries deterministic `seeds`, complete `regions` (one owner per
 /// pixel), budget diagnostics, and coverage diagnostics. Does not carry Visual
-/// Analysis maps.
+/// Analysis maps. Forwards `GenerationContext` (including `DifficultyProfile`).
 nonisolated struct RegionBuilderResult: Sendable {
-    let quantisation: ColourQuantisationResult
+    let context: GenerationContext
     let plan: PaintabilityPlan
     /// Deterministic growth origins from Seed Selection.
     let seeds: [RegionSeed]
@@ -32,10 +32,31 @@ nonisolated struct RegionBuilderResult: Sendable {
     /// Coverage completion tallies (assigned / unassigned / fill-in count).
     let coverageDiagnostics: CoverageDiagnostics
 
+    var quantisation: ColourQuantisationResult { context.quantisation }
+    var difficultyProfile: DifficultyProfile { context.difficultyProfile }
+
+    init(
+        context: GenerationContext,
+        plan: PaintabilityPlan,
+        seeds: [RegionSeed],
+        regions: [BuiltRegion],
+        coverageComplete: Bool,
+        budgetDiagnostics: RegionBudgetDiagnostics,
+        coverageDiagnostics: CoverageDiagnostics
+    ) {
+        self.context = context
+        self.plan = plan
+        self.seeds = seeds
+        self.regions = regions
+        self.coverageComplete = coverageComplete
+        self.budgetDiagnostics = budgetDiagnostics
+        self.coverageDiagnostics = coverageDiagnostics
+    }
+
     /// Scaffold result with no seeds or regions.
-    static func empty(quantisation: ColourQuantisationResult, plan: PaintabilityPlan) -> RegionBuilderResult {
+    static func empty(context: GenerationContext, plan: PaintabilityPlan) -> RegionBuilderResult {
         RegionBuilderResult(
-            quantisation: quantisation,
+            context: context,
             plan: plan,
             seeds: [],
             regions: [],

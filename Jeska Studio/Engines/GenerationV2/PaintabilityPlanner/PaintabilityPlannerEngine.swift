@@ -23,7 +23,7 @@ where Input == PaintabilityPlannerInput, Output == PaintabilityPlannerResult {}
 nonisolated struct PlaceholderPaintabilityPlannerEngine: PaintabilityPlannerEngine {
     func process(_ input: PaintabilityPlannerInput) throws -> PaintabilityPlannerResult {
         PaintabilityPlannerResult(
-            quantisation: input.quantisation,
+            context: input.context,
             analysis: input.analysis,
             plan: .placeholder(
                 width: input.analysis.width,

@@ -20,6 +20,10 @@ import Foundation
 ///   → Palette Assignment / Export           (shared)
 /// ```
 ///
+/// `DifficultyProfile` is resolved once into `GenerationContext` and forwarded
+/// through every stage. Stages must read intent from the profile — never branch
+/// on `Difficulty` directly. Sprint G4.1: profile is plumbed but unread.
+///
 /// Generation v1 remains available for benchmarking via `GenerationEngineSelection`.
 nonisolated protocol GenerationV2Pipeline: Sendable {
     func process(_ input: GenerationV2Input) throws -> GenerationV2Result
@@ -28,7 +32,7 @@ nonisolated protocol GenerationV2Pipeline: Sendable {
 /// Composes Generation v2 engines end-to-end through Region Refinement.
 ///
 /// Invoked by `GeneratorViewModel` when `GenerationEngineSelection.activeVersion == .v2`.
-/// Region Builder receives only quantisation + `PaintabilityPlan` (never analysis maps).
+/// Region Builder receives only `GenerationContext` + `PaintabilityPlan` (never analysis maps).
 nonisolated struct PlaceholderGenerationV2Pipeline: GenerationV2Pipeline {
     private let visualAnalysisEngine: PlaceholderVisualAnalysisEngine
     private let paintabilityDecisionEngine: DeterministicPaintabilityDecisionEngine
@@ -51,7 +55,7 @@ nonisolated struct PlaceholderGenerationV2Pipeline: GenerationV2Pipeline {
         print("[GenerationV2] Starting")
 
         let analysisResult = try visualAnalysisEngine.process(
-            VisualAnalysisInput(quantisationResult: input.quantisation)
+            VisualAnalysisInput(context: input.context)
         )
         print("[GenerationV2] Visual Analysis complete")
 
@@ -75,7 +79,7 @@ nonisolated struct PlaceholderGenerationV2Pipeline: GenerationV2Pipeline {
         print("[GenerationV2] Region Refinement complete")
 
         return GenerationV2Result(
-            quantisation: refinementResult.quantisation,
+            context: refinementResult.context,
             analysis: analysisResult.analysis,
             plan: refinementResult.plan,
             regionCount: refinementResult.regionCount,

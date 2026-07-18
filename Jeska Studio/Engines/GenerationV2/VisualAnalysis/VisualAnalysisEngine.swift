@@ -66,7 +66,7 @@ nonisolated struct PlaceholderVisualAnalysisEngine: VisualAnalysisEngine {
         )
 
         return VisualAnalysisResult(
-            quantisation: input.quantisation,
+            context: input.context,
             analysis: analysis
         )
     }

@@ -11,13 +11,17 @@ import Foundation
 ///
 /// Consumes Region Builder output without mutating it. Does not carry Visual
 /// Analysis maps — those remain Decision Engine inputs only.
+/// Carries `DifficultyProfile` for future difficulty-aware refinement; unread in G4.1.
 nonisolated struct RegionRefinementInput: Sendable {
-    let quantisation: ColourQuantisationResult
+    let context: GenerationContext
     let plan: PaintabilityPlan
     let regions: [BuiltRegion]
 
+    var quantisation: ColourQuantisationResult { context.quantisation }
+    var difficultyProfile: DifficultyProfile { context.difficultyProfile }
+
     init(builderResult: RegionBuilderResult) {
-        self.quantisation = builderResult.quantisation
+        self.context = builderResult.context
         self.plan = builderResult.plan
         self.regions = builderResult.regions
     }

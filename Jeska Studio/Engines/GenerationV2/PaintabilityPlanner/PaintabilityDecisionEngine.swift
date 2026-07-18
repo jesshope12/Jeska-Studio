@@ -31,7 +31,7 @@ nonisolated struct DeterministicPaintabilityDecisionEngine: PaintabilityDecision
     func process(_ input: PaintabilityDecisionInput) throws -> PaintabilityDecisionResult {
         let plan = try PaintabilityDecisionEvaluator.evaluate(input.analysis)
         return PaintabilityDecisionResult(
-            quantisation: input.quantisation,
+            context: input.context,
             analysis: input.analysis,
             plan: plan
         )

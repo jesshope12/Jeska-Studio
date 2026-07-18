@@ -19,7 +19,8 @@ import Foundation
 ///
 /// # Architectural rule
 ///
-/// Receives only `RegionBuilderContext`. Must not read Visual Analysis maps.
+/// Receives only `RegionBuilderContext` (quantisation, plan, `DifficultyProfile`).
+/// Must not read Visual Analysis maps. Sprint G4.1: profile intent is unread.
 nonisolated protocol SeedSelectionEngine: Sendable {
     func selectSeeds(context: RegionBuilderContext) throws -> [RegionSeed]
 }

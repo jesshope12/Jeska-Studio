@@ -9,19 +9,23 @@ import Foundation
 
 /// Input for Generation v2 Engine 3: Paintability Decision.
 ///
-/// Consumes Visual Analysis output without mutating it. Difficulty / style
-/// knobs may be added in a later sprint; Sprint G3.0 keeps the contract minimal.
+/// Consumes Visual Analysis output without mutating it. Carries
+/// `DifficultyProfile` so future decision knobs can read intent values instead
+/// of branching on `Difficulty`. Sprint G4.1: profile is unused by evaluators.
 nonisolated struct PaintabilityDecisionInput: Sendable {
-    let quantisation: ColourQuantisationResult
+    let context: GenerationContext
     let analysis: VisualAnalysis
 
-    init(quantisation: ColourQuantisationResult, analysis: VisualAnalysis) {
-        self.quantisation = quantisation
+    var quantisation: ColourQuantisationResult { context.quantisation }
+    var difficultyProfile: DifficultyProfile { context.difficultyProfile }
+
+    init(context: GenerationContext, analysis: VisualAnalysis) {
+        self.context = context
         self.analysis = analysis
     }
 
     init(visualAnalysisResult: VisualAnalysisResult) {
-        self.quantisation = visualAnalysisResult.quantisation
+        self.context = visualAnalysisResult.context
         self.analysis = visualAnalysisResult.analysis
     }
 }

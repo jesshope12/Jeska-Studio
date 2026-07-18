@@ -642,7 +642,10 @@ final class GeneratorViewModel {
         isOptimising = false
 
         let difficultyProfile = DifficultyEngine.profile(for: difficulty)
-        let v2Input = GenerationV2Input(quantisationResult: quantisation)
+        let v2Input = GenerationV2Input(
+            quantisationResult: quantisation,
+            difficultyProfile: difficultyProfile
+        )
         let v2Measured = try await PipelineProfiler.measureDetached {
             try v2Pipeline.process(v2Input)
         }

@@ -18,7 +18,8 @@ import Foundation
 ///
 /// # Architectural rule
 ///
-/// Uses quantised image dimensions and the plan from `RegionBuilderContext`.
+/// Uses quantised image dimensions, plan, and `DifficultyProfile` from
+/// `RegionBuilderContext`. Profile intent is unread in G4.1.
 /// Must not read Visual Analysis maps.
 nonisolated protocol CoverageEngine: Sendable {
     func ensureCoverage(

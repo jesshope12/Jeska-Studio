@@ -9,8 +9,9 @@ import Foundation
 
 /// The difficulty level for paint-by-number generation.
 ///
-/// Each level selects a `DifficultyProfile` from `DifficultyEngine`, producing
-/// a different painting experience from the same artwork.
+/// Each level selects a `DifficultyProfile` from `DifficultyEngine`. Generation
+/// v1 uses merge/placement parameter packages; Generation v2 receives the full
+/// profile (including intent knobs) via `GenerationContext`.
 nonisolated enum Difficulty: String, CaseIterable, Identifiable, Sendable, Codable {
     case relax
     case classic

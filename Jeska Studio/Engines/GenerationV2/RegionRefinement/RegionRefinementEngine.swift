@@ -23,7 +23,7 @@ where Input == RegionRefinementInput, Output == RegionRefinementResult {}
 nonisolated struct PlaceholderRegionRefinementEngine: RegionRefinementEngine {
     func process(_ input: RegionRefinementInput) throws -> RegionRefinementResult {
         RegionRefinementResult(
-            quantisation: input.quantisation,
+            context: input.context,
             plan: input.plan,
             regions: input.regions
         )

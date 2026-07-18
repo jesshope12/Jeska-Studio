@@ -7,11 +7,13 @@
 
 import Foundation
 
-/// Resolves a difficulty mode into deterministic optimisation behaviour.
+/// Resolves a difficulty mode into a deterministic `DifficultyProfile`.
 ///
-/// Single source of truth for Relax / Classic / Masterpiece strategy. Engine 3
-/// and Engine 4 consume the profile’s parameter packages; Engine 1 quantisation
-/// and export format are intentionally untouched.
+/// Single source of truth for Relax / Classic / Masterpiece strategy.
+/// Generation v1 consumes `optimisationParameters` / `placementParameters`.
+/// Generation v2 receives the full profile (including intent knobs) via
+/// `GenerationContext`; intent values are unused until a later behaviour sprint.
+/// Engine 1 quantisation and export format are intentionally untouched.
 nonisolated protocol DifficultyResolving: GeneratorEngine
 where Input == Difficulty, Output == DifficultyProfile {}
 
@@ -37,7 +39,7 @@ nonisolated struct DifficultyEngine: DifficultyResolving {
     // MARK: - Profiles
 
     /// Calm, forgiving painting — aggressively simplify while keeping the subject.
-    static let relax = DifficultyProfile(
+    static let relax = makeProfile(
         difficulty: .relax,
         primaryObjective: "Most approachable, enjoyable painting experience.",
         strategySummary: "Aggressive simplification: merge freely, enlarge regions, suppress tinies and slivers, favour readable numbers.",
@@ -75,7 +77,7 @@ nonisolated struct DifficultyEngine: DifficultyResolving {
     )
 
     /// Signature Jeska balance — recommended default.
-    static let classic = DifficultyProfile(
+    static let classic = makeProfile(
         difficulty: .classic,
         primaryObjective: "Signature Jeska balance of detail and paintability.",
         strategySummary: "Moderate merges and colour sensitivity; preserve important features while keeping numbers readable.",
@@ -113,7 +115,7 @@ nonisolated struct DifficultyEngine: DifficultyResolving {
     )
 
     /// Artistic richness without impossible fragments.
-    static let masterpiece = DifficultyProfile(
+    static let masterpiece = makeProfile(
         difficulty: .masterpiece,
         primaryObjective: "Preserve artistic richness while remaining enjoyable.",
         strategySummary: "Conservative merges: protect detail and subtle transitions; reject only unpaintable fragments; keep numbers readable.",
@@ -149,4 +151,33 @@ nonisolated struct DifficultyEngine: DifficultyResolving {
             enablePlateauPruning: true
         )
     )
+
+    /// Builds a profile with Generation v2 intent knobs.
+    ///
+    /// Sprint G4.1: all modes share identical intent values so V2 geometry stays
+    /// unchanged. V1 optimisation / placement packages remain mode-specific.
+    private static func makeProfile(
+        difficulty: Difficulty,
+        primaryObjective: String,
+        strategySummary: String,
+        optimisationParameters: ColouringOptimisationParameters,
+        placementParameters: NumberPlacementParameters
+    ) -> DifficultyProfile {
+        let intent = DifficultyProfile.v2PlumbingIntent
+        return DifficultyProfile(
+            difficulty: difficulty,
+            primaryObjective: primaryObjective,
+            strategySummary: strategySummary,
+            optimisationParameters: optimisationParameters,
+            placementParameters: placementParameters,
+            edgeSensitivity: intent.edgeSensitivity,
+            textureSensitivity: intent.textureSensitivity,
+            colourSensitivity: intent.colourSensitivity,
+            seedDensity: intent.seedDensity,
+            growthAggressiveness: intent.growthAggressiveness,
+            targetComplexity: intent.targetComplexity,
+            simplificationStrength: intent.simplificationStrength,
+            detailPreservation: intent.detailPreservation
+        )
+    }
 }

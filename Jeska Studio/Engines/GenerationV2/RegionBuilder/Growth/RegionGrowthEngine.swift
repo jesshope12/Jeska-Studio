@@ -18,8 +18,9 @@ import Foundation
 ///
 /// # Architectural rule
 ///
-/// Receives only `RegionBuilderContext` plus seeds. Must not read Visual
-/// Analysis maps — plan fields already encode those decisions.
+/// Receives only `RegionBuilderContext` plus seeds (includes `DifficultyProfile`).
+/// Must not read Visual Analysis maps — plan fields already encode those decisions.
+/// Sprint G4.1: profile intent is unread.
 nonisolated protocol RegionGrowthEngine: Sendable {
     func growRegions(
         context: RegionBuilderContext,

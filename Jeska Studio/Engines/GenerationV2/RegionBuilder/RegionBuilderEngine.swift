@@ -99,7 +99,7 @@ nonisolated struct RegionBuilder: RegionBuilderEngine {
         #endif
 
         return RegionBuilderResult(
-            quantisation: context.quantisation,
+            context: context.context,
             plan: context.plan,
             seeds: seeds,
             regions: covered.regions,

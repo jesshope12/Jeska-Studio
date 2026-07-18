@@ -19,8 +19,8 @@ import Foundation
 ///
 /// # Architectural rule
 ///
-/// Reads budget and related plan fields from `RegionBuilderContext` only.
-/// Must not read Visual Analysis maps.
+/// Reads budget and related plan fields from `RegionBuilderContext` only
+/// (includes `DifficultyProfile`; unread in G4.1). Must not read Visual Analysis maps.
 nonisolated protocol RegionBudgetControlling: Sendable {
     func enforceBudget(
         context: RegionBuilderContext,

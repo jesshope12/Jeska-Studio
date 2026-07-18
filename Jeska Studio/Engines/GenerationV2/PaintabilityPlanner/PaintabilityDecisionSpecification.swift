@@ -48,7 +48,8 @@ import Foundation
 /// ## R4 — Set a region budget from content pressure
 /// Derive `regionBudget` from pixel count (base ≈ pixels / 1200, clamped
 /// 24…400), raised by mean saliency, lowered by mean texture/noise
-/// simplification pressure. Difficulty knobs are reserved for a later input.
+/// simplification pressure. `DifficultyProfile` intent knobs are plumbed on
+/// `PaintabilityDecisionInput` (G4.1) but not consumed by evaluators yet.
 ///
 /// ## R5 — Prefer growth along continuous paint
 /// Where continuity ≥ 0.45 and protected-boundary strength < 0.50, mark

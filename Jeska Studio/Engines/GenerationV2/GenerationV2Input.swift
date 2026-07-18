@@ -11,10 +11,37 @@ import Foundation
 ///
 /// Starts after shared Engine 1 (Colour Quantisation). Import and quantisation
 /// remain outside this type so Generation v1 and v2 can share them.
+///
+/// Carries a `GenerationContext` so every downstream stage can read difficulty
+/// intent from `DifficultyProfile` without branching on `Difficulty`.
 nonisolated struct GenerationV2Input: Sendable {
-    let quantisation: ColourQuantisationResult
+    /// Run-scoped quantisation + difficulty profile.
+    let context: GenerationContext
 
-    init(quantisationResult: ColourQuantisationResult) {
-        self.quantisation = quantisationResult
+    var quantisation: ColourQuantisationResult { context.quantisation }
+    var difficultyProfile: DifficultyProfile { context.difficultyProfile }
+
+    init(context: GenerationContext) {
+        self.context = context
+    }
+
+    init(
+        quantisationResult: ColourQuantisationResult,
+        difficultyProfile: DifficultyProfile
+    ) {
+        self.context = GenerationContext(
+            quantisation: quantisationResult,
+            difficultyProfile: difficultyProfile
+        )
+    }
+
+    init(
+        quantisationResult: ColourQuantisationResult,
+        difficulty: Difficulty
+    ) {
+        self.context = GenerationContext(
+            quantisation: quantisationResult,
+            difficulty: difficulty
+        )
     }
 }

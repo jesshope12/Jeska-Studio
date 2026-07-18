@@ -13,6 +13,10 @@ import Foundation
 /// Converts `[BuiltRegion]` into a v1-compatible `RegionLabelMap` + `[PaintableRegion]`
 /// without changing Number Placement, Palette Assignment, Export, or preview.
 /// Generation v1 types are used only as a handoff contract — v1 engines are not run.
+///
+/// Sprint G4.1: `GenerationV2Result.difficultyProfile` is available on the handoff
+/// payload; placement still receives explicit `NumberPlacementParameters` from the
+/// caller so behaviour stays unchanged.
 nonisolated enum GenerationV2TailAdapter {
     enum AdapterError: Error, LocalizedError {
         case emptyRegions

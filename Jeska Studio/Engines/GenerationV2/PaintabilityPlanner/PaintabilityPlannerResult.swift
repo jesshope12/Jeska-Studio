@@ -7,9 +7,12 @@
 
 import Foundation
 
-/// Output from Generation v2 Engine 3: Paintability Planner.
+/// Output from Generation v2 Engine 3: Paintability Planner (legacy scaffold).
 nonisolated struct PaintabilityPlannerResult: Sendable {
-    let quantisation: ColourQuantisationResult
+    let context: GenerationContext
     let analysis: VisualAnalysis
     let plan: PaintabilityPlan
+
+    var quantisation: ColourQuantisationResult { context.quantisation }
+    var difficultyProfile: DifficultyProfile { context.difficultyProfile }
 }
