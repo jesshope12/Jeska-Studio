@@ -39,6 +39,9 @@ nonisolated struct CoverageResult: Sendable {
 }
 
 /// Snapshot of coverage completion progress (Sprint G4.4).
+///
+/// Sprint G4.3b: optionally carries `internalProfile` (phase timings + counters).
+/// Profile data is diagnostics-only and does not affect generation behaviour.
 nonisolated struct CoverageDiagnostics: Sendable, Equatable {
     let totalPixels: Int
     let assignedPixels: Int
@@ -47,11 +50,14 @@ nonisolated struct CoverageDiagnostics: Sendable, Equatable {
     let coveragePercentage: Float
     /// Pixels that were free before Coverage and owned afterward.
     let pixelsAssignedDuringCoverage: Int
+    /// Internal phase timings and counters (Sprint G4.3b; diagnostics only).
+    let internalProfile: CoverageInternalProfile
 
     static func make(
         totalPixels: Int,
         assignedAfter: Int,
-        pixelsAssignedDuringCoverage: Int
+        pixelsAssignedDuringCoverage: Int,
+        internalProfile: CoverageInternalProfile = .zero
     ) -> CoverageDiagnostics {
         let unassigned = max(totalPixels - assignedAfter, 0)
         let percentage: Float
@@ -65,7 +71,8 @@ nonisolated struct CoverageDiagnostics: Sendable, Equatable {
             assignedPixels: assignedAfter,
             unassignedPixels: unassigned,
             coveragePercentage: percentage,
-            pixelsAssignedDuringCoverage: pixelsAssignedDuringCoverage
+            pixelsAssignedDuringCoverage: pixelsAssignedDuringCoverage,
+            internalProfile: internalProfile
         )
     }
 
@@ -74,7 +81,8 @@ nonisolated struct CoverageDiagnostics: Sendable, Equatable {
         assignedPixels: 0,
         unassignedPixels: 0,
         coveragePercentage: 100,
-        pixelsAssignedDuringCoverage: 0
+        pixelsAssignedDuringCoverage: 0,
+        internalProfile: .zero
     )
 }
 
@@ -176,10 +184,16 @@ nonisolated struct DeterministicCoverageEngine: CoverageEngine {
             )
         }
 
+        var profile = CoverageProfileAccumulator()
+
         #if DEBUG
         HangTrace.enter("Coverage.extractRGB")
         #endif
-        let (pixels, extractedWidth, extractedHeight) = try PixelBuffer.extractRGB(from: image)
+        let rgbMeasured = try PipelineProfiler.measure {
+            try PixelBuffer.extractRGB(from: image)
+        }
+        let (pixels, extractedWidth, extractedHeight) = rgbMeasured.value
+        profile.add(rgbMeasured.seconds, to: \.rgbExtractionMilliseconds)
         guard extractedWidth == width, extractedHeight == height, pixels.count == totalPixels else {
             throw CoverageError.dimensionMismatch
         }
@@ -187,25 +201,37 @@ nonisolated struct DeterministicCoverageEngine: CoverageEngine {
         HangTrace.leave("Coverage.extractRGB", detail: "pixels=\(pixels.count)")
         #endif
 
-        var colourKeys = [UInt32](repeating: 0, count: totalPixels)
-        for index in pixels.indices {
-            colourKeys[index] = rgbKey(pixels[index])
+        let colourKeysMeasured = PipelineProfiler.measure {
+            var keys = [UInt32](repeating: 0, count: totalPixels)
+            for index in pixels.indices {
+                keys[index] = rgbKey(pixels[index])
+            }
+            return keys
         }
+        let colourKeys = colourKeysMeasured.value
+        profile.add(colourKeysMeasured.seconds, to: \.colourKeyGenerationMilliseconds)
 
-        var ownership = [UInt32](repeating: 0, count: totalPixels)
-        let regionMeta = Dictionary(uniqueKeysWithValues: regions.map { ($0.id, $0) })
-        var regionSizes: [UInt32: Int] = [:]
-
-        var assignedBefore = 0
-        for region in regions {
-            regionSizes[region.id] = region.pixelCount
-            for index in region.pixelIndices where index >= 0 && index < totalPixels {
-                if ownership[index] == 0 {
-                    ownership[index] = region.id
-                    assignedBefore += 1
+        let seedingMeasured = PipelineProfiler.measure {
+            var ownership = [UInt32](repeating: 0, count: totalPixels)
+            let regionMeta = Dictionary(uniqueKeysWithValues: regions.map { ($0.id, $0) })
+            var regionSizes: [UInt32: Int] = [:]
+            var assignedBefore = 0
+            for region in regions {
+                regionSizes[region.id] = region.pixelCount
+                for index in region.pixelIndices where index >= 0 && index < totalPixels {
+                    if ownership[index] == 0 {
+                        ownership[index] = region.id
+                        assignedBefore += 1
+                    }
                 }
             }
+            return (ownership, regionMeta, regionSizes, assignedBefore)
         }
+        profile.add(seedingMeasured.seconds, to: \.ownershipSeedingMilliseconds)
+        var ownership = seedingMeasured.value.0
+        let regionMeta = seedingMeasured.value.1
+        var regionSizes = seedingMeasured.value.2
+        let assignedBefore = seedingMeasured.value.3
         #if DEBUG
         HangTrace.progress(
             "Coverage ownership seeded | assignedBefore=\(assignedBefore)/\(totalPixels)"
@@ -221,7 +247,8 @@ nonisolated struct DeterministicCoverageEngine: CoverageEngine {
             width: width,
             height: height,
             plan: plan,
-            relaxed: false
+            relaxed: false,
+            profile: &profile
         )
         #if DEBUG
         HangTrace.leave(
@@ -238,7 +265,8 @@ nonisolated struct DeterministicCoverageEngine: CoverageEngine {
             colourKeys: colourKeys,
             width: width,
             height: height,
-            plan: plan
+            plan: plan,
+            profile: &profile
         )
         #if DEBUG
         HangTrace.leave(
@@ -250,26 +278,48 @@ nonisolated struct DeterministicCoverageEngine: CoverageEngine {
         let pixelsAssignedDuringCoverage = assignedDuringNormal + assignedDuringRelaxed
         let assignedAfter = assignedBefore + pixelsAssignedDuringCoverage
         let isComplete = assignedAfter == totalPixels
+        profile.counters.pixelsAssigned = pixelsAssignedDuringCoverage
 
         #if DEBUG
         HangTrace.enter("Coverage.rebuildRegions")
         #endif
-        let rebuilt = rebuildRegions(
-            from: ownership,
-            originals: regions,
-            width: width,
-            height: height,
-            plan: plan
-        )
+        let rebuildMeasured = PipelineProfiler.measure {
+            rebuildRegions(
+                from: ownership,
+                originals: regions,
+                width: width,
+                height: height,
+                plan: plan
+            )
+        }
+        let rebuilt = rebuildMeasured.value
+        profile.add(rebuildMeasured.seconds, to: \.regionRebuildMilliseconds)
         #if DEBUG
         HangTrace.leave("Coverage.rebuildRegions", detail: "regions=\(rebuilt.count)")
         #endif
 
-        let diagnostics = CoverageDiagnostics.make(
-            totalPixels: totalPixels,
-            assignedAfter: assignedAfter,
-            pixelsAssignedDuringCoverage: pixelsAssignedDuringCoverage
+        let diagnosticsMeasured = PipelineProfiler.measure {
+            CoverageDiagnostics.make(
+                totalPixels: totalPixels,
+                assignedAfter: assignedAfter,
+                pixelsAssignedDuringCoverage: pixelsAssignedDuringCoverage,
+                internalProfile: profile.snapshot()
+            )
+        }
+        // Attach timing after snapshot so Diagnostics ms is included in the printed profile.
+        var diagnostics = diagnosticsMeasured.value
+        var finalProfile = diagnostics.internalProfile
+        finalProfile.timings.diagnosticsMilliseconds = diagnosticsMeasured.seconds.milliseconds
+        diagnostics = CoverageDiagnostics.make(
+            totalPixels: diagnostics.totalPixels,
+            assignedAfter: diagnostics.assignedPixels,
+            pixelsAssignedDuringCoverage: diagnostics.pixelsAssignedDuringCoverage,
+            internalProfile: finalProfile
         )
+
+        if PipelineProfiling.isEnabled {
+            print(diagnostics.internalProfile.consoleSummary)
+        }
 
         #if DEBUG
         HangTrace.end(
@@ -311,7 +361,8 @@ nonisolated struct DeterministicCoverageEngine: CoverageEngine {
         width: Int,
         height: Int,
         plan: PaintabilityPlan,
-        relaxed: Bool
+        relaxed: Bool,
+        profile: inout CoverageProfileAccumulator
     ) -> Int {
         let totalPixels = width * height
         #if DEBUG
@@ -329,19 +380,33 @@ nonisolated struct DeterministicCoverageEngine: CoverageEngine {
         var retired = [Bool](repeating: false, count: totalPixels)
         var processed = [Bool](repeating: false, count: totalPixels)
 
-        var frontier = initialFrontier(
-            ownership: ownership,
-            regionSizes: regionSizes,
-            regionMeta: regionMeta,
-            colourKeys: colourKeys,
-            width: width,
-            height: height,
-            plan: plan,
-            relaxed: relaxed,
-            enqueued: &enqueued,
-            retired: retired,
-            processed: processed
-        )
+        let frontierMeasured = PipelineProfiler.measure {
+            initialFrontier(
+                ownership: ownership,
+                regionSizes: regionSizes,
+                regionMeta: regionMeta,
+                colourKeys: colourKeys,
+                width: width,
+                height: height,
+                plan: plan,
+                relaxed: relaxed,
+                enqueued: &enqueued,
+                retired: retired,
+                processed: processed,
+                profile: &profile
+            )
+        }
+        var frontier = frontierMeasured.value
+        if relaxed {
+            profile.add(frontierMeasured.seconds, to: \.relaxedExpansionMilliseconds)
+        } else {
+            profile.add(frontierMeasured.seconds, to: \.initialFrontierMilliseconds)
+            profile.counters.initialFrontierSize = frontier.count
+            profile.counters.maximumFrontierSize = max(
+                profile.counters.maximumFrontierSize,
+                frontier.count
+            )
+        }
         #if DEBUG
         HangTrace.leave(
             "Coverage.initialFrontier",
@@ -357,16 +422,23 @@ nonisolated struct DeterministicCoverageEngine: CoverageEngine {
         // Streak limit = frontier size at last successful assignment (or start).
         // If we dequeue that many times with zero assignments, stop cleanly.
         var zeroProgressLimit = max(frontier.count, 1)
-        #if DEBUG
         var frontierIterations = 0
         var skippedOwned = 0
         var retiredCount = 0
+        #if DEBUG
         var zeroProgressExits = 0
         #endif
 
+        // Sub-phase accumulators for the normal frontier loop (exclusive).
+        var sortingSeconds: TimeInterval = 0
+        var popSeconds: TimeInterval = 0
+        var frontierBestAssignmentSeconds: TimeInterval = 0
+        var neighbourEnqueueSeconds: TimeInterval = 0
+
+        let expansionStarted = PipelineProfiler.now()
         while !frontier.isEmpty {
-            #if DEBUG
             frontierIterations += 1
+            #if DEBUG
             let frontierBefore = frontier.count
             HangTrace.loopTick(
                 "Coverage.frontier.\(mode)",
@@ -385,8 +457,13 @@ nonisolated struct DeterministicCoverageEngine: CoverageEngine {
             }
             #endif
 
+            let sortStarted = PipelineProfiler.now()
             frontier.sort(by: Self.frontierOrder)
+            sortingSeconds += PipelineProfiler.elapsedSeconds(since: sortStarted)
+
+            let popStarted = PipelineProfiler.now()
             let next = frontier.removeFirst()
+            popSeconds += PipelineProfiler.elapsedSeconds(since: popStarted)
 
             if relaxed {
                 // Relaxed pass: each pixel is processed at most once. Keep
@@ -397,33 +474,16 @@ nonisolated struct DeterministicCoverageEngine: CoverageEngine {
             }
 
             if ownership[next.index] != 0 {
-                #if DEBUG
                 skippedOwned += 1
-                #endif
                 dequeuesSinceLastAssign += 1
             } else if retired[next.index] {
                 dequeuesSinceLastAssign += 1
-            } else if let choice = bestAssignment(
-                x: next.x,
-                y: next.y,
-                index: next.index,
-                ownership: ownership,
-                regionSizes: regionSizes,
-                regionMeta: regionMeta,
-                colourKeys: colourKeys,
-                width: width,
-                height: height,
-                plan: plan,
-                relaxed: relaxed
-            ) {
-                ownership[next.index] = choice.regionID
-                regionSizes[choice.regionID, default: 0] += 1
-                assigned += 1
-                dequeuesSinceLastAssign = 0
-
-                enqueueUnassignedNeighbours(
-                    ofX: next.x,
+            } else {
+                let assignStarted = PipelineProfiler.now()
+                let choice = bestAssignment(
+                    x: next.x,
                     y: next.y,
+                    index: next.index,
                     ownership: ownership,
                     regionSizes: regionSizes,
                     regionMeta: regionMeta,
@@ -432,21 +492,50 @@ nonisolated struct DeterministicCoverageEngine: CoverageEngine {
                     height: height,
                     plan: plan,
                     relaxed: relaxed,
-                    frontier: &frontier,
-                    enqueued: &enqueued,
-                    retired: retired,
-                    processed: processed
+                    profile: &profile
                 )
-                zeroProgressLimit = max(frontier.count, 1)
-                continue
-            } else {
-                // Cannot legally assign under current rules — retire permanently
-                // for this expansion mode so the pixel is not looped forever.
-                retired[next.index] = true
-                #if DEBUG
-                retiredCount += 1
-                #endif
-                dequeuesSinceLastAssign += 1
+                frontierBestAssignmentSeconds += PipelineProfiler.elapsedSeconds(since: assignStarted)
+
+                if let choice {
+                    ownership[next.index] = choice.regionID
+                    regionSizes[choice.regionID, default: 0] += 1
+                    assigned += 1
+                    dequeuesSinceLastAssign = 0
+
+                    let enqueueStarted = PipelineProfiler.now()
+                    enqueueUnassignedNeighbours(
+                        ofX: next.x,
+                        y: next.y,
+                        ownership: ownership,
+                        regionSizes: regionSizes,
+                        regionMeta: regionMeta,
+                        colourKeys: colourKeys,
+                        width: width,
+                        height: height,
+                        plan: plan,
+                        relaxed: relaxed,
+                        frontier: &frontier,
+                        enqueued: &enqueued,
+                        retired: retired,
+                        processed: processed,
+                        profile: &profile
+                    )
+                    neighbourEnqueueSeconds += PipelineProfiler.elapsedSeconds(since: enqueueStarted)
+                    if !relaxed {
+                        profile.counters.maximumFrontierSize = max(
+                            profile.counters.maximumFrontierSize,
+                            frontier.count
+                        )
+                    }
+                    zeroProgressLimit = max(frontier.count, 1)
+                    continue
+                } else {
+                    // Cannot legally assign under current rules — retire permanently
+                    // for this expansion mode so the pixel is not looped forever.
+                    retired[next.index] = true
+                    retiredCount += 1
+                    dequeuesSinceLastAssign += 1
+                }
             }
 
             if dequeuesSinceLastAssign >= zeroProgressLimit {
@@ -465,6 +554,26 @@ nonisolated struct DeterministicCoverageEngine: CoverageEngine {
                 #endif
                 break
             }
+        }
+        let expansionSeconds = PipelineProfiler.elapsedSeconds(since: expansionStarted)
+
+        // Retire / skip counters accumulate across normal + relaxed expansion.
+        profile.counters.pixelsRetired += retiredCount
+        profile.counters.pixelsSkippedAlreadyOwned += skippedOwned
+
+        if relaxed {
+            profile.add(expansionSeconds, to: \.relaxedExpansionMilliseconds)
+        } else {
+            profile.add(expansionSeconds, to: \.frontierExpansionMilliseconds)
+            profile.add(sortingSeconds, to: \.frontierSortingMilliseconds)
+            profile.add(popSeconds, to: \.popNextItemMilliseconds)
+            profile.add(frontierBestAssignmentSeconds, to: \.frontierBestAssignmentMilliseconds)
+            profile.add(neighbourEnqueueSeconds, to: \.neighbourEnqueueMilliseconds)
+            let accounted =
+                sortingSeconds + popSeconds + frontierBestAssignmentSeconds + neighbourEnqueueSeconds
+            let overhead = max(expansionSeconds - accounted, 0)
+            profile.add(overhead, to: \.loopOverheadMilliseconds)
+            profile.counters.frontierIterations = frontierIterations
         }
 
         #if DEBUG
@@ -489,7 +598,8 @@ nonisolated struct DeterministicCoverageEngine: CoverageEngine {
         relaxed: Bool,
         enqueued: inout [Bool],
         retired: [Bool],
-        processed: [Bool]
+        processed: [Bool],
+        profile: inout CoverageProfileAccumulator
     ) -> [FrontierItem] {
         var frontier: [FrontierItem] = []
         let totalPixels = width * height
@@ -521,7 +631,8 @@ nonisolated struct DeterministicCoverageEngine: CoverageEngine {
                     frontier: &frontier,
                     enqueued: &enqueued,
                     retired: retired,
-                    processed: processed
+                    processed: processed,
+                    profile: &profile
                 )
             }
         }
@@ -542,7 +653,8 @@ nonisolated struct DeterministicCoverageEngine: CoverageEngine {
         frontier: inout [FrontierItem],
         enqueued: inout [Bool],
         retired: [Bool],
-        processed: [Bool]
+        processed: [Bool],
+        profile: inout CoverageProfileAccumulator
     ) {
         let deltas = [(0, -1), (1, 0), (0, 1), (-1, 0)]
         for (dx, dy) in deltas {
@@ -565,7 +677,8 @@ nonisolated struct DeterministicCoverageEngine: CoverageEngine {
                 frontier: &frontier,
                 enqueued: &enqueued,
                 retired: retired,
-                processed: processed
+                processed: processed,
+                profile: &profile
             )
         }
     }
@@ -588,7 +701,8 @@ nonisolated struct DeterministicCoverageEngine: CoverageEngine {
         frontier: inout [FrontierItem],
         enqueued: inout [Bool],
         retired: [Bool],
-        processed: [Bool]
+        processed: [Bool],
+        profile: inout CoverageProfileAccumulator
     ) -> Bool {
         guard ownership[index] == 0 else { return false }
         guard !processed[index] else { return false }
@@ -605,7 +719,8 @@ nonisolated struct DeterministicCoverageEngine: CoverageEngine {
             width: width,
             height: height,
             plan: plan,
-            relaxed: relaxed
+            relaxed: relaxed,
+            profile: &profile
         ) else {
             return false
         }
@@ -639,8 +754,18 @@ nonisolated struct DeterministicCoverageEngine: CoverageEngine {
         width: Int,
         height: Int,
         plan: PaintabilityPlan,
-        relaxed: Bool
+        relaxed: Bool,
+        profile: inout CoverageProfileAccumulator
     ) -> AssignmentChoice? {
+        let started = PipelineProfiler.now()
+        defer {
+            profile.add(
+                PipelineProfiler.elapsedSeconds(since: started),
+                to: \.bestAssignmentTotalMilliseconds
+            )
+            profile.counters.bestAssignmentCalls += 1
+        }
+
         let pixelKey = colourKeys[index]
         let boundary = planValue(plan.protectedBoundaries, at: index)
         let growth = planValue(plan.preferredRegionGrowth, at: index)
@@ -766,8 +891,11 @@ nonisolated struct DeterministicCoverageEngine: CoverageEngine {
         colourKeys: [UInt32],
         width: Int,
         height: Int,
-        plan: PaintabilityPlan
+        plan: PaintabilityPlan,
+        profile: inout CoverageProfileAccumulator
     ) -> Int {
+        let leftoversStarted = PipelineProfiler.now()
+
         // First try relaxed neighbour expansion for remaining reachable gaps.
         var assigned = expandCoverage(
             ownership: &ownership,
@@ -777,52 +905,71 @@ nonisolated struct DeterministicCoverageEngine: CoverageEngine {
             width: width,
             height: height,
             plan: plan,
-            relaxed: true
+            relaxed: true,
+            profile: &profile
         )
 
         // Remaining free pixels: prefer relaxed 4-neighbour choice, else nearest
         // owned region via deterministic multi-source BFS (distance, then region id).
-        var leftovers: [(x: Int, y: Int, index: Int)] = []
-        for y in 0..<height {
-            for x in 0..<width {
-                let index = (y * width) + x
-                if ownership[index] == 0 {
-                    leftovers.append((x, y, index))
+        let scanMeasured = PipelineProfiler.measure { () -> (
+            leftovers: [(x: Int, y: Int, index: Int)],
+            stillOpen: [(x: Int, y: Int, index: Int)],
+            assignedDelta: Int
+        ) in
+            var leftovers: [(x: Int, y: Int, index: Int)] = []
+            for y in 0..<height {
+                for x in 0..<width {
+                    let index = (y * width) + x
+                    if ownership[index] == 0 {
+                        leftovers.append((x, y, index))
+                    }
                 }
             }
-        }
-        guard !leftovers.isEmpty else { return assigned }
-
-        var stillOpen: [(x: Int, y: Int, index: Int)] = []
-        for pixel in leftovers {
-            if ownership[pixel.index] != 0 { continue }
-            if let choice = bestAssignment(
-                x: pixel.x,
-                y: pixel.y,
-                index: pixel.index,
-                ownership: ownership,
-                regionSizes: regionSizes,
-                regionMeta: regionMeta,
-                colourKeys: colourKeys,
-                width: width,
-                height: height,
-                plan: plan,
-                relaxed: true
-            ) {
-                ownership[pixel.index] = choice.regionID
-                regionSizes[choice.regionID, default: 0] += 1
-                assigned += 1
-            } else {
-                stillOpen.append(pixel)
+            guard !leftovers.isEmpty else {
+                return (leftovers, [], 0)
             }
+
+            var stillOpen: [(x: Int, y: Int, index: Int)] = []
+            var assignedDelta = 0
+            for pixel in leftovers {
+                if ownership[pixel.index] != 0 { continue }
+                if let choice = bestAssignment(
+                    x: pixel.x,
+                    y: pixel.y,
+                    index: pixel.index,
+                    ownership: ownership,
+                    regionSizes: regionSizes,
+                    regionMeta: regionMeta,
+                    colourKeys: colourKeys,
+                    width: width,
+                    height: height,
+                    plan: plan,
+                    relaxed: true,
+                    profile: &profile
+                ) {
+                    ownership[pixel.index] = choice.regionID
+                    regionSizes[choice.regionID, default: 0] += 1
+                    assignedDelta += 1
+                } else {
+                    stillOpen.append(pixel)
+                }
+            }
+            return (leftovers, stillOpen, assignedDelta)
         }
+        profile.add(scanMeasured.seconds, to: \.remainingScanMilliseconds)
+        assigned += scanMeasured.value.assignedDelta
+        let stillOpen = scanMeasured.value.stillOpen
 
         if !stillOpen.isEmpty {
-            let nearest = nearestOwnedRegionMap(
-                ownership: ownership,
-                width: width,
-                height: height
-            )
+            let bfsMeasured = PipelineProfiler.measure {
+                nearestOwnedRegionMap(
+                    ownership: ownership,
+                    width: width,
+                    height: height
+                )
+            }
+            profile.add(bfsMeasured.seconds, to: \.nearestOwnedBFSMilliseconds)
+            let nearest = bfsMeasured.value
             for pixel in stillOpen where ownership[pixel.index] == 0 {
                 let nearestID = nearest[pixel.index]
                 guard nearestID > 0 else { continue }
@@ -832,6 +979,10 @@ nonisolated struct DeterministicCoverageEngine: CoverageEngine {
             }
         }
 
+        profile.add(
+            PipelineProfiler.elapsedSeconds(since: leftoversStarted),
+            to: \.leftoverResolutionMilliseconds
+        )
         return assigned
     }
 
@@ -1060,6 +1211,7 @@ nonisolated struct DeterministicCoverageEngine: CoverageEngine {
         let blue = UInt32(clamping: Int((pixel.z * 255).rounded()))
         return (red << 16) | (green << 8) | blue
     }
+
 }
 
 /// Placeholder coverage — does not fill gaps; marks coverage incomplete.

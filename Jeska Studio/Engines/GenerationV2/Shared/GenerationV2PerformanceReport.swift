@@ -91,6 +91,8 @@ nonisolated struct GenerationV2PerformanceReport: Sendable, Equatable {
     let coverageUnassignedPixels: Int
     let coveragePercentage: Float
     let coveragePixelsFilled: Int
+    /// Sprint G4.3b — Coverage internal phase timings / counters (diagnostics only).
+    let coverageInternalProfile: CoverageInternalProfile
 
     let stages: [GenerationV2StageTiming]
     /// Sum of reported stage milliseconds (denominator for percentages).
@@ -163,6 +165,15 @@ nonisolated struct GenerationV2PerformanceReport: Sendable, Equatable {
         }
 
         lines.append("=== End V2 Performance Report ===")
+
+        // Sprint G4.3b — append Coverage internal breakdown when collected.
+        if coverageInternalProfile.timings.totalMilliseconds > 0
+            || coverageInternalProfile.counters.frontierIterations > 0
+        {
+            lines.append("")
+            lines.append(coverageInternalProfile.consoleSummary)
+        }
+
         return lines.joined(separator: "\n")
     }
 
@@ -234,6 +245,7 @@ nonisolated struct GenerationV2PerformanceReport: Sendable, Equatable {
             coverageUnassignedPixels: middle.coverageDiagnostics.unassignedPixels,
             coveragePercentage: middle.coverageDiagnostics.coveragePercentage,
             coveragePixelsFilled: middle.coverageDiagnostics.pixelsAssignedDuringCoverage,
+            coverageInternalProfile: middle.coverageDiagnostics.internalProfile,
             stages: stages,
             totalMilliseconds: total,
             wallClockMilliseconds: wallClockMilliseconds
