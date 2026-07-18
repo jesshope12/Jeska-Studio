@@ -44,8 +44,40 @@ nonisolated struct CoverageInternalTimings: Sendable, Equatable {
     }
 }
 
+/// Per-mode frontier expansion statistics (Sprint G4.3b.2 — diagnostics only).
+nonisolated struct CoverageExpansionModeStats: Sendable, Equatable {
+    var initialFrontierSize: Int = 0
+    var maximumFrontierSize: Int = 0
+    var frontierIterations: Int = 0
+    /// Distinct pixel indices dequeued during the expansion loop.
+    var uniquePixelsDequeued: Int = 0
+    var pixelsAssigned: Int = 0
+    var pixelsRetired: Int = 0
+    var pixelsSkippedAlreadyOwned: Int = 0
+    var bestAssignmentCalls: Int = 0
+    var zeroProgressExits: Int = 0
+    var freePixelsBefore: Int = 0
+    var freePixelsAfter: Int = 0
+    var initialFrontierMilliseconds: Double = 0
+    var expansionLoopMilliseconds: Double = 0
+    var frontierSortingMilliseconds: Double = 0
+    var popNextItemMilliseconds: Double = 0
+    var frontierBestAssignmentMilliseconds: Double = 0
+    var neighbourEnqueueMilliseconds: Double = 0
+
+    /// `frontierIterations - uniquePixelsDequeued` (0 ⇒ no repeated dequeues).
+    var repeatedDequeues: Int {
+        max(frontierIterations - uniquePixelsDequeued, 0)
+    }
+
+    var totalModeMilliseconds: Double {
+        initialFrontierMilliseconds + expansionLoopMilliseconds
+    }
+}
+
 /// Sprint G4.3b — Coverage internal counters (diagnostics only).
 nonisolated struct CoverageInternalCounters: Sendable, Equatable {
+    /// Aggregate (normal + relaxed) totals retained for G4.3b.1 compatibility.
     var initialFrontierSize: Int = 0
     var maximumFrontierSize: Int = 0
     var frontierIterations: Int = 0
@@ -53,6 +85,10 @@ nonisolated struct CoverageInternalCounters: Sendable, Equatable {
     var pixelsAssigned: Int = 0
     var pixelsRetired: Int = 0
     var pixelsSkippedAlreadyOwned: Int = 0
+
+    /// Sprint G4.3b.2 — separate Normal vs Relaxed expansion statistics.
+    var normal: CoverageExpansionModeStats = CoverageExpansionModeStats()
+    var relaxed: CoverageExpansionModeStats = CoverageExpansionModeStats()
 }
 
 /// Combined Coverage internal diagnostics snapshot (Sprint G4.3b).
@@ -65,7 +101,7 @@ nonisolated struct CoverageInternalProfile: Sendable, Equatable {
         counters: CoverageInternalCounters()
     )
 
-    /// Human-readable console dump for Sprint G4.3b diagnostics.
+    /// Human-readable console dump for Sprint G4.3b / G4.3b.2 diagnostics.
     var consoleSummary: String {
         let t = timings
         let c = counters
@@ -97,15 +133,11 @@ nonisolated struct CoverageInternalProfile: Sendable, Equatable {
             "bestAssignment() total (all call sites): \(Self.formatMs(t.bestAssignmentTotalMilliseconds)) ms"
                 + " · \(Self.formatInt(c.bestAssignmentCalls)) calls"
         )
-        lines.append("────────────────────")
-        lines.append("Counters")
-        lines.append("  Initial frontier size:     \(Self.formatInt(c.initialFrontierSize))")
-        lines.append("  Maximum frontier size:    \(Self.formatInt(c.maximumFrontierSize))")
-        lines.append("  Frontier iterations:      \(Self.formatInt(c.frontierIterations))")
-        lines.append("  bestAssignment() calls:   \(Self.formatInt(c.bestAssignmentCalls))")
-        lines.append("  Pixels assigned:          \(Self.formatInt(c.pixelsAssigned))")
-        lines.append("  Pixels retired:           \(Self.formatInt(c.pixelsRetired))")
-        lines.append("  Pixels skipped (owned):   \(Self.formatInt(c.pixelsSkippedAlreadyOwned))")
+
+        lines.append("")
+        lines.append("=== Expansion Mode Comparison (G4.3b.2) ===")
+        lines.append(Self.modeComparisonSection(normal: c.normal, relaxed: c.relaxed))
+        lines.append("=== End Expansion Mode Comparison ===")
 
         if let hotspot = Self.hottestPhase(t) {
             lines.append("────────────────────")
@@ -117,6 +149,137 @@ nonisolated struct CoverageInternalProfile: Sendable, Equatable {
         }
         lines.append("=== End Coverage Internal Profile ===")
         return lines.joined(separator: "\n")
+    }
+
+    private static func modeComparisonSection(
+        normal: CoverageExpansionModeStats,
+        relaxed: CoverageExpansionModeStats
+    ) -> String {
+        var lines: [String] = []
+        lines.append(modeStatRow("Metric", "Normal", "Relaxed"))
+        lines.append(modeStatRow("─────────────────", "──────────", "──────────"))
+        lines.append(modeInt("Initial frontier size", normal.initialFrontierSize, relaxed.initialFrontierSize))
+        lines.append(modeInt("Maximum frontier size", normal.maximumFrontierSize, relaxed.maximumFrontierSize))
+        lines.append(modeInt("Frontier iterations", normal.frontierIterations, relaxed.frontierIterations))
+        lines.append(modeInt("Unique pixels dequeued", normal.uniquePixelsDequeued, relaxed.uniquePixelsDequeued))
+        lines.append(modeInt("Repeated dequeues", normal.repeatedDequeues, relaxed.repeatedDequeues))
+        lines.append(modeInt("Pixels assigned", normal.pixelsAssigned, relaxed.pixelsAssigned))
+        lines.append(modeInt("Pixels retired", normal.pixelsRetired, relaxed.pixelsRetired))
+        lines.append(modeInt("Pixels skipped (owned)", normal.pixelsSkippedAlreadyOwned, relaxed.pixelsSkippedAlreadyOwned))
+        lines.append(modeInt("bestAssignment() calls", normal.bestAssignmentCalls, relaxed.bestAssignmentCalls))
+        lines.append(modeInt("Zero-progress exits", normal.zeroProgressExits, relaxed.zeroProgressExits))
+        lines.append(modeInt("Free pixels before", normal.freePixelsBefore, relaxed.freePixelsBefore))
+        lines.append(modeInt("Free pixels after", normal.freePixelsAfter, relaxed.freePixelsAfter))
+        lines.append(modeMs("Initial frontier ms", normal.initialFrontierMilliseconds, relaxed.initialFrontierMilliseconds))
+        lines.append(modeMs("Expansion loop ms", normal.expansionLoopMilliseconds, relaxed.expansionLoopMilliseconds))
+        lines.append(modeMs("  Frontier sorting ms", normal.frontierSortingMilliseconds, relaxed.frontierSortingMilliseconds))
+        lines.append(modeMs("  Pop next item ms", normal.popNextItemMilliseconds, relaxed.popNextItemMilliseconds))
+        lines.append(modeMs("  bestAssignment() ms", normal.frontierBestAssignmentMilliseconds, relaxed.frontierBestAssignmentMilliseconds))
+        lines.append(modeMs("  Neighbour enqueue ms", normal.neighbourEnqueueMilliseconds, relaxed.neighbourEnqueueMilliseconds))
+        lines.append(modeMs("Mode total ms", normal.totalModeMilliseconds, relaxed.totalModeMilliseconds))
+
+        lines.append("────────────────────")
+        lines.append(interpretation(normal: normal, relaxed: relaxed))
+        return lines.joined(separator: "\n")
+    }
+
+    private static func interpretation(
+        normal: CoverageExpansionModeStats,
+        relaxed: CoverageExpansionModeStats
+    ) -> String {
+        var notes: [String] = []
+
+        let normalAssigned = normal.pixelsAssigned
+        let relaxedAssigned = relaxed.pixelsAssigned
+        if normalAssigned == 0 {
+            notes.append("1. Normal Expansion assigned 0 pixels.")
+        } else if relaxedAssigned > 0, normalAssigned * 20 < relaxedAssigned {
+            notes.append(
+                "1. Normal Expansion assigned far fewer pixels than Relaxed"
+                    + " (\(formatInt(normalAssigned)) vs \(formatInt(relaxedAssigned)))."
+            )
+        } else {
+            notes.append(
+                "1. Normal Expansion assigned \(formatInt(normalAssigned)) pixels"
+                    + " (Relaxed \(formatInt(relaxedAssigned)))."
+            )
+        }
+
+        if normal.pixelsRetired > 0, normal.pixelsAssigned == 0 {
+            notes.append(
+                "2. Normal Expansion retired \(formatInt(normal.pixelsRetired)) pixels"
+                    + " with no successful assignments (aggressive retirement under normal rules)."
+            )
+        } else if normal.pixelsRetired > normal.pixelsAssigned, normal.pixelsAssigned == 0 {
+            notes.append(
+                "2. Normal Expansion retired \(formatInt(normal.pixelsRetired)) pixels aggressively."
+            )
+        } else if normal.zeroProgressExits > 0, normal.pixelsAssigned == 0 {
+            notes.append(
+                "2. Normal Expansion exited via zero-progress with"
+                    + " \(formatInt(normal.pixelsRetired)) retired /"
+                    + " \(formatInt(normal.initialFrontierSize)) initial frontier."
+            )
+        } else {
+            notes.append(
+                "2. Normal retired \(formatInt(normal.pixelsRetired));"
+                    + " Relaxed retired \(formatInt(relaxed.pixelsRetired))."
+            )
+        }
+
+        let freeBeforeRelaxed = relaxed.freePixelsBefore
+        if freeBeforeRelaxed > 0, relaxedAssigned * 2 >= freeBeforeRelaxed {
+            notes.append(
+                "3. Relaxed Expansion assigned \(formatInt(relaxedAssigned))"
+                    + " of \(formatInt(freeBeforeRelaxed)) free pixels"
+                    + " (processing most/all remaining coverage work)."
+            )
+        } else {
+            notes.append(
+                "3. Relaxed free-before \(formatInt(freeBeforeRelaxed));"
+                    + " assigned \(formatInt(relaxedAssigned));"
+                    + " free-after \(formatInt(relaxed.freePixelsAfter))."
+            )
+        }
+
+        if relaxed.repeatedDequeues == 0 {
+            notes.append(
+                "4. Relaxed Expansion did not repeatedly dequeue pixels"
+                    + " (iterations=\(formatInt(relaxed.frontierIterations)),"
+                    + " unique=\(formatInt(relaxed.uniquePixelsDequeued)))."
+            )
+        } else {
+            notes.append(
+                "4. Relaxed Expansion re-dequeued pixels"
+                    + " (\(formatInt(relaxed.repeatedDequeues)) repeated dequeues)."
+            )
+        }
+
+        if relaxed.frontierSortingMilliseconds > relaxed.expansionLoopMilliseconds * 0.5,
+           relaxed.expansionLoopMilliseconds > 0
+        {
+            notes.append(
+                "Note: Relaxed frontier sorting dominates the expansion loop"
+                    + " (\(formatMs(relaxed.frontierSortingMilliseconds)) ms)."
+            )
+        }
+
+        return notes.joined(separator: "\n")
+    }
+
+    private static func modeStatRow(_ metric: String, _ normal: String, _ relaxed: String) -> String {
+        let m = pad(metric, width: 28, alignment: .left)
+        let n = pad(normal, width: 14, alignment: .right)
+        let r = pad(relaxed, width: 14, alignment: .right)
+        return "\(m) \(n) \(r)"
+    }
+
+    private static func modeInt(_ name: String, _ normal: Int, _ relaxed: Int) -> String {
+        modeStatRow(name, formatInt(normal), formatInt(relaxed))
+    }
+
+    private static func modeMs(_ name: String, _ normal: Double, _ relaxed: Double) -> String {
+        modeStatRow(name, formatMs(normal), formatMs(relaxed))
     }
 
     private static func hottestPhase(

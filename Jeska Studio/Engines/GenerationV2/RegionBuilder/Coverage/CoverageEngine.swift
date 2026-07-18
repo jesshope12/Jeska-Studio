@@ -365,6 +365,8 @@ nonisolated struct DeterministicCoverageEngine: CoverageEngine {
         profile: inout CoverageProfileAccumulator
     ) -> Int {
         let totalPixels = width * height
+        let freeBefore = Self.countFreePixels(ownership)
+        let bestAssignmentCallsBefore = profile.counters.bestAssignmentCalls
         #if DEBUG
         let mode = relaxed ? "relaxed" : "normal"
         HangTrace.enter("Coverage.initialFrontier", detail: mode)
@@ -379,6 +381,9 @@ nonisolated struct DeterministicCoverageEngine: CoverageEngine {
         var enqueued = [Bool](repeating: false, count: totalPixels)
         var retired = [Bool](repeating: false, count: totalPixels)
         var processed = [Bool](repeating: false, count: totalPixels)
+        // Diagnostics only: track whether each index was dequeued at least once.
+        var dequeuedOnce = [Bool](repeating: false, count: totalPixels)
+        var uniquePixelsDequeued = 0
 
         let frontierMeasured = PipelineProfiler.measure {
             initialFrontier(
@@ -397,14 +402,16 @@ nonisolated struct DeterministicCoverageEngine: CoverageEngine {
             )
         }
         var frontier = frontierMeasured.value
+        let initialFrontierSize = frontier.count
+        var maximumFrontierSize = initialFrontierSize
         if relaxed {
             profile.add(frontierMeasured.seconds, to: \.relaxedExpansionMilliseconds)
         } else {
             profile.add(frontierMeasured.seconds, to: \.initialFrontierMilliseconds)
-            profile.counters.initialFrontierSize = frontier.count
+            profile.counters.initialFrontierSize = initialFrontierSize
             profile.counters.maximumFrontierSize = max(
                 profile.counters.maximumFrontierSize,
-                frontier.count
+                initialFrontierSize
             )
         }
         #if DEBUG
@@ -413,7 +420,8 @@ nonisolated struct DeterministicCoverageEngine: CoverageEngine {
             detail: "\(mode) size=\(frontier.count)"
         )
         HangTrace.progress(
-            "Coverage expand start | mode=\(mode) frontier=\(frontier.count)"
+            "Coverage expand start | mode=\(mode) frontier=\(frontier.count) "
+                + "free=\(freeBefore)"
         )
         #endif
 
@@ -425,11 +433,9 @@ nonisolated struct DeterministicCoverageEngine: CoverageEngine {
         var frontierIterations = 0
         var skippedOwned = 0
         var retiredCount = 0
-        #if DEBUG
         var zeroProgressExits = 0
-        #endif
 
-        // Sub-phase accumulators for the normal frontier loop (exclusive).
+        // Sub-phase accumulators for the frontier loop (exclusive).
         var sortingSeconds: TimeInterval = 0
         var popSeconds: TimeInterval = 0
         var frontierBestAssignmentSeconds: TimeInterval = 0
@@ -464,6 +470,11 @@ nonisolated struct DeterministicCoverageEngine: CoverageEngine {
             let popStarted = PipelineProfiler.now()
             let next = frontier.removeFirst()
             popSeconds += PipelineProfiler.elapsedSeconds(since: popStarted)
+
+            if !dequeuedOnce[next.index] {
+                dequeuedOnce[next.index] = true
+                uniquePixelsDequeued += 1
+            }
 
             if relaxed {
                 // Relaxed pass: each pixel is processed at most once. Keep
@@ -521,6 +532,7 @@ nonisolated struct DeterministicCoverageEngine: CoverageEngine {
                         profile: &profile
                     )
                     neighbourEnqueueSeconds += PipelineProfiler.elapsedSeconds(since: enqueueStarted)
+                    maximumFrontierSize = max(maximumFrontierSize, frontier.count)
                     if !relaxed {
                         profile.counters.maximumFrontierSize = max(
                             profile.counters.maximumFrontierSize,
@@ -539,9 +551,9 @@ nonisolated struct DeterministicCoverageEngine: CoverageEngine {
             }
 
             if dequeuesSinceLastAssign >= zeroProgressLimit {
-                #if DEBUG
                 zeroProgressExits += 1
-                let remainingFree = ownership.reduce(0) { $0 + ($1 == 0 ? 1 : 0) }
+                #if DEBUG
+                let remainingFree = Self.countFreePixels(ownership)
                 HangTrace.progress(
                     "Coverage zero-progress terminate | mode=\(mode) "
                         + "assigned=\(assigned) frontier=\(frontier.count) "
@@ -556,13 +568,37 @@ nonisolated struct DeterministicCoverageEngine: CoverageEngine {
             }
         }
         let expansionSeconds = PipelineProfiler.elapsedSeconds(since: expansionStarted)
+        let freeAfter = Self.countFreePixels(ownership)
+        let bestAssignmentCallsDelta =
+            profile.counters.bestAssignmentCalls - bestAssignmentCallsBefore
 
-        // Retire / skip counters accumulate across normal + relaxed expansion.
+        var modeStats = CoverageExpansionModeStats()
+        modeStats.initialFrontierSize = initialFrontierSize
+        modeStats.maximumFrontierSize = maximumFrontierSize
+        modeStats.frontierIterations = frontierIterations
+        modeStats.uniquePixelsDequeued = uniquePixelsDequeued
+        modeStats.pixelsAssigned = assigned
+        modeStats.pixelsRetired = retiredCount
+        modeStats.pixelsSkippedAlreadyOwned = skippedOwned
+        modeStats.bestAssignmentCalls = bestAssignmentCallsDelta
+        modeStats.zeroProgressExits = zeroProgressExits
+        modeStats.freePixelsBefore = freeBefore
+        modeStats.freePixelsAfter = freeAfter
+        modeStats.initialFrontierMilliseconds = frontierMeasured.seconds.milliseconds
+        modeStats.expansionLoopMilliseconds = expansionSeconds.milliseconds
+        modeStats.frontierSortingMilliseconds = sortingSeconds.milliseconds
+        modeStats.popNextItemMilliseconds = popSeconds.milliseconds
+        modeStats.frontierBestAssignmentMilliseconds = frontierBestAssignmentSeconds.milliseconds
+        modeStats.neighbourEnqueueMilliseconds = neighbourEnqueueSeconds.milliseconds
+
+        // Aggregate counters (G4.3b.1 compatibility).
         profile.counters.pixelsRetired += retiredCount
         profile.counters.pixelsSkippedAlreadyOwned += skippedOwned
+        profile.counters.frontierIterations += frontierIterations
 
         if relaxed {
             profile.add(expansionSeconds, to: \.relaxedExpansionMilliseconds)
+            profile.counters.relaxed = modeStats
         } else {
             profile.add(expansionSeconds, to: \.frontierExpansionMilliseconds)
             profile.add(sortingSeconds, to: \.frontierSortingMilliseconds)
@@ -573,18 +609,25 @@ nonisolated struct DeterministicCoverageEngine: CoverageEngine {
                 sortingSeconds + popSeconds + frontierBestAssignmentSeconds + neighbourEnqueueSeconds
             let overhead = max(expansionSeconds - accounted, 0)
             profile.add(overhead, to: \.loopOverheadMilliseconds)
-            profile.counters.frontierIterations = frontierIterations
+            profile.counters.normal = modeStats
+            profile.counters.maximumFrontierSize = max(
+                profile.counters.maximumFrontierSize,
+                maximumFrontierSize
+            )
         }
 
         #if DEBUG
-        let remainingFree = ownership.reduce(0) { $0 + ($1 == 0 ? 1 : 0) }
         HangTrace.progress(
             "Coverage expand done | mode=\(mode) iter=\(frontierIterations) "
-                + "assigned=\(assigned) free=\(remainingFree) "
+                + "assigned=\(assigned) free=\(freeAfter) "
                 + "retired=\(retiredCount) zeroProgressExits=\(zeroProgressExits)"
         )
         #endif
         return assigned
+    }
+
+    private static func countFreePixels(_ ownership: [UInt32]) -> Int {
+        ownership.reduce(0) { $0 + ($1 == 0 ? 1 : 0) }
     }
 
     private func initialFrontier(
