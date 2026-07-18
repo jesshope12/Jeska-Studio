@@ -23,13 +23,17 @@ import Foundation
 nonisolated protocol PaintabilityDecisionEngine: GeneratorEngine
 where Input == PaintabilityDecisionInput, Output == PaintabilityDecisionResult {}
 
-/// Deterministic Paintability Decision Engine (Sprint G3.1).
+/// Deterministic Paintability Decision Engine (Sprint G3.1 / G4.3).
 ///
-/// Evaluates Visual Analysis maps into a meaningful `PaintabilityPlan`.
+/// Evaluates Visual Analysis maps into a meaningful `PaintabilityPlan`,
+/// interpreting evidence with `DifficultyProfile` intent knobs.
 /// Does not generate regions or alter Generation v1.
 nonisolated struct DeterministicPaintabilityDecisionEngine: PaintabilityDecisionEngine {
     func process(_ input: PaintabilityDecisionInput) throws -> PaintabilityDecisionResult {
-        let plan = try PaintabilityDecisionEvaluator.evaluate(input.analysis)
+        let plan = try PaintabilityDecisionEvaluator.evaluate(
+            input.analysis,
+            profile: input.difficultyProfile
+        )
         return PaintabilityDecisionResult(
             context: input.context,
             analysis: input.analysis,

@@ -13,8 +13,8 @@ import Foundation
 /// behaviour is available as profile values rather than scattered
 /// `if difficulty == …` branches.
 ///
-/// Sprint G4.2: Visual Analysis reads analysis sensitivities from
-/// `difficultyProfile`. Other stages receive the profile but must not yet
+/// Visual Analysis and Paintability Decision read intent from
+/// `difficultyProfile`. Later stages receive the profile but must not yet
 /// change algorithms based on unread intent knobs.
 nonisolated struct GenerationContext: Sendable {
     /// Engine 1 colour-quantisation output for this run.

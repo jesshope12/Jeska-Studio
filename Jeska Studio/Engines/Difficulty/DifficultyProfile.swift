@@ -22,7 +22,9 @@ import Foundation
 /// Intent knobs (`edgeSensitivity`, `seedDensity`, …) are first-class inputs for
 /// the paintability-first pipeline, threaded via `GenerationContext`.
 /// Sprint G4.2: Visual Analysis reads `edgeSensitivity`, `textureSensitivity`,
-/// and `colourSensitivity`. Other stages must not branch on `Difficulty`.
+/// and `colourSensitivity`. Sprint G4.3: Paintability Decision reads
+/// `detailPreservation` and `targetComplexity`. Stages must not branch on
+/// `Difficulty`.
 nonisolated struct DifficultyProfile: Sendable, Equatable {
     /// Active difficulty mode.
     let difficulty: Difficulty

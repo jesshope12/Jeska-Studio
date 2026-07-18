@@ -9,10 +9,14 @@ import Foundation
 
 /// Deterministic evaluator for `PaintabilityDecisionSpecification` rules R1–R8.
 ///
-/// Operates only on `VisualAnalysis` maps. Produces a `PaintabilityPlan` with
-/// no region labels, merges, or splits (R8).
+/// Operates on `VisualAnalysis` maps and interprets evidence with
+/// `DifficultyProfile` intent (`detailPreservation`, `targetComplexity`).
+/// Produces a `PaintabilityPlan` with no region labels, merges, or splits (R8).
+///
+/// Sprint G4.3: Classic intent (`0.5`) yields the same gates and strengths as
+/// the pre–difficulty evaluator. No branching on `Difficulty`.
 nonisolated enum PaintabilityDecisionEvaluator {
-    // MARK: Thresholds (deterministic)
+    // MARK: Classic thresholds (identity baseline at intent 0.5)
 
     /// R1 — minimum edge strength to consider a hard cut.
     private static let boundaryEdgeMinimum: Float = 0.35
@@ -53,7 +57,13 @@ nonisolated enum PaintabilityDecisionEvaluator {
     }
 
     /// Evaluates all decision rules and returns a populated `PaintabilityPlan`.
-    static func evaluate(_ analysis: VisualAnalysis) throws -> PaintabilityPlan {
+    ///
+    /// - Parameter profile: Difficulty intent; reads `detailPreservation` and
+    ///   `targetComplexity` only. Defaults to Classic (identity gates).
+    static func evaluate(
+        _ analysis: VisualAnalysis,
+        profile: DifficultyProfile = DifficultyEngine.classic
+    ) throws -> PaintabilityPlan {
         try validate(analysis)
 
         let width = analysis.width
@@ -66,6 +76,12 @@ nonisolated enum PaintabilityDecisionEvaluator {
         let noises = analysis.noiseMap.likelihoods
         let continuities = analysis.colourContinuityMap.continuities
         let saliencies = analysis.saliencyMap.scores
+
+        let detail = profile.detailPreservation
+        let complexity = profile.targetComplexity
+
+        // Pre-compute difficulty-scaled gates once (deterministic, O(1)).
+        let gates = DecisionGates(detailPreservation: detail, targetComplexity: complexity)
 
         var boundaryStrengths = [Float](repeating: 0, count: count)
         var gradientStrengths = [Float](repeating: 0, count: count)
@@ -85,28 +101,35 @@ nonisolated enum PaintabilityDecisionEvaluator {
             boundaryStrengths[index] = rule1ProtectedBoundary(
                 edge: edge,
                 continuity: continuity,
-                noise: noise
+                noise: noise,
+                gates: gates,
+                detailPreservation: detail
             )
 
             // R2 — protected gradients (soft continuous ramps).
             gradientStrengths[index] = rule2ProtectedGradient(
                 smoothness: smooth,
                 continuity: continuity,
-                edge: edge
+                edge: edge,
+                gates: gates,
+                detailPreservation: detail
             )
 
             // R3 — simplification zones (busy/noisy, not salient).
             simplificationStrengths[index] = rule3SimplificationZone(
                 texture: texture,
                 noise: noise,
-                saliency: saliency
+                saliency: saliency,
+                gates: gates
             )
 
             // R6 + R7 — protected structures (noise cannot create them).
             structureStrengths[index] = rule6ProtectedStructure(
                 saliency: saliency,
                 edge: edge,
-                noise: noise
+                noise: noise,
+                gates: gates,
+                detailPreservation: detail
             )
         }
 
@@ -115,17 +138,19 @@ nonisolated enum PaintabilityDecisionEvaluator {
             growthStrengths[index] = rule5PreferredGrowth(
                 continuity: continuities[index],
                 boundaryStrength: boundaryStrengths[index],
-                gradientStrength: gradientStrengths[index]
+                gradientStrength: gradientStrengths[index],
+                gates: gates
             )
         }
 
-        // R4 — region budget from saliency mass and simplification pressure.
+        // R4 — region budget from saliency mass, simplification pressure, complexity.
         let regionBudget = rule4RegionBudget(
             width: width,
             height: height,
             saliencies: saliencies,
             textures: textures,
-            noises: noises
+            noises: noises,
+            targetComplexity: complexity
         )
 
         // R8 — plan only; no region geometry is produced here.
@@ -162,71 +187,147 @@ nonisolated enum PaintabilityDecisionEvaluator {
         )
     }
 
+    // MARK: - Difficulty-scaled gates
+
+    /// Classic thresholds adjusted once from profile intent.
+    private struct DecisionGates {
+        let boundaryEdgeMinimum: Float
+        let boundaryContinuityMaximum: Float
+        let gradientSmoothnessMinimum: Float
+        let gradientContinuityMinimum: Float
+        let gradientEdgeMaximum: Float
+        let simplificationTextureMinimum: Float
+        let simplificationNoiseMinimum: Float
+        let simplificationSaliencyMaximum: Float
+        let growthContinuityMinimum: Float
+        let structureSaliencyMinimum: Float
+
+        init(detailPreservation: Double, targetComplexity: Double) {
+            boundaryEdgeMinimum = PaintabilityDecisionDifficultyScaling.evidenceMinimum(
+                PaintabilityDecisionEvaluator.boundaryEdgeMinimum,
+                detailPreservation: detailPreservation
+            )
+            boundaryContinuityMaximum = PaintabilityDecisionDifficultyScaling.evidenceMaximum(
+                PaintabilityDecisionEvaluator.boundaryContinuityMaximum,
+                detailPreservation: detailPreservation
+            )
+            gradientSmoothnessMinimum = PaintabilityDecisionDifficultyScaling.evidenceMinimum(
+                PaintabilityDecisionEvaluator.gradientSmoothnessMinimum,
+                detailPreservation: detailPreservation
+            )
+            gradientContinuityMinimum = PaintabilityDecisionDifficultyScaling.evidenceMinimum(
+                PaintabilityDecisionEvaluator.gradientContinuityMinimum,
+                detailPreservation: detailPreservation
+            )
+            gradientEdgeMaximum = PaintabilityDecisionDifficultyScaling.evidenceMaximum(
+                PaintabilityDecisionEvaluator.gradientEdgeMaximum,
+                detailPreservation: detailPreservation
+            )
+            simplificationTextureMinimum = PaintabilityDecisionDifficultyScaling.simplificationMinimum(
+                PaintabilityDecisionEvaluator.simplificationTextureMinimum,
+                targetComplexity: targetComplexity
+            )
+            simplificationNoiseMinimum = PaintabilityDecisionDifficultyScaling.simplificationMinimum(
+                PaintabilityDecisionEvaluator.simplificationNoiseMinimum,
+                targetComplexity: targetComplexity
+            )
+            simplificationSaliencyMaximum = PaintabilityDecisionDifficultyScaling.simplificationSaliencyCeiling(
+                PaintabilityDecisionEvaluator.simplificationSaliencyMaximum,
+                targetComplexity: targetComplexity
+            )
+            growthContinuityMinimum = PaintabilityDecisionDifficultyScaling.evidenceMinimum(
+                PaintabilityDecisionEvaluator.growthContinuityMinimum,
+                detailPreservation: detailPreservation
+            )
+            structureSaliencyMinimum = PaintabilityDecisionDifficultyScaling.evidenceMinimum(
+                PaintabilityDecisionEvaluator.structureSaliencyMinimum,
+                detailPreservation: detailPreservation
+            )
+        }
+    }
+
     // MARK: - Rules
 
     /// **R1 — Protect strong object boundaries**
     ///
     /// If edge strength is high and colour continuity is low, mark a hard cut.
-    /// Strength = `edge × (1 − continuity)`, gated by thresholds.
+    /// Strength = `edge × (1 − continuity)`, gated by difficulty-scaled thresholds,
+    /// then interpreted with `detailPreservation` so weak cuts contribute less on Relax.
     /// **R7:** noise at/above `noiseStructureBlock` forces strength to `0`.
     private static func rule1ProtectedBoundary(
         edge: Float,
         continuity: Float,
-        noise: Float
+        noise: Float,
+        gates: DecisionGates,
+        detailPreservation: Double
     ) -> Float {
         guard noise < noiseStructureBlock else { return 0 }
-        guard edge >= boundaryEdgeMinimum, continuity <= boundaryContinuityMaximum else {
+        guard edge >= gates.boundaryEdgeMinimum,
+              continuity <= gates.boundaryContinuityMaximum
+        else {
             return 0
         }
-        return clamp01(edge * (1 - continuity))
+        let raw = clamp01(edge * (1 - continuity))
+        return PaintabilityDecisionDifficultyScaling.interpretEvidence(
+            raw,
+            detailPreservation: detailPreservation
+        )
     }
 
     /// **R2 — Protect soft gradients as continuous surfaces**
     ///
     /// If gradient smoothness and continuity are supportive, and the edge is
     /// not a hard cut, protect the ramp so palette steps stay coherent.
-    /// Strength = `smoothness × continuity × (1 − edge)`.
+    /// Strength = `smoothness × continuity × (1 − edge)`, then detail-interpreted.
     private static func rule2ProtectedGradient(
         smoothness: Float,
         continuity: Float,
-        edge: Float
+        edge: Float,
+        gates: DecisionGates,
+        detailPreservation: Double
     ) -> Float {
-        guard smoothness >= gradientSmoothnessMinimum,
-              continuity >= gradientContinuityMinimum,
-              edge < gradientEdgeMaximum
+        guard smoothness >= gates.gradientSmoothnessMinimum,
+              continuity >= gates.gradientContinuityMinimum,
+              edge < gates.gradientEdgeMaximum
         else {
             return 0
         }
-        return clamp01(smoothness * continuity * (1 - edge))
+        let raw = clamp01(smoothness * continuity * (1 - edge))
+        return PaintabilityDecisionDifficultyScaling.interpretEvidence(
+            raw,
+            detailPreservation: detailPreservation
+        )
     }
 
     /// **R3 — Mark simplification zones in busy / noisy areas**
     ///
     /// If texture and/or noise is high and saliency is not protecting the
-    /// location, prefer fewer larger regions.
+    /// location, prefer fewer larger regions. Gates scale with `targetComplexity`.
     /// Strength = `max(texture, noise) × (1 − saliency)`.
     private static func rule3SimplificationZone(
         texture: Float,
         noise: Float,
-        saliency: Float
+        saliency: Float,
+        gates: DecisionGates
     ) -> Float {
-        let busy = texture >= simplificationTextureMinimum || noise >= simplificationNoiseMinimum
-        guard busy, saliency < simplificationSaliencyMaximum else { return 0 }
+        let busy = texture >= gates.simplificationTextureMinimum
+            || noise >= gates.simplificationNoiseMinimum
+        guard busy, saliency < gates.simplificationSaliencyMaximum else { return 0 }
         return clamp01(max(texture, noise) * (1 - saliency))
     }
 
     /// **R4 — Set a region budget from content pressure**
     ///
     /// Base target scales with pixel count. Mean saliency raises the budget;
-    /// mean texture/noise (simplification pressure) lowers it. `DifficultyProfile`
-    /// is available on the decision input (G4.1) but unread here — budget stays
-    /// content-driven only until a behaviour sprint.
+    /// mean texture/noise (simplification pressure) lowers it.
+    /// `targetComplexity` scales the final target (identity at Classic `0.5`).
     private static func rule4RegionBudget(
         width: Int,
         height: Int,
         saliencies: [Float],
         textures: [Float],
-        noises: [Float]
+        noises: [Float],
+        targetComplexity: Double
     ) -> RegionBudget {
         let pixelCount = width * height
         let meanSaliency = mean(saliencies)
@@ -240,7 +341,12 @@ nonisolated enum PaintabilityDecisionEvaluator {
 
         let saliencyFactor = 0.75 + (0.50 * meanSaliency) // 0.75...1.25
         let simplifyFactor = 1.0 - (0.35 * simplificationPressure) // down to 0.65
-        var target = Int((Float(clampedBase) * saliencyFactor * simplifyFactor).rounded())
+        let complexityFactor = PaintabilityDecisionDifficultyScaling.complexityScale(
+            targetComplexity: targetComplexity
+        )
+        var target = Int(
+            (Float(clampedBase) * saliencyFactor * simplifyFactor * complexityFactor).rounded()
+        )
         target = min(maximumTargetRegions, max(minimumTargetRegions, target))
 
         let minimum = max(12, Int((Float(target) * 0.60).rounded()))
@@ -261,9 +367,10 @@ nonisolated enum PaintabilityDecisionEvaluator {
     private static func rule5PreferredGrowth(
         continuity: Float,
         boundaryStrength: Float,
-        gradientStrength: Float
+        gradientStrength: Float,
+        gates: DecisionGates
     ) -> Float {
-        guard continuity >= growthContinuityMinimum, boundaryStrength < 0.50 else {
+        guard continuity >= gates.growthContinuityMinimum, boundaryStrength < 0.50 else {
             return 0
         }
         let open = 1 - boundaryStrength
@@ -274,16 +381,22 @@ nonisolated enum PaintabilityDecisionEvaluator {
     /// **R6 — Protect salient structures within the budget**
     ///
     /// High saliency — reinforced by edges — marks structure to preserve.
-    /// Strength = `saliency × (0.60 + 0.40 × edge)`.
+    /// Strength = `saliency × (0.60 + 0.40 × edge)`, detail-interpreted.
     /// **R7:** noise at/above `noiseStructureBlock` forces strength to `0`.
     private static func rule6ProtectedStructure(
         saliency: Float,
         edge: Float,
-        noise: Float
+        noise: Float,
+        gates: DecisionGates,
+        detailPreservation: Double
     ) -> Float {
         guard noise < noiseStructureBlock else { return 0 }
-        guard saliency >= structureSaliencyMinimum else { return 0 }
-        return clamp01(saliency * (0.60 + 0.40 * edge))
+        guard saliency >= gates.structureSaliencyMinimum else { return 0 }
+        let raw = clamp01(saliency * (0.60 + 0.40 * edge))
+        return PaintabilityDecisionDifficultyScaling.interpretEvidence(
+            raw,
+            detailPreservation: detailPreservation
+        )
     }
 
     // MARK: - Validation / helpers

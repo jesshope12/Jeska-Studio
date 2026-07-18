@@ -30,35 +30,36 @@ import Foundation
 /// # Decision rules (implemented)
 ///
 /// ## R1 — Protect strong object boundaries
-/// Where edge strength ≥ 0.35 **and** colour continuity ≤ 0.45, mark
-/// `protectedBoundaries` with strength `edge × (1 − continuity)`.
-/// Region Builder must not grow across these cuts.
-/// Gated by R7 (noise cannot create protected boundaries).
+/// Classic gates: edge ≥ 0.35 **and** continuity ≤ 0.45. Mark
+/// `protectedBoundaries` with strength `edge × (1 − continuity)`, then
+/// interpret with `detailPreservation`. Region Builder must not grow across
+/// these cuts. Gated by R7 (noise cannot create protected boundaries).
 ///
 /// ## R2 — Protect soft gradients as continuous surfaces
-/// Where gradient smoothness ≥ 0.12, continuity ≥ 0.40, and edge < 0.50, mark
-/// `protectedGradients` with strength `smoothness × continuity × (1 − edge)`.
-/// Neighbouring palette steps on a ramp should stay coherent.
+/// Classic gates: smoothness ≥ 0.12, continuity ≥ 0.40, edge < 0.50. Mark
+/// `protectedGradients` with strength `smoothness × continuity × (1 − edge)`,
+/// then interpret with `detailPreservation`.
 ///
 /// ## R3 — Mark simplification zones in busy / noisy areas
-/// Where texture ≥ 0.35 and/or noise ≥ 0.25 — and saliency < 0.55 — mark
-/// `simplificationZones` with strength `max(texture, noise) × (1 − saliency)`.
-/// Prefer fewer, larger regions; do not spend budget on speckles.
+/// Classic gates: texture ≥ 0.35 and/or noise ≥ 0.25 — and saliency < 0.55.
+/// Gates shift with `targetComplexity`. Strength
+/// `max(texture, noise) × (1 − saliency)`. Prefer fewer, larger regions.
 ///
 /// ## R4 — Set a region budget from content pressure
 /// Derive `regionBudget` from pixel count (base ≈ pixels / 1200, clamped
 /// 24…400), raised by mean saliency, lowered by mean texture/noise
-/// simplification pressure. `DifficultyProfile` intent knobs are plumbed on
-/// `PaintabilityDecisionInput` (G4.1) but not consumed by evaluators yet.
+/// simplification pressure, then scaled by `targetComplexity` (identity at 0.5).
 ///
 /// ## R5 — Prefer growth along continuous paint
-/// Where continuity ≥ 0.45 and protected-boundary strength < 0.50, mark
+/// Classic gate: continuity ≥ 0.45 and protected-boundary strength < 0.50
+/// (continuity minimum scales with `detailPreservation`). Mark
 /// `preferredRegionGrowth` with
 /// `continuity × (1 − boundary) × (0.70 + 0.30 × gradientProtection)`.
 ///
 /// ## R6 — Protect salient structures within the budget
-/// Where saliency ≥ 0.40, mark `protectedStructures` with
-/// `saliency × (0.60 + 0.40 × edge)`. Gated by R7.
+/// Classic gate: saliency ≥ 0.40 (scaled by `detailPreservation`). Mark
+/// `protectedStructures` with `saliency × (0.60 + 0.40 × edge)`, then
+/// detail-interpret. Gated by R7.
 ///
 /// ## R7 — Noise never outranks structure
 /// If noise likelihood ≥ 0.50, R1 and R6 strengths are forced to `0`.

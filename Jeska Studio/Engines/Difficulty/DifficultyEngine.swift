@@ -11,8 +11,9 @@ import Foundation
 ///
 /// Single source of truth for Relax / Classic / Masterpiece strategy.
 /// Generation v1 consumes `optimisationParameters` / `placementParameters`.
-/// Generation v2 receives the full profile via `GenerationContext`. Sprint G4.2:
-/// Visual Analysis reads analysis sensitivities; other V2 stages remain unread.
+/// Generation v2 receives the full profile via `GenerationContext`.
+/// Visual Analysis reads analysis sensitivities (G4.2); Paintability Decision
+/// reads `detailPreservation` / `targetComplexity` (G4.3).
 /// Engine 1 quantisation and export format are intentionally untouched.
 nonisolated protocol DifficultyResolving: GeneratorEngine
 where Input == Difficulty, Output == DifficultyProfile {}
@@ -46,6 +47,8 @@ nonisolated struct DifficultyEngine: DifficultyResolving {
         edgeSensitivity: 0.28,
         textureSensitivity: 0.28,
         colourSensitivity: 0.28,
+        targetComplexity: 0.28,
+        detailPreservation: 0.28,
         optimisationParameters: ColouringOptimisationParameters(
             minimumPaintablePixels: 400,
             maximumThinnessRatio: 50,
@@ -87,6 +90,8 @@ nonisolated struct DifficultyEngine: DifficultyResolving {
         edgeSensitivity: 0.50,
         textureSensitivity: 0.50,
         colourSensitivity: 0.50,
+        targetComplexity: 0.50,
+        detailPreservation: 0.50,
         optimisationParameters: ColouringOptimisationParameters(
             minimumPaintablePixels: 100,
             maximumThinnessRatio: 120,
@@ -128,6 +133,8 @@ nonisolated struct DifficultyEngine: DifficultyResolving {
         edgeSensitivity: 0.78,
         textureSensitivity: 0.78,
         colourSensitivity: 0.78,
+        targetComplexity: 0.78,
+        detailPreservation: 0.78,
         optimisationParameters: ColouringOptimisationParameters(
             minimumPaintablePixels: 25,
             maximumThinnessRatio: 250,
@@ -163,9 +170,10 @@ nonisolated struct DifficultyEngine: DifficultyResolving {
 
     /// Builds a profile with Generation v2 intent knobs.
     ///
-    /// Analysis sensitivities (`edge` / `texture` / `colour`) diverge per mode
-    /// for Visual Analysis (G4.2). Remaining intent knobs stay Classic-balanced
-    /// until later behaviour sprints. V1 parameter packages remain mode-specific.
+    /// Analysis sensitivities diverge for Visual Analysis (G4.2).
+    /// `targetComplexity` / `detailPreservation` diverge for Paintability
+    /// Decision (G4.3). Remaining intent knobs stay Classic-balanced until
+    /// later behaviour sprints. V1 parameter packages remain mode-specific.
     private static func makeProfile(
         difficulty: Difficulty,
         primaryObjective: String,
@@ -173,6 +181,8 @@ nonisolated struct DifficultyEngine: DifficultyResolving {
         edgeSensitivity: Double,
         textureSensitivity: Double,
         colourSensitivity: Double,
+        targetComplexity: Double,
+        detailPreservation: Double,
         optimisationParameters: ColouringOptimisationParameters,
         placementParameters: NumberPlacementParameters
     ) -> DifficultyProfile {
@@ -188,9 +198,9 @@ nonisolated struct DifficultyEngine: DifficultyResolving {
             colourSensitivity: colourSensitivity,
             seedDensity: baseline.seedDensity,
             growthAggressiveness: baseline.growthAggressiveness,
-            targetComplexity: baseline.targetComplexity,
+            targetComplexity: targetComplexity,
             simplificationStrength: baseline.simplificationStrength,
-            detailPreservation: baseline.detailPreservation
+            detailPreservation: detailPreservation
         )
     }
 }

@@ -10,8 +10,9 @@ import Foundation
 /// Input for Generation v2 Engine 3: Paintability Decision.
 ///
 /// Consumes Visual Analysis output without mutating it. Carries
-/// `DifficultyProfile` so future decision knobs can read intent values instead
-/// of branching on `Difficulty`. Sprint G4.1: profile is unused by evaluators.
+/// `DifficultyProfile` so decision rules read intent values instead of
+/// branching on `Difficulty`. Sprint G4.3: evaluator uses `detailPreservation`
+/// and `targetComplexity`.
 nonisolated struct PaintabilityDecisionInput: Sendable {
     let context: GenerationContext
     let analysis: VisualAnalysis
