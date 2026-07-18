@@ -345,6 +345,9 @@ nonisolated struct DeterministicCoverageEngine: CoverageEngine {
 
     // MARK: - Iterative expansion
 
+    /// 4-neighbour offsets (N, E, S, W). Shared to avoid per-call temporary arrays.
+    private static let neighbourDeltas = [(0, -1), (1, 0), (0, 1), (-1, 0)]
+
     private struct FrontierItem {
         let score: Float
         let regionID: UInt32
@@ -365,7 +368,8 @@ nonisolated struct DeterministicCoverageEngine: CoverageEngine {
         profile: inout CoverageProfileAccumulator
     ) -> Int {
         let totalPixels = width * height
-        let freeBefore = Self.countFreePixels(ownership)
+        let collectDiagnostics = PipelineProfiling.isEnabled
+        let freeBefore = collectDiagnostics ? Self.countFreePixels(ownership) : 0
         let bestAssignmentCallsBefore = profile.counters.bestAssignmentCalls
         #if DEBUG
         let mode = relaxed ? "relaxed" : "normal"
@@ -380,9 +384,14 @@ nonisolated struct DeterministicCoverageEngine: CoverageEngine {
         //   once; after dequeue it is never re-enqueued in this pass.
         var enqueued = [Bool](repeating: false, count: totalPixels)
         var retired = [Bool](repeating: false, count: totalPixels)
-        var processed = [Bool](repeating: false, count: totalPixels)
+        // Normal expansion never sets `processed`; skip the allocation on that path.
+        var processed = relaxed
+            ? [Bool](repeating: false, count: totalPixels)
+            : [Bool]()
         // Diagnostics only: track whether each index was dequeued at least once.
-        var dequeuedOnce = [Bool](repeating: false, count: totalPixels)
+        var dequeuedOnce = collectDiagnostics
+            ? [Bool](repeating: false, count: totalPixels)
+            : [Bool]()
         var uniquePixelsDequeued = 0
 
         let frontierMeasured = PipelineProfiler.measure {
@@ -404,6 +413,10 @@ nonisolated struct DeterministicCoverageEngine: CoverageEngine {
         var frontier = frontierMeasured.value
         let initialFrontierSize = frontier.count
         var maximumFrontierSize = initialFrontierSize
+        // Growth headroom avoids repeated capacity doubling during neighbour appends.
+        if initialFrontierSize > 0 {
+            frontier.reserveCapacity(min(totalPixels, initialFrontierSize * 2))
+        }
         if relaxed {
             profile.add(frontierMeasured.seconds, to: \.relaxedExpansionMilliseconds)
         } else {
@@ -441,6 +454,11 @@ nonisolated struct DeterministicCoverageEngine: CoverageEngine {
         var frontierBestAssignmentSeconds: TimeInterval = 0
         var neighbourEnqueueSeconds: TimeInterval = 0
 
+        // Implementation-only: after `sort` + `removeFirst`, the remainder stays
+        // ordered by `frontierOrder`. Re-sort only when `append` mutates the array.
+        // Dequeue order is identical to sorting on every iteration.
+        var frontierNeedsSort = true
+
         let expansionStarted = PipelineProfiler.now()
         while !frontier.isEmpty {
             frontierIterations += 1
@@ -463,15 +481,18 @@ nonisolated struct DeterministicCoverageEngine: CoverageEngine {
             }
             #endif
 
-            let sortStarted = PipelineProfiler.now()
-            frontier.sort(by: Self.frontierOrder)
-            sortingSeconds += PipelineProfiler.elapsedSeconds(since: sortStarted)
+            if frontierNeedsSort {
+                let sortStarted = PipelineProfiler.now()
+                frontier.sort(by: Self.frontierOrder)
+                sortingSeconds += PipelineProfiler.elapsedSeconds(since: sortStarted)
+                frontierNeedsSort = false
+            }
 
             let popStarted = PipelineProfiler.now()
             let next = frontier.removeFirst()
             popSeconds += PipelineProfiler.elapsedSeconds(since: popStarted)
 
-            if !dequeuedOnce[next.index] {
+            if collectDiagnostics, !dequeuedOnce[next.index] {
                 dequeuedOnce[next.index] = true
                 uniquePixelsDequeued += 1
             }
@@ -514,6 +535,7 @@ nonisolated struct DeterministicCoverageEngine: CoverageEngine {
                     dequeuesSinceLastAssign = 0
 
                     let enqueueStarted = PipelineProfiler.now()
+                    let frontierCountBeforeEnqueue = frontier.count
                     enqueueUnassignedNeighbours(
                         ofX: next.x,
                         y: next.y,
@@ -532,6 +554,10 @@ nonisolated struct DeterministicCoverageEngine: CoverageEngine {
                         profile: &profile
                     )
                     neighbourEnqueueSeconds += PipelineProfiler.elapsedSeconds(since: enqueueStarted)
+                    // Appends break sorted order; no-op enqueue leaves order intact.
+                    if frontier.count > frontierCountBeforeEnqueue {
+                        frontierNeedsSort = true
+                    }
                     maximumFrontierSize = max(maximumFrontierSize, frontier.count)
                     if !relaxed {
                         profile.counters.maximumFrontierSize = max(
@@ -568,7 +594,7 @@ nonisolated struct DeterministicCoverageEngine: CoverageEngine {
             }
         }
         let expansionSeconds = PipelineProfiler.elapsedSeconds(since: expansionStarted)
-        let freeAfter = Self.countFreePixels(ownership)
+        let freeAfter = collectDiagnostics ? Self.countFreePixels(ownership) : 0
         let bestAssignmentCallsDelta =
             profile.counters.bestAssignmentCalls - bestAssignmentCallsBefore
 
@@ -646,6 +672,9 @@ nonisolated struct DeterministicCoverageEngine: CoverageEngine {
     ) -> [FrontierItem] {
         var frontier: [FrontierItem] = []
         let totalPixels = width * height
+        // Heuristic headroom: boundary-sized frontiers are typically much smaller
+        // than the full pixel count.
+        frontier.reserveCapacity(min(totalPixels, max(totalPixels / 8, 256)))
         var scanned = 0
         for y in 0..<height {
             for x in 0..<width {
@@ -699,8 +728,7 @@ nonisolated struct DeterministicCoverageEngine: CoverageEngine {
         processed: [Bool],
         profile: inout CoverageProfileAccumulator
     ) {
-        let deltas = [(0, -1), (1, 0), (0, 1), (-1, 0)]
-        for (dx, dy) in deltas {
+        for (dx, dy) in Self.neighbourDeltas {
             let nx = x + dx
             let ny = y + dy
             guard nx >= 0, ny >= 0, nx < width, ny < height else { continue }
@@ -748,7 +776,8 @@ nonisolated struct DeterministicCoverageEngine: CoverageEngine {
         profile: inout CoverageProfileAccumulator
     ) -> Bool {
         guard ownership[index] == 0 else { return false }
-        guard !processed[index] else { return false }
+        // Empty `processed` means normal mode (never marks processed).
+        if !processed.isEmpty, processed[index] { return false }
         guard !retired[index] else { return false }
         guard !enqueued[index] else { return false }
         guard let choice = bestAssignment(
@@ -817,8 +846,7 @@ nonisolated struct DeterministicCoverageEngine: CoverageEngine {
 
         var best: AssignmentChoice?
 
-        let deltas = [(0, -1), (1, 0), (0, 1), (-1, 0)]
-        for (dx, dy) in deltas {
+        for (dx, dy) in Self.neighbourDeltas {
             let nx = x + dx
             let ny = y + dy
             guard nx >= 0, ny >= 0, nx < width, ny < height else { continue }
@@ -1056,7 +1084,6 @@ nonisolated struct DeterministicCoverageEngine: CoverageEngine {
         #endif
 
         var head = 0
-        let deltas = [(0, -1), (1, 0), (0, 1), (-1, 0)]
         while head < queue.count {
             #if DEBUG
             bfsSteps += 1
@@ -1081,7 +1108,7 @@ nonisolated struct DeterministicCoverageEngine: CoverageEngine {
             let baseDistance = distance[index]
             let baseID = nearest[index]
 
-            for (dx, dy) in deltas {
+            for (dx, dy) in Self.neighbourDeltas {
                 let nx = x + dx
                 let ny = y + dy
                 guard nx >= 0, ny >= 0, nx < width, ny < height else { continue }
