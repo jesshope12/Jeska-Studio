@@ -120,22 +120,15 @@ nonisolated struct GenerationV2PerformanceReport: Sendable, Equatable {
                 + " · filled \(formatInt(coveragePixelsFilled))"
         )
         lines.append("────────────────────")
-        lines.append(
-            String(
-                format: "%-28s %12s %10s",
-                "Stage",
-                "ms",
-                "% total"
-            )
-        )
+        lines.append(formatTableRow(name: "Stage", milliseconds: "ms", percent: "% total"))
 
         for stage in stages {
+            let percentLabel = String(format: "%.1f%%", stage.percentOfTotal)
             lines.append(
-                String(
-                    format: "%-28s %12s %9.1f%%",
-                    stage.name,
-                    formatMilliseconds(stage.milliseconds),
-                    stage.percentOfTotal
+                formatTableRow(
+                    name: stage.name,
+                    milliseconds: formatMilliseconds(stage.milliseconds),
+                    percent: percentLabel
                 )
             )
         }
@@ -267,6 +260,33 @@ nonisolated struct GenerationV2PerformanceReport: Sendable, Equatable {
         return formatter.string(from: NSNumber(value: value)) ?? "\(value)"
     }
 
+    /// Aligned table row using Swift padding (not C `%s` with Swift `String`).
+    private static func formatTableRow(name: String, milliseconds: String, percent: String) -> String {
+        let nameColumn = pad(name, width: 28, alignment: .left)
+        let msColumn = pad(milliseconds, width: 12, alignment: .right)
+        let percentColumn = pad(percent, width: 10, alignment: .right)
+        return "\(nameColumn) \(msColumn) \(percentColumn)"
+    }
+
+    private enum PadAlignment {
+        case left
+        case right
+    }
+
+    private static func pad(_ text: String, width: Int, alignment: PadAlignment) -> String {
+        let count = text.count
+        if count >= width {
+            return text
+        }
+        let padding = String(repeating: " ", count: width - count)
+        switch alignment {
+        case .left:
+            return text + padding
+        case .right:
+            return padding + text
+        }
+    }
+
     private func formatMilliseconds(_ value: Double) -> String {
         Self.formatMilliseconds(value)
     }
@@ -277,6 +297,10 @@ nonisolated struct GenerationV2PerformanceReport: Sendable, Equatable {
 
     private func formatInt(_ value: Int) -> String {
         Self.formatInt(value)
+    }
+
+    private func formatTableRow(name: String, milliseconds: String, percent: String) -> String {
+        Self.formatTableRow(name: name, milliseconds: milliseconds, percent: percent)
     }
 }
 
