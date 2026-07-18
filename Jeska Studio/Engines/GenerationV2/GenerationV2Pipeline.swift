@@ -5,6 +5,7 @@
 //  Created by Jessica Hope on 16/07/2026.
 //
 
+import CoreGraphics
 import Foundation
 
 /// Top-level contract for Generation Engine v2 (paintability-first).
@@ -22,7 +23,7 @@ import Foundation
 ///
 /// `DifficultyProfile` is resolved once into `GenerationContext` and forwarded
 /// through every stage. Stages must read intent from the profile — never branch
-/// on `Difficulty` directly. Sprint G4.1: profile is plumbed but unread.
+/// on `Difficulty` directly.
 ///
 /// Generation v1 remains available for benchmarking via `GenerationEngineSelection`.
 nonisolated protocol GenerationV2Pipeline: Sendable {
@@ -33,6 +34,9 @@ nonisolated protocol GenerationV2Pipeline: Sendable {
 ///
 /// Invoked by `GeneratorViewModel` when `GenerationEngineSelection.activeVersion == .v2`.
 /// Region Builder receives only `GenerationContext` + `PaintabilityPlan` (never analysis maps).
+///
+/// Sprint G4.3a: wraps each major stage in `PipelineProfiler.measure` for
+/// diagnostics only — algorithms and outputs are unchanged.
 nonisolated struct PlaceholderGenerationV2Pipeline: GenerationV2Pipeline {
     private let visualAnalysisEngine: PlaceholderVisualAnalysisEngine
     private let paintabilityDecisionEngine: DeterministicPaintabilityDecisionEngine
@@ -54,36 +58,67 @@ nonisolated struct PlaceholderGenerationV2Pipeline: GenerationV2Pipeline {
     func process(_ input: GenerationV2Input) throws -> GenerationV2Result {
         print("[GenerationV2] Starting")
 
-        let analysisResult = try visualAnalysisEngine.process(
-            VisualAnalysisInput(context: input.context)
-        )
+        let analysisMeasured = try PipelineProfiler.measure {
+            try visualAnalysisEngine.process(
+                VisualAnalysisInput(context: input.context)
+            )
+        }
+        let analysisResult = analysisMeasured.value
         print("[GenerationV2] Visual Analysis complete")
 
-        let decisionResult = try paintabilityDecisionEngine.process(
-            PaintabilityDecisionInput(visualAnalysisResult: analysisResult)
-        )
+        let decisionMeasured = try PipelineProfiler.measure {
+            try paintabilityDecisionEngine.process(
+                PaintabilityDecisionInput(visualAnalysisResult: analysisResult)
+            )
+        }
+        let decisionResult = decisionMeasured.value
         print("[GenerationV2] Paintability Decision complete")
 
         print("[GenerationV2] Region Builder starting")
-        let builderResult = try regionBuilderEngine.process(
-            RegionBuilderInput(decisionResult: decisionResult)
-        )
+        let builderMeasured = try PipelineProfiler.measure {
+            try regionBuilderEngine.process(
+                RegionBuilderInput(decisionResult: decisionResult)
+            )
+        }
+        let builderResult = builderMeasured.value
         print(
             "[GenerationV2] Region Builder complete | regions=\(builderResult.regionCount) "
                 + "coverageComplete=\(builderResult.coverageComplete)"
         )
 
-        let refinementResult = try regionRefinementEngine.process(
-            RegionRefinementInput(builderResult: builderResult)
-        )
+        let refinementMeasured = try PipelineProfiler.measure {
+            try regionRefinementEngine.process(
+                RegionRefinementInput(builderResult: builderResult)
+            )
+        }
+        let refinementResult = refinementMeasured.value
         print("[GenerationV2] Region Refinement complete")
+
+        let image = input.quantisation.quantisedImage
+        let budget = refinementResult.plan.regionBudget
+        let middleStageTimings = GenerationV2MiddleStageTimings(
+            visualAnalysisMilliseconds: analysisMeasured.seconds.milliseconds,
+            paintabilityDecisionMilliseconds: decisionMeasured.seconds.milliseconds,
+            regionBuilder: builderResult.stageTimings,
+            regionRefinementMilliseconds: refinementMeasured.seconds.milliseconds,
+            imageWidth: image.width,
+            imageHeight: image.height,
+            seedCount: builderResult.seeds.count,
+            regionCount: refinementResult.regionCount,
+            regionBudgetTarget: budget.targetRegionCount,
+            regionBudgetMinimum: budget.minimumRegionCount,
+            regionBudgetMaximum: budget.maximumRegionCount,
+            coverageComplete: builderResult.coverageComplete,
+            coverageDiagnostics: builderResult.coverageDiagnostics
+        )
 
         return GenerationV2Result(
             context: refinementResult.context,
             analysis: analysisResult.analysis,
             plan: refinementResult.plan,
             regionCount: refinementResult.regionCount,
-            refinement: refinementResult
+            refinement: refinementResult,
+            middleStageTimings: middleStageTimings
         )
     }
 }

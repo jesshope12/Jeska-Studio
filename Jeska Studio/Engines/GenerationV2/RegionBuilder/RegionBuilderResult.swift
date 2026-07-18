@@ -16,6 +16,8 @@ import Foundation
 /// Sprint G4.4: carries deterministic `seeds`, complete `regions` (one owner per
 /// pixel), budget diagnostics, and coverage diagnostics. Does not carry Visual
 /// Analysis maps. Forwards `GenerationContext` (including `DifficultyProfile`).
+///
+/// Sprint G4.3a: carries substage wall-clock timings for diagnostics only.
 nonisolated struct RegionBuilderResult: Sendable {
     let context: GenerationContext
     let plan: PaintabilityPlan
@@ -31,6 +33,8 @@ nonisolated struct RegionBuilderResult: Sendable {
     let budgetDiagnostics: RegionBudgetDiagnostics
     /// Coverage completion tallies (assigned / unassigned / fill-in count).
     let coverageDiagnostics: CoverageDiagnostics
+    /// Substage timings (diagnostics only; does not affect geometry).
+    let stageTimings: RegionBuilderStageTimings
 
     var quantisation: ColourQuantisationResult { context.quantisation }
     var difficultyProfile: DifficultyProfile { context.difficultyProfile }
@@ -42,7 +46,8 @@ nonisolated struct RegionBuilderResult: Sendable {
         regions: [BuiltRegion],
         coverageComplete: Bool,
         budgetDiagnostics: RegionBudgetDiagnostics,
-        coverageDiagnostics: CoverageDiagnostics
+        coverageDiagnostics: CoverageDiagnostics,
+        stageTimings: RegionBuilderStageTimings = .zero
     ) {
         self.context = context
         self.plan = plan
@@ -51,6 +56,7 @@ nonisolated struct RegionBuilderResult: Sendable {
         self.coverageComplete = coverageComplete
         self.budgetDiagnostics = budgetDiagnostics
         self.coverageDiagnostics = coverageDiagnostics
+        self.stageTimings = stageTimings
     }
 
     /// Scaffold result with no seeds or regions.
@@ -66,7 +72,8 @@ nonisolated struct RegionBuilderResult: Sendable {
                 budget: plan.regionBudget,
                 absorbedCount: 0
             ),
-            coverageDiagnostics: .empty
+            coverageDiagnostics: .empty,
+            stageTimings: .zero
         )
     }
 }

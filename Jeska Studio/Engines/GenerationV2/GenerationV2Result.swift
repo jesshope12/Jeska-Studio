@@ -15,12 +15,16 @@ import Foundation
 ///
 /// Forwards `GenerationContext` so the tail and diagnostics can access
 /// `DifficultyProfile` without re-resolving difficulty.
+///
+/// Sprint G4.3a: includes middle-stage performance timings (diagnostics only).
 nonisolated struct GenerationV2Result: Sendable {
     let context: GenerationContext
     let analysis: VisualAnalysis
     let plan: PaintabilityPlan
     let regionCount: Int
     let refinement: RegionRefinementResult
+    /// Wall-clock timings for Visual Analysis → Region Refinement (+ counters).
+    let middleStageTimings: GenerationV2MiddleStageTimings
 
     var quantisation: ColourQuantisationResult { context.quantisation }
     var difficultyProfile: DifficultyProfile { context.difficultyProfile }

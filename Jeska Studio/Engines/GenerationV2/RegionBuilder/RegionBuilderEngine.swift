@@ -38,6 +38,9 @@ where Input == RegionBuilderInput, Output == RegionBuilderResult {}
 ///
 /// Runs real Seed Selection, Growth, Budget, and Coverage. After Coverage,
 /// every paintable pixel belongs to exactly one `BuiltRegion` when regions exist.
+///
+/// Sprint G4.3a: wraps each substage in `PipelineProfiler.measure` for
+/// diagnostics only — algorithms and outputs are unchanged.
 nonisolated struct RegionBuilder: RegionBuilderEngine {
     private let seedSelection: any SeedSelectionEngine
     private let growth: any RegionGrowthEngine
@@ -66,17 +69,26 @@ nonisolated struct RegionBuilder: RegionBuilderEngine {
         print("[GenerationV2] Region Builder BEGIN")
         #endif
 
-        let seeds = try seedSelection.selectSeeds(context: context)
+        let seedsMeasured = try PipelineProfiler.measure {
+            try seedSelection.selectSeeds(context: context)
+        }
+        let seeds = seedsMeasured.value
         #if DEBUG
         HangTrace.progress("Region Builder after Seed Selection | seeds=\(seeds.count)")
         #endif
 
-        let grown = try growth.growRegions(context: context, seeds: seeds)
+        let grownMeasured = try PipelineProfiler.measure {
+            try growth.growRegions(context: context, seeds: seeds)
+        }
+        let grown = grownMeasured.value
         #if DEBUG
         HangTrace.progress("Region Builder after Growth | regions=\(grown.count)")
         #endif
 
-        let budgeted = try budget.enforceBudget(context: context, regions: grown)
+        let budgetedMeasured = try PipelineProfiler.measure {
+            try budget.enforceBudget(context: context, regions: grown)
+        }
+        let budgeted = budgetedMeasured.value
         #if DEBUG
         HangTrace.progress(
             "Region Builder after Budget | regions=\(budgeted.regions.count) "
@@ -84,7 +96,10 @@ nonisolated struct RegionBuilder: RegionBuilderEngine {
         )
         #endif
 
-        let covered = try coverage.ensureCoverage(context: context, regions: budgeted.regions)
+        let coveredMeasured = try PipelineProfiler.measure {
+            try coverage.ensureCoverage(context: context, regions: budgeted.regions)
+        }
+        let covered = coveredMeasured.value
         #if DEBUG
         HangTrace.progress(
             "Region Builder after Coverage | regions=\(covered.regions.count) "
@@ -98,6 +113,13 @@ nonisolated struct RegionBuilder: RegionBuilderEngine {
         print("[GenerationV2] Region Builder END")
         #endif
 
+        let stageTimings = RegionBuilderStageTimings(
+            seedSelectionMilliseconds: seedsMeasured.seconds.milliseconds,
+            growthMilliseconds: grownMeasured.seconds.milliseconds,
+            budgetMilliseconds: budgetedMeasured.seconds.milliseconds,
+            coverageMilliseconds: coveredMeasured.seconds.milliseconds
+        )
+
         return RegionBuilderResult(
             context: context.context,
             plan: context.plan,
@@ -105,7 +127,8 @@ nonisolated struct RegionBuilder: RegionBuilderEngine {
             regions: covered.regions,
             coverageComplete: covered.isComplete,
             budgetDiagnostics: budgeted.diagnostics,
-            coverageDiagnostics: covered.diagnostics
+            coverageDiagnostics: covered.diagnostics,
+            stageTimings: stageTimings
         )
     }
 }

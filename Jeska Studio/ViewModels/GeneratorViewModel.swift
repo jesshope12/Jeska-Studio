@@ -745,6 +745,21 @@ final class GeneratorViewModel {
             regions: placement.regions
         )
 
+        // Sprint G4.3a — diagnostics only (no behavioural impact).
+        if PipelineProfiling.isEnabled {
+            let performanceReport = GenerationV2PerformanceReport.make(
+                difficultyDisplayName: difficulty.displayName,
+                importMilliseconds: loadSeconds.milliseconds,
+                quantisationMilliseconds: quantisationSeconds.milliseconds,
+                middle: generationV2.middleStageTimings,
+                tailAdapterMilliseconds: placementInputMeasured.seconds.milliseconds,
+                numberPlacementMilliseconds: numberPlacementSeconds.milliseconds,
+                exportMilliseconds: exportMeasured.seconds.milliseconds,
+                wallClockMilliseconds: (loadSeconds + pipelineWallSeconds).milliseconds
+            )
+            print(performanceReport.consoleSummary)
+        }
+
         #if DEBUG
         HangTrace.reportRebuildSummary()
         HangTrace.progress(
