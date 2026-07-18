@@ -10,8 +10,8 @@ import Foundation
 
 /// Functional `.jeska` package export built on the Sprint S2.1 writer architecture.
 ///
-/// Consumes Stage 10 `ExportResult` plus rendered visual assets, then writes a
-/// complete package via `JeskaPackageWriter`. Does not alter `ExportEngine`
+/// Populates every package file from real Stage 10 export data and rendered
+/// assets, then writes via `JeskaPackageWriter`. Does not alter `ExportEngine`
 /// JSON packaging.
 nonisolated struct JeskaPackageExporter: Sendable {
     private let packageWriter: JeskaPackageWriter
@@ -20,35 +20,36 @@ nonisolated struct JeskaPackageExporter: Sendable {
         self.packageWriter = packageWriter
     }
 
-    /// Builds package contents and writes `Artwork.jeska` to disk.
+    /// Populates package contents from the export context and writes to disk.
     func export(
-        exportResult: ExportResult,
-        previewImage: CGImage,
-        lineArtImage: CGImage,
+        context: JeskaPackageExportContext,
         to packageURL: URL
     ) throws -> JeskaPackageWriteResult {
-        let contents = try JeskaPackageContentsBuilder.build(
-            from: exportResult,
-            previewImage: previewImage,
-            lineArtImage: lineArtImage
-        )
+        let contents = try JeskaPackageContentsBuilder.build(from: context)
         return try packageWriter.write(contents, to: packageURL)
     }
 
     /// Convenience: write to the default `Exports/<id>.jeska` location.
+    func export(context: JeskaPackageExportContext) throws -> JeskaPackageWriteResult {
+        let packageURL = JeskaPackageExportLocation.packageURL(
+            forArtworkIdentifier: context.package.artworkIdentifier
+        )
+        return try export(context: context, to: packageURL)
+    }
+
+    /// Convenience overload used by the generator export flow.
     func export(
         exportResult: ExportResult,
         previewImage: CGImage,
-        lineArtImage: CGImage
+        lineArtImage: CGImage,
+        artworkTitle: String
     ) throws -> JeskaPackageWriteResult {
-        let packageURL = JeskaPackageExportLocation.packageURL(
-            forArtworkIdentifier: exportResult.package.artworkIdentifier
-        )
-        return try export(
+        let context = JeskaPackageExportContext(
             exportResult: exportResult,
             previewImage: previewImage,
             lineArtImage: lineArtImage,
-            to: packageURL
+            artworkTitle: artworkTitle
         )
+        return try export(context: context)
     }
 }

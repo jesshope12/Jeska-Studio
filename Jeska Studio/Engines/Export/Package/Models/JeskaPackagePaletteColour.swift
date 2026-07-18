@@ -9,8 +9,8 @@ import Foundation
 
 /// One palette entry written to `palette.json`.
 ///
-/// Field names are provisional until `EXPORT_FORMAT.md` defines an exact schema.
-/// Conceptual responsibilities: identifier, display number, and display colour.
+/// Conceptual responsibilities from `EXPORT_FORMAT.md`: identifier, display
+/// number, and display colour — populated from the generated export palette.
 nonisolated struct JeskaPackagePaletteColour: Sendable, Equatable, Codable {
     let id: String
     let displayNumber: Int

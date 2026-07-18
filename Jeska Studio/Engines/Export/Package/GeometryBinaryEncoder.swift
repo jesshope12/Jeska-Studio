@@ -5,27 +5,31 @@
 //  Created by Jessica Hope on 18/07/2026.
 //
 
+import CoreGraphics
 import Foundation
 
 /// Encodes authoritative painting geometry for `geometry.bin`.
 ///
-/// Layout is provisional until `EXPORT_FORMAT.md` publishes a concrete binary
+/// Layout is Studio-internal until `EXPORT_FORMAT.md` publishes a concrete binary
 /// contract. Consumers must treat the payload as opaque except where a format
 /// version defines otherwise.
 ///
-/// Provisional little-endian layout (version 1):
+/// Little-endian layout (version 2):
 /// - magic `"JSKG"` (4 bytes)
 /// - `UInt32` format version
 /// - `UInt32` width, height, region count
-/// - per region (stable region-ID order): id, paintNumber, RGB, labelX/Y, pixelCount
+/// - per region (stable region-ID order):
+///   id, paintNumber, RGB + pad, labelX/Y, pixelCount,
+///   boundingBox (minX, minY, width, height), centroid (x, y)
 /// - row-major `UInt32` label map (`width * height`)
 nonisolated enum GeometryBinaryEncoder {
     static let magic = Data("JSKG".utf8)
-    static let formatVersion: UInt32 = 1
+    static let formatVersion: UInt32 = 2
 
     static func encode(
         package: JeskaExportPackage,
-        labelMap: RegionLabelMap
+        labelMap: RegionLabelMap,
+        regions: [PaintableRegion]
     ) throws -> Data {
         guard labelMap.width == package.width,
               labelMap.height == package.height,
@@ -35,12 +39,20 @@ nonisolated enum GeometryBinaryEncoder {
             throw JeskaPackageWriteError.missingRequiredContent(.geometry)
         }
 
-        let regions = package.regions.sorted { $0.regionID < $1.regionID }
+        let geometryByID = Dictionary(uniqueKeysWithValues: regions.map { ($0.id, $0) })
+        let exportedRegions = package.regions.sorted { $0.regionID < $1.regionID }
+
+        for exported in exportedRegions {
+            guard geometryByID[exported.regionID] != nil else {
+                throw JeskaPackageWriteError.missingRequiredContent(.geometry)
+            }
+        }
+
         var data = Data()
         data.reserveCapacity(
             4
                 + (4 * 4)
-                + (regions.count * regionRecordByteCount)
+                + (exportedRegions.count * regionRecordByteCount)
                 + (labelMap.labels.count * 4)
         )
 
@@ -48,18 +60,26 @@ nonisolated enum GeometryBinaryEncoder {
         appendUInt32(formatVersion, to: &data)
         appendUInt32(UInt32(package.width), to: &data)
         appendUInt32(UInt32(package.height), to: &data)
-        appendUInt32(UInt32(regions.count), to: &data)
+        appendUInt32(UInt32(exportedRegions.count), to: &data)
 
-        for region in regions {
-            appendUInt32(region.regionID, to: &data)
-            appendUInt32(UInt32(region.paintNumber), to: &data)
-            data.append(region.red)
-            data.append(region.green)
-            data.append(region.blue)
+        for exported in exportedRegions {
+            let geometry = geometryByID[exported.regionID]!
+
+            appendUInt32(exported.regionID, to: &data)
+            appendUInt32(UInt32(exported.paintNumber), to: &data)
+            data.append(exported.red)
+            data.append(exported.green)
+            data.append(exported.blue)
             data.append(0) // padding
-            appendFloat64(region.labelX, to: &data)
-            appendFloat64(region.labelY, to: &data)
-            appendUInt32(UInt32(region.pixelCount), to: &data)
+            appendFloat64(exported.labelX, to: &data)
+            appendFloat64(exported.labelY, to: &data)
+            appendUInt32(UInt32(exported.pixelCount), to: &data)
+            appendFloat64(Double(geometry.boundingBox.minX), to: &data)
+            appendFloat64(Double(geometry.boundingBox.minY), to: &data)
+            appendFloat64(Double(geometry.boundingBox.width), to: &data)
+            appendFloat64(Double(geometry.boundingBox.height), to: &data)
+            appendFloat64(Double(geometry.centroid.x), to: &data)
+            appendFloat64(Double(geometry.centroid.y), to: &data)
         }
 
         for label in labelMap.labels {
@@ -72,7 +92,7 @@ nonisolated enum GeometryBinaryEncoder {
     // MARK: - Private
 
     private static let regionRecordByteCount =
-        4 + 4 + 4 + 8 + 8 + 4
+        4 + 4 + 4 + 8 + 8 + 4 + (8 * 4) + (8 * 2)
 
     private static func appendUInt32(_ value: UInt32, to data: inout Data) {
         var littleEndian = value.littleEndian

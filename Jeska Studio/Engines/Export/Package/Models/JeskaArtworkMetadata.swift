@@ -9,9 +9,9 @@ import Foundation
 
 /// Artwork information written to `metadata.json`.
 ///
-/// Field names are provisional until `EXPORT_FORMAT.md` defines an exact schema.
-/// Conceptual fields follow the shared format contract (title, collection,
-/// author, difficulty, estimated time, region/colour counts, export version).
+/// Fields follow the conceptual `EXPORT_FORMAT.md` metadata responsibilities
+/// (title, collection, author, difficulty, estimated time, region/colour counts,
+/// export version) and are populated from real Stage 10 export data.
 nonisolated struct JeskaArtworkMetadata: Sendable, Equatable, Codable {
     let title: String
     let collection: String

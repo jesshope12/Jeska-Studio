@@ -9,9 +9,8 @@ import Foundation
 
 /// In-memory contents required to write a complete `.jeska` package.
 ///
-/// Visual assets and geometry are supplied as opaque `Data` so later sprints
-/// can fill encoding details without changing the package writer architecture.
-/// `geometry.bin` remains the authoritative painting representation.
+/// Populated from real Stage 10 export data and rendered preview/line-art
+/// assets. `geometry.bin` remains the authoritative painting representation.
 nonisolated struct JeskaPackageContents: Sendable {
     let manifest: JeskaPackageManifest
     let metadata: JeskaArtworkMetadata

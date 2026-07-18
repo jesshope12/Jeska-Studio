@@ -9,8 +9,7 @@ import Foundation
 
 /// Package entry point content for `manifest.json`.
 ///
-/// Field names are provisional until `EXPORT_FORMAT.md` defines an exact schema.
-/// Conceptual responsibilities match the shared format contract: format version,
+/// Conceptual responsibilities match `EXPORT_FORMAT.md`: format version,
 /// package identifier, and the file list of package contents.
 nonisolated struct JeskaPackageManifest: Sendable, Equatable, Codable {
     let formatVersion: String

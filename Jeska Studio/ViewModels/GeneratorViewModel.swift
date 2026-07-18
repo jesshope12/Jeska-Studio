@@ -242,6 +242,7 @@ final class GeneratorViewModel {
         let difficulty = difficulty
         let image = artwork.cgImage
         let artworkIdentifier = artwork.id.uuidString
+        let artworkTitle = Self.artworkTitle(for: artwork)
         let imageLoadDuration = lastImageLoadDuration
         let profilingEnabled = PipelineProfiling.isEnabled
         let engineVersion = GenerationEngineSelection.activeVersion
@@ -295,6 +296,7 @@ final class GeneratorViewModel {
                         quantisationSeconds: quantisationSeconds,
                         image: image,
                         artworkIdentifier: artworkIdentifier,
+                        artworkTitle: artworkTitle,
                         colourCount: colourCount,
                         difficulty: difficulty,
                         imageLoadDuration: imageLoadDuration,
@@ -426,6 +428,7 @@ final class GeneratorViewModel {
                     try Self.writeJeskaPackage(
                         export: export,
                         previewImage: previewImage,
+                        artworkTitle: artworkTitle,
                         exporter: jeskaPackageExporter
                     )
                 }.value
@@ -642,6 +645,7 @@ final class GeneratorViewModel {
         quantisationSeconds: TimeInterval,
         image: CGImage,
         artworkIdentifier: String,
+        artworkTitle: String,
         colourCount: Int,
         difficulty: Difficulty,
         imageLoadDuration: TimeInterval?,
@@ -744,6 +748,7 @@ final class GeneratorViewModel {
             try Self.writeJeskaPackage(
                 export: export,
                 previewImage: previewImage,
+                artworkTitle: artworkTitle,
                 exporter: jeskaPackageExporter
             )
         }.value
@@ -803,10 +808,11 @@ final class GeneratorViewModel {
 
     }
 
-    /// Builds line art, writes `Exports/<id>.jeska`, and attaches the write result.
+    /// Builds line art, populates and writes `Exports/<id>.jeska`, attaches the result.
     private nonisolated static func writeJeskaPackage(
         export: ExportResult,
         previewImage: CGImage,
+        artworkTitle: String,
         exporter: JeskaPackageExporter
     ) throws -> ExportResult {
         let lineArtImage = try PaintByNumberPreviewRenderer.renderLineArt(
@@ -816,9 +822,22 @@ final class GeneratorViewModel {
         let writeResult = try exporter.export(
             exportResult: export,
             previewImage: previewImage,
-            lineArtImage: lineArtImage
+            lineArtImage: lineArtImage,
+            artworkTitle: artworkTitle
         )
         return export.attaching(jeskaPackageWriteResult: writeResult)
+    }
+
+    /// Prefer the imported filename; fall back to the stable artwork identifier.
+    private nonisolated static func artworkTitle(for artwork: ImportedImage) -> String {
+        if let sourceURL = artwork.sourceURL {
+            let name = sourceURL.deletingPathExtension().lastPathComponent
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+            if !name.isEmpty {
+                return name
+            }
+        }
+        return artwork.id.uuidString
     }
 
     private func assignError(_ error: Error) {
