@@ -60,6 +60,9 @@ import Foundation
 ///
 /// Deterministic only — no ML / AI. Descriptive only — no merge, split, or
 /// segmentation.
+/// Sprint G4.2: raw density is interpreted with
+/// `DifficultyProfile.textureSensitivity` (Relax reduces texture significance;
+/// Masterpiece preserves it). Classic (`0.5`) is an identity transform.
 nonisolated enum TextureAnalyzer {
     /// Half-width of the square neighbourhood (5×5 samples when fully in-bounds).
     private static let radius = 2
@@ -69,9 +72,16 @@ nonisolated enum TextureAnalyzer {
     private static let variationWeight: Float = 0.35
     /// Maximum population variance for samples in `0...1` (half 0, half 1).
     private static let maxLuminanceVariance: Float = 0.25
+    /// Soft-floor ceiling for weak-texture gating (active only below Classic).
+    private static let maxDensityFloor: Float = 0.18
 
     /// Analyses `quantisedImage` and returns a `TextureMap` of matching dimensions.
-    static func analyze(quantisedImage: CGImage) throws -> TextureMap {
+    ///
+    /// - Parameter profile: Difficulty intent; only `textureSensitivity` is read.
+    static func analyze(
+        quantisedImage: CGImage,
+        profile: DifficultyProfile = DifficultyEngine.classic
+    ) throws -> TextureMap {
         let (pixels, width, height) = try PixelBuffer.extractRGB(from: quantisedImage)
         precondition(pixels.count == width * height)
 
@@ -86,6 +96,7 @@ nonisolated enum TextureAnalyzer {
         var densities = [Float](repeating: 0, count: pixels.count)
         var sampleKeys = [UInt32]()
         sampleKeys.reserveCapacity((2 * radius + 1) * (2 * radius + 1))
+        let textureSensitivity = profile.textureSensitivity
 
         for y in 0..<height {
             for x in 0..<width {
@@ -122,9 +133,13 @@ nonisolated enum TextureAnalyzer {
                 let variance = max(0, (sumL2 / Float(sampleCount)) - (mean * mean))
                 let normalisedStdDev = sqrt(min(variance / maxLuminanceVariance, 1))
 
-                let density = (diversityWeight * uniqueFraction)
+                let rawDensity = (diversityWeight * uniqueFraction)
                     + (variationWeight * normalisedStdDev)
-                densities[(y * width) + x] = min(max(density, 0), 1)
+                densities[(y * width) + x] = VisualAnalysisDifficultyScaling.interpretSignal(
+                    min(max(rawDensity, 0), 1),
+                    sensitivity: textureSensitivity,
+                    maxFloor: maxDensityFloor
+                )
             }
         }
 

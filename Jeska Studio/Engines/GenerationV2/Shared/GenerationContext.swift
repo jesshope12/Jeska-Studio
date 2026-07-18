@@ -13,8 +13,9 @@ import Foundation
 /// behaviour is available as profile values rather than scattered
 /// `if difficulty == …` branches.
 ///
-/// Sprint G4.1: stages receive this context (or the embedded
-/// `difficultyProfile`) but must not yet change algorithms based on intent knobs.
+/// Sprint G4.2: Visual Analysis reads analysis sensitivities from
+/// `difficultyProfile`. Other stages receive the profile but must not yet
+/// change algorithms based on unread intent knobs.
 nonisolated struct GenerationContext: Sendable {
     /// Engine 1 colour-quantisation output for this run.
     let quantisation: ColourQuantisationResult

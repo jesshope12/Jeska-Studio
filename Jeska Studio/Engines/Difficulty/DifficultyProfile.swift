@@ -17,12 +17,12 @@ import Foundation
 /// `optimisationParameters` and `placementParameters` drive Colouring Optimiser
 /// merge behaviour and Number Placement scoring.
 ///
-/// # Generation v2 (Sprint G4.1)
+/// # Generation v2
 ///
 /// Intent knobs (`edgeSensitivity`, `seedDensity`, …) are first-class inputs for
-/// the paintability-first pipeline. They are threaded through every V2 stage via
-/// `GenerationContext` / stage inputs. **No stage reads these values yet** —
-/// plumbing only; algorithms and outputs remain unchanged.
+/// the paintability-first pipeline, threaded via `GenerationContext`.
+/// Sprint G4.2: Visual Analysis reads `edgeSensitivity`, `textureSensitivity`,
+/// and `colourSensitivity`. Other stages must not branch on `Difficulty`.
 nonisolated struct DifficultyProfile: Sendable, Equatable {
     /// Active difficulty mode.
     let difficulty: Difficulty
@@ -83,9 +83,9 @@ nonisolated struct DifficultyProfile: Sendable, Equatable {
 }
 
 extension DifficultyProfile {
-    /// Neutral Generation v2 intent values shared by all modes for Sprint G4.1
-    /// plumbing. Behaviour sprints may diverge these later; algorithms must not
-    /// read them until then.
+    /// Baseline Generation v2 intent (Classic-balanced). Seed/growth/complexity
+    /// knobs remain shared until later behaviour sprints; analysis sensitivities
+    /// are mode-specific via `DifficultyEngine`.
     static let v2PlumbingIntent = V2Intent(
         edgeSensitivity: 0.5,
         textureSensitivity: 0.5,

@@ -80,13 +80,21 @@ nonisolated enum NoiseAnalyzer {
         case dimensionMismatch
     }
 
+    /// Soft-floor ceiling for weak rarity (active only below Classic).
+    private static let maxRarityFloor: Float = 0.15
+
     /// Analyses the quantised image with sibling maps and returns a `NoiseMap`.
+    ///
+    /// Sibling maps are already difficulty-interpreted. `textureSensitivity`
+    /// further scales how much local texture supports a fleck reading, and
+    /// rarity itself is gated so Relax treats weak speckles as less significant.
     static func analyze(
         quantisedImage: CGImage,
         edgeMap: EdgeMap,
         gradientMap: GradientMap,
         textureMap: TextureMap,
-        colourContinuityMap: ColourContinuityMap
+        colourContinuityMap: ColourContinuityMap,
+        profile: DifficultyProfile = DifficultyEngine.classic
     ) throws -> NoiseMap {
         guard !edgeMap.isPlaceholder,
               !gradientMap.isPlaceholder,
@@ -116,16 +124,26 @@ nonisolated enum NoiseAnalyzer {
         }
 
         var likelihoods = [Float](repeating: 0, count: pixels.count)
+        let textureSensitivity = profile.textureSensitivity
+        let textureWeightScale = VisualAnalysisDifficultyScaling.weightScale(
+            sensitivity: textureSensitivity
+        )
+        let effectiveTextureWeight = textureWeight * textureWeightScale
 
         for y in 0..<height {
             for x in 0..<width {
                 let index = (y * width) + x
-                let rarity = keyRarity(
+                let rawRarity = keyRarity(
                     keys: keys,
                     width: width,
                     height: height,
                     x: x,
                     y: y
+                )
+                let rarity = VisualAnalysisDifficultyScaling.interpretSignal(
+                    rawRarity,
+                    sensitivity: textureSensitivity,
+                    maxFloor: maxRarityFloor
                 )
 
                 let edge = edgeMap.strengths[index]
@@ -136,7 +154,10 @@ nonisolated enum NoiseAnalyzer {
                 let structureGuard = 1 - edge
                 let rampGuard = 1 - (smoothnessSuppression * smooth)
                 let continuityFactor = continuityBase + (continuityWeight * continuity)
-                let textureFactor = textureBase + (textureWeight * texture)
+                let textureFactor = min(
+                    max(textureBase + (effectiveTextureWeight * texture), 0),
+                    1
+                )
 
                 let noise = rarity
                     * structureGuard

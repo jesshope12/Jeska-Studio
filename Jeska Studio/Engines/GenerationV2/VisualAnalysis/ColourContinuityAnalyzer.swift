@@ -60,10 +60,13 @@ import Foundation
 ///
 /// Deterministic only — no ML / AI. Descriptive only — no merge, split, or
 /// segmentation.
+/// Sprint G4.2: composition weights are scaled from `textureSensitivity` and
+/// `colourSensitivity`. Sibling maps are already difficulty-interpreted.
+/// Classic weight scales are identity.
 nonisolated enum ColourContinuityAnalyzer {
-    /// How strongly texture density suppresses base continuity.
+    /// How strongly texture density suppresses base continuity (Classic).
     private static let texturePenalty: Float = 0.70
-    /// Extra continuity granted along soft ramps (scaled by openness).
+    /// Extra continuity granted along soft ramps (Classic; scaled by openness).
     private static let softRampLift: Float = 0.35
 
     enum AnalysisError: Error {
@@ -73,10 +76,13 @@ nonisolated enum ColourContinuityAnalyzer {
 
     /// Builds a `ColourContinuityMap` from sibling Visual Analysis maps of the
     /// same quantised image.
+    ///
+    /// - Parameter profile: Difficulty intent; reads texture / colour sensitivities.
     static func analyze(
         edgeMap: EdgeMap,
         gradientMap: GradientMap,
-        textureMap: TextureMap
+        textureMap: TextureMap,
+        profile: DifficultyProfile = DifficultyEngine.classic
     ) throws -> ColourContinuityMap {
         guard !edgeMap.isPlaceholder,
               !gradientMap.isPlaceholder,
@@ -96,6 +102,18 @@ nonisolated enum ColourContinuityAnalyzer {
             throw AnalysisError.dimensionMismatch
         }
 
+        // Relax reduces texture significance; Masterpiece preserves it.
+        let effectiveTexturePenalty = min(
+            texturePenalty * VisualAnalysisDifficultyScaling.weightScale(
+                sensitivity: profile.textureSensitivity
+            ),
+            1
+        )
+        // Higher colour sensitivity lifts soft-ramp continuity (subtle transitions).
+        let effectiveSoftRampLift = softRampLift * VisualAnalysisDifficultyScaling.weightScale(
+            sensitivity: profile.colourSensitivity
+        )
+
         let pixelCount = width * height
         var continuities = [Float](repeating: 0, count: pixelCount)
 
@@ -105,8 +123,8 @@ nonisolated enum ColourContinuityAnalyzer {
             let texture = textureMap.densities[index]
 
             let open = 1 - edge
-            let base = open * (1 - (texturePenalty * texture))
-            let lifted = base + (softRampLift * smooth * open)
+            let base = open * (1 - (effectiveTexturePenalty * texture))
+            let lifted = base + (effectiveSoftRampLift * smooth * open)
             continuities[index] = min(max(lifted, 0), 1)
         }
 

@@ -34,9 +34,21 @@ import Foundation
 /// without creating, merging, or labelling regions here.
 ///
 /// Descriptive only: produces an `EdgeMap`. Does not segment or mutate pixels.
+///
+/// Sprint G4.2: raw boundary fractions are interpreted with
+/// `DifficultyProfile.edgeSensitivity` (weak edges suppressed for Relax,
+/// preserved for Masterpiece). Classic (`0.5`) is an identity transform.
 nonisolated enum EdgeAnalyzer {
+    /// Soft-floor ceiling for weak-edge gating (active only below Classic).
+    private static let maxStrengthFloor: Float = 0.28
+
     /// Analyses `quantisedImage` and returns an `EdgeMap` of matching dimensions.
-    static func analyze(quantisedImage: CGImage) throws -> EdgeMap {
+    ///
+    /// - Parameter profile: Difficulty intent; only `edgeSensitivity` is read.
+    static func analyze(
+        quantisedImage: CGImage,
+        profile: DifficultyProfile = DifficultyEngine.classic
+    ) throws -> EdgeMap {
         let (pixels, width, height) = try PixelBuffer.extractRGB(from: quantisedImage)
         precondition(pixels.count == width * height)
 
@@ -46,6 +58,7 @@ nonisolated enum EdgeAnalyzer {
         }
 
         var strengths = [Float](repeating: 0, count: pixels.count)
+        let edgeSensitivity = profile.edgeSensitivity
 
         for y in 0..<height {
             for x in 0..<width {
@@ -71,9 +84,14 @@ nonisolated enum EdgeAnalyzer {
                     if keys[(y * width) + (x - 1)] != centre { differing += 1 }
                 }
 
-                strengths[index] = neighbours == 0
-                    ? 0
+                let raw = neighbours == 0
+                    ? Float(0)
                     : Float(differing) / Float(neighbours)
+                strengths[index] = VisualAnalysisDifficultyScaling.interpretSignal(
+                    raw,
+                    sensitivity: edgeSensitivity,
+                    maxFloor: maxStrengthFloor
+                )
             }
         }
 

@@ -85,14 +85,22 @@ nonisolated enum SaliencyAnalyzer {
         case dimensionMismatch
     }
 
+    /// Soft-floor ceiling for weak image cues (active only below Classic).
+    private static let maxImageCueFloor: Float = 0.10
+
     /// Analyses the quantised image with sibling maps and returns a `SaliencyMap`.
+    ///
+    /// Structure terms consume already difficulty-interpreted sibling maps.
+    /// `colourSensitivity` additionally interprets local contrast and colour
+    /// distinctiveness so subtle colour cues matter less for Relax.
     static func analyze(
         quantisedImage: CGImage,
         edgeMap: EdgeMap,
         gradientMap: GradientMap,
         textureMap: TextureMap,
         colourContinuityMap: ColourContinuityMap,
-        noiseMap: NoiseMap
+        noiseMap: NoiseMap,
+        profile: DifficultyProfile = DifficultyEngine.classic
     ) throws -> SaliencyMap {
         guard !edgeMap.isPlaceholder,
               !gradientMap.isPlaceholder,
@@ -137,6 +145,7 @@ nonisolated enum SaliencyAnalyzer {
         meanGreen *= inverseCount
         meanBlue *= inverseCount
         let distinctivenessScale = Float(3).squareRoot()
+        let colourSensitivity = profile.colourSensitivity
 
         var scores = [Float](repeating: 0, count: pixels.count)
 
@@ -145,20 +154,30 @@ nonisolated enum SaliencyAnalyzer {
                 let index = (y * width) + x
                 let pixel = pixels[index]
 
-                let localContrast = neighbourLuminanceContrast(
+                let rawContrast = neighbourLuminanceContrast(
                     luminance: luminance,
                     width: width,
                     height: height,
                     x: x,
                     y: y
                 )
+                let localContrast = VisualAnalysisDifficultyScaling.interpretSignal(
+                    rawContrast,
+                    sensitivity: colourSensitivity,
+                    maxFloor: maxImageCueFloor
+                )
 
                 let dr = pixel.x - meanRed
                 let dg = pixel.y - meanGreen
                 let db = pixel.z - meanBlue
-                let colourDistinctiveness = min(
+                let rawDistinctiveness = min(
                     hypot(hypot(dr, dg), db) / distinctivenessScale,
                     1
+                )
+                let colourDistinctiveness = VisualAnalysisDifficultyScaling.interpretColourDistance(
+                    rawDistinctiveness,
+                    colourSensitivity: colourSensitivity,
+                    maxFloor: maxImageCueFloor
                 )
 
                 let structure = (edgeWeight * edgeMap.strengths[index])

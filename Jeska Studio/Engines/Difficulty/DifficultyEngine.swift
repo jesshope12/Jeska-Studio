@@ -11,8 +11,8 @@ import Foundation
 ///
 /// Single source of truth for Relax / Classic / Masterpiece strategy.
 /// Generation v1 consumes `optimisationParameters` / `placementParameters`.
-/// Generation v2 receives the full profile (including intent knobs) via
-/// `GenerationContext`; intent values are unused until a later behaviour sprint.
+/// Generation v2 receives the full profile via `GenerationContext`. Sprint G4.2:
+/// Visual Analysis reads analysis sensitivities; other V2 stages remain unread.
 /// Engine 1 quantisation and export format are intentionally untouched.
 nonisolated protocol DifficultyResolving: GeneratorEngine
 where Input == Difficulty, Output == DifficultyProfile {}
@@ -43,6 +43,9 @@ nonisolated struct DifficultyEngine: DifficultyResolving {
         difficulty: .relax,
         primaryObjective: "Most approachable, enjoyable painting experience.",
         strategySummary: "Aggressive simplification: merge freely, enlarge regions, suppress tinies and slivers, favour readable numbers.",
+        edgeSensitivity: 0.28,
+        textureSensitivity: 0.28,
+        colourSensitivity: 0.28,
         optimisationParameters: ColouringOptimisationParameters(
             minimumPaintablePixels: 400,
             maximumThinnessRatio: 50,
@@ -81,6 +84,9 @@ nonisolated struct DifficultyEngine: DifficultyResolving {
         difficulty: .classic,
         primaryObjective: "Signature Jeska balance of detail and paintability.",
         strategySummary: "Moderate merges and colour sensitivity; preserve important features while keeping numbers readable.",
+        edgeSensitivity: 0.50,
+        textureSensitivity: 0.50,
+        colourSensitivity: 0.50,
         optimisationParameters: ColouringOptimisationParameters(
             minimumPaintablePixels: 100,
             maximumThinnessRatio: 120,
@@ -119,6 +125,9 @@ nonisolated struct DifficultyEngine: DifficultyResolving {
         difficulty: .masterpiece,
         primaryObjective: "Preserve artistic richness while remaining enjoyable.",
         strategySummary: "Conservative merges: protect detail and subtle transitions; reject only unpaintable fragments; keep numbers readable.",
+        edgeSensitivity: 0.78,
+        textureSensitivity: 0.78,
+        colourSensitivity: 0.78,
         optimisationParameters: ColouringOptimisationParameters(
             minimumPaintablePixels: 25,
             maximumThinnessRatio: 250,
@@ -154,30 +163,34 @@ nonisolated struct DifficultyEngine: DifficultyResolving {
 
     /// Builds a profile with Generation v2 intent knobs.
     ///
-    /// Sprint G4.1: all modes share identical intent values so V2 geometry stays
-    /// unchanged. V1 optimisation / placement packages remain mode-specific.
+    /// Analysis sensitivities (`edge` / `texture` / `colour`) diverge per mode
+    /// for Visual Analysis (G4.2). Remaining intent knobs stay Classic-balanced
+    /// until later behaviour sprints. V1 parameter packages remain mode-specific.
     private static func makeProfile(
         difficulty: Difficulty,
         primaryObjective: String,
         strategySummary: String,
+        edgeSensitivity: Double,
+        textureSensitivity: Double,
+        colourSensitivity: Double,
         optimisationParameters: ColouringOptimisationParameters,
         placementParameters: NumberPlacementParameters
     ) -> DifficultyProfile {
-        let intent = DifficultyProfile.v2PlumbingIntent
+        let baseline = DifficultyProfile.v2PlumbingIntent
         return DifficultyProfile(
             difficulty: difficulty,
             primaryObjective: primaryObjective,
             strategySummary: strategySummary,
             optimisationParameters: optimisationParameters,
             placementParameters: placementParameters,
-            edgeSensitivity: intent.edgeSensitivity,
-            textureSensitivity: intent.textureSensitivity,
-            colourSensitivity: intent.colourSensitivity,
-            seedDensity: intent.seedDensity,
-            growthAggressiveness: intent.growthAggressiveness,
-            targetComplexity: intent.targetComplexity,
-            simplificationStrength: intent.simplificationStrength,
-            detailPreservation: intent.detailPreservation
+            edgeSensitivity: edgeSensitivity,
+            textureSensitivity: textureSensitivity,
+            colourSensitivity: colourSensitivity,
+            seedDensity: baseline.seedDensity,
+            growthAggressiveness: baseline.growthAggressiveness,
+            targetComplexity: baseline.targetComplexity,
+            simplificationStrength: baseline.simplificationStrength,
+            detailPreservation: baseline.detailPreservation
         )
     }
 }

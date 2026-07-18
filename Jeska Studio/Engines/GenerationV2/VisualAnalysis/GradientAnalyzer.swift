@@ -66,12 +66,24 @@ import Foundation
 ///
 /// Deterministic only — no ML / AI. Descriptive only — no merge, split, or
 /// segmentation.
+///
+/// Sprint G4.2: magnitudes and neighbour colour distances are interpreted with
+/// `DifficultyProfile.colourSensitivity` so Relax treats small colour steps as
+/// less important while Masterpiece preserves subtle transitions. Classic is
+/// an identity transform.
 nonisolated enum GradientAnalyzer {
     /// Below this normalised magnitude, direction is treated as undefined (`0`).
     private static let directionEpsilon: Float = 1e-5
+    /// Soft-floor ceiling for weak tonal / colour signals (active only below Classic).
+    private static let maxColourFloor: Float = 0.12
 
     /// Analyses `quantisedImage` and returns a `GradientMap` of matching dimensions.
-    static func analyze(quantisedImage: CGImage) throws -> GradientMap {
+    ///
+    /// - Parameter profile: Difficulty intent; only `colourSensitivity` is read.
+    static func analyze(
+        quantisedImage: CGImage,
+        profile: DifficultyProfile = DifficultyEngine.classic
+    ) throws -> GradientMap {
         let (pixels, width, height) = try PixelBuffer.extractRGB(from: quantisedImage)
         precondition(pixels.count == width * height)
 
@@ -87,6 +99,7 @@ nonisolated enum GradientAnalyzer {
 
         let magnitudeScale = Float(2).squareRoot()
         let abruptnessScale = Float(3).squareRoot()
+        let colourSensitivity = profile.colourSensitivity
 
         for y in 0..<height {
             for x in 0..<width {
@@ -99,7 +112,12 @@ nonisolated enum GradientAnalyzer {
 
                 let gx = right - left
                 let gy = down - up
-                let magnitude = min(hypot(gx, gy) / magnitudeScale, 1)
+                let rawMagnitude = min(hypot(gx, gy) / magnitudeScale, 1)
+                let magnitude = VisualAnalysisDifficultyScaling.interpretSignal(
+                    rawMagnitude,
+                    sensitivity: colourSensitivity,
+                    maxFloor: maxColourFloor
+                )
 
                 magnitudes[index] = magnitude
                 directions[index] = magnitude > directionEpsilon ? atan2(gy, gx) : 0
@@ -110,7 +128,8 @@ nonisolated enum GradientAnalyzer {
                     height: height,
                     x: x,
                     y: y,
-                    scale: abruptnessScale
+                    scale: abruptnessScale,
+                    colourSensitivity: colourSensitivity
                 )
                 smoothnesses[index] = magnitude * (1 - abruptness)
             }
@@ -125,14 +144,16 @@ nonisolated enum GradientAnalyzer {
         )
     }
 
-    /// Maximum normalised RGB distance to any available 4-neighbour.
+    /// Maximum normalised RGB distance to any available 4-neighbour, interpreted
+    /// with `colourSensitivity` so small palette steps can be collapsed (Relax).
     private static func neighbourAbruptness(
         pixels: [PixelBuffer.RGBPixel],
         width: Int,
         height: Int,
         x: Int,
         y: Int,
-        scale: Float
+        scale: Float,
+        colourSensitivity: Double
     ) -> Float {
         let centre = pixels[(y * width) + x]
         var maxDistance: Float = 0
@@ -150,7 +171,12 @@ nonisolated enum GradientAnalyzer {
             maxDistance = max(maxDistance, rgbDistance(centre, pixels[(y * width) + (x - 1)]))
         }
 
-        return min(maxDistance / scale, 1)
+        let normalised = min(maxDistance / scale, 1)
+        return VisualAnalysisDifficultyScaling.interpretColourDistance(
+            normalised,
+            colourSensitivity: colourSensitivity,
+            maxFloor: maxColourFloor
+        )
     }
 
     private static func rgbDistance(_ lhs: PixelBuffer.RGBPixel, _ rhs: PixelBuffer.RGBPixel) -> Float {
