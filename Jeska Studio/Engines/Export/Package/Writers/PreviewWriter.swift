@@ -9,8 +9,7 @@ import Foundation
 
 /// Writes `preview.webp` for Home, Collection, and artwork previews.
 ///
-/// Accepts pre-encoded WebP bytes. Encoding artwork into WebP is deferred to a
-/// later sprint; this component owns package placement only.
+/// Accepts pre-encoded image bytes from `WebPImageEncoder` (PNG fallback in S2.2).
 nonisolated struct PreviewWriter: Sendable {
     var file: JeskaPackageFile { .preview }
 

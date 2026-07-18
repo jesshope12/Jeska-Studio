@@ -19,4 +19,18 @@ nonisolated struct ExportResult: Sendable {
 
     // Pass-through upstream Stage 9 result
     let paletteAssignment: PaletteAssignmentResult
+
+    /// On-disk `.jeska` package written after JSON export (nil until package export runs).
+    let jeskaPackageWriteResult: JeskaPackageWriteResult?
+
+    /// Returns a copy with the `.jeska` package write result attached.
+    func attaching(jeskaPackageWriteResult: JeskaPackageWriteResult) -> ExportResult {
+        ExportResult(
+            package: package,
+            jsonData: jsonData,
+            jsonString: jsonString,
+            paletteAssignment: paletteAssignment,
+            jeskaPackageWriteResult: jeskaPackageWriteResult
+        )
+    }
 }

@@ -53,6 +53,27 @@ nonisolated enum PaintByNumberPreviewRenderer {
         return try drawNumbers(on: outlineImage, regions: package.regions)
     }
 
+    /// Builds a lightweight line-art image for `.jeska` `lineart.webp`.
+    ///
+    /// Visual asset only — not a source of painting geometry.
+    static func renderLineArt(
+        package: JeskaExportPackage,
+        labelMap: RegionLabelMap
+    ) throws -> CGImage {
+        guard labelMap.width == package.width,
+              labelMap.height == package.height,
+              labelMap.labels.count == labelMap.width * labelMap.height
+        else {
+            throw PreviewError.dimensionMismatch
+        }
+
+        return try renderOutlines(
+            labels: labelMap.labels,
+            width: package.width,
+            height: package.height
+        )
+    }
+
     /// Paints a contrasting outline for `selectedRegionID` onto an existing preview.
     ///
     /// Used by the Region Inspector so selection updates avoid a full re-render

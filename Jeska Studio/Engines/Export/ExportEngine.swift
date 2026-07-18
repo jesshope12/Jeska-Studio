@@ -54,7 +54,8 @@ nonisolated struct ExportEngine: Exporting {
             package: package,
             jsonData: jsonData,
             jsonString: jsonString,
-            paletteAssignment: assignment
+            paletteAssignment: assignment,
+            jeskaPackageWriteResult: nil
         )
         #if DEBUG
         HangTrace.end(.export, detail: "jsonBytes=\(jsonData.count)")

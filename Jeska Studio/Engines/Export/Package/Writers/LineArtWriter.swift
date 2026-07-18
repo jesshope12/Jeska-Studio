@@ -9,8 +9,8 @@ import Foundation
 
 /// Writes `lineart.webp`, a lightweight visual representation of the artwork.
 ///
-/// Visual asset only — not a source of painting truth. Accepts pre-encoded WebP
-/// bytes; rendering/encoding is deferred to a later sprint.
+/// Visual asset only — not a source of painting truth. Accepts pre-encoded image
+/// bytes from `WebPImageEncoder` (PNG fallback in S2.2).
 nonisolated struct LineArtWriter: Sendable {
     var file: JeskaPackageFile { .lineArt }
 

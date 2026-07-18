@@ -106,6 +106,7 @@ final class GeneratorViewModel {
     private let numberPlacementEngine = NumberPlacementEngine()
     private let paletteAssignmentEngine = PaletteAssignmentEngine()
     private let exportEngine = ExportEngine()
+    private let jeskaPackageExporter = JeskaPackageExporter()
     private var quantisationTask: Task<Void, Never>?
 
     init() {
@@ -252,6 +253,7 @@ final class GeneratorViewModel {
         let placementEngine = numberPlacementEngine
         let paletteEngine = paletteAssignmentEngine
         let exportEngine = exportEngine
+        let jeskaPackageExporter = jeskaPackageExporter
 
         quantisationTask = Task {
             isQuantising = true
@@ -300,7 +302,8 @@ final class GeneratorViewModel {
                         v2Pipeline: v2Pipeline,
                         placementEngine: placementEngine,
                         paletteEngine: paletteEngine,
-                        exportEngine: exportEngine
+                        exportEngine: exportEngine,
+                        jeskaPackageExporter: jeskaPackageExporter
                     )
                     resetLoadingFlags()
                     return
@@ -419,6 +422,16 @@ final class GeneratorViewModel {
 
                 guard !Task.isCancelled else { return }
 
+                let packagedExport = try await PipelineProfiler.measureDetached {
+                    try Self.writeJeskaPackage(
+                        export: export,
+                        previewImage: previewImage,
+                        exporter: jeskaPackageExporter
+                    )
+                }.value
+
+                guard !Task.isCancelled else { return }
+
                 let pipelineWallSeconds = PipelineProfiler.elapsedSeconds(since: pipelineWallStartedAt)
                 #if DEBUG
                 HangTrace.reportRebuildSummary()
@@ -439,7 +452,7 @@ final class GeneratorViewModel {
                 // Compare sum against load + pipeline wall-clock (same scope).
                 let wallClockTotalSeconds = loadSeconds + pipelineWallSeconds
 
-                exportResult = export
+                exportResult = packagedExport
                 paintByNumberPreviewImage = previewImage
                 lastGenerationDuration = sumOfStages
 
@@ -636,7 +649,8 @@ final class GeneratorViewModel {
         v2Pipeline: PlaceholderGenerationV2Pipeline,
         placementEngine: NumberPlacementEngine,
         paletteEngine: PaletteAssignmentEngine,
-        exportEngine: ExportEngine
+        exportEngine: ExportEngine,
+        jeskaPackageExporter: JeskaPackageExporter
     ) async throws {
         isSegmenting = true
         isOptimising = false
@@ -726,6 +740,17 @@ final class GeneratorViewModel {
 
         guard !Task.isCancelled else { return }
 
+        let packagedExport = try await PipelineProfiler.measureDetached {
+            try Self.writeJeskaPackage(
+                export: export,
+                previewImage: previewImage,
+                exporter: jeskaPackageExporter
+            )
+        }.value
+        print("[GenerationV2] Jeska package export complete")
+
+        guard !Task.isCancelled else { return }
+
         let pipelineWallSeconds = PipelineProfiler.elapsedSeconds(since: pipelineWallStartedAt)
         let loadSeconds = imageLoadDuration ?? 0
         let sumOfStages = loadSeconds
@@ -737,7 +762,7 @@ final class GeneratorViewModel {
             + exportMeasured.seconds
             + previewMeasured.seconds
 
-        exportResult = export
+        exportResult = packagedExport
         paintByNumberPreviewImage = previewImage
         lastGenerationDuration = sumOfStages
         regionQualityReport = try? RegionQualityAnalyzer.analyze(
@@ -776,6 +801,24 @@ final class GeneratorViewModel {
         )
         #endif
 
+    }
+
+    /// Builds line art, writes `Exports/<id>.jeska`, and attaches the write result.
+    private nonisolated static func writeJeskaPackage(
+        export: ExportResult,
+        previewImage: CGImage,
+        exporter: JeskaPackageExporter
+    ) throws -> ExportResult {
+        let lineArtImage = try PaintByNumberPreviewRenderer.renderLineArt(
+            package: export.package,
+            labelMap: export.paletteAssignment.labelMap
+        )
+        let writeResult = try exporter.export(
+            exportResult: export,
+            previewImage: previewImage,
+            lineArtImage: lineArtImage
+        )
+        return export.attaching(jeskaPackageWriteResult: writeResult)
     }
 
     private func assignError(_ error: Error) {
