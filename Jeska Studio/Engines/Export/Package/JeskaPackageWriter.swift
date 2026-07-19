@@ -114,7 +114,15 @@ nonisolated struct JeskaPackageWriter: Sendable {
                 attributes: nil
             )
         } catch {
-            throw JeskaPackageWriteError.packageCreationFailed
+            let path = packageURL.path
+            let underlying = error.localizedDescription
+            print(
+                "[JeskaPackageWriter] preparePackageDirectory failed | path=\(path) | error=\(error)"
+            )
+            throw JeskaPackageWriteError.packageCreationFailed(
+                path: path,
+                underlying: underlying
+            )
         }
     }
 }

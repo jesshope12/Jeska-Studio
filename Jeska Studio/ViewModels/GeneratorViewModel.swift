@@ -424,14 +424,13 @@ final class GeneratorViewModel {
 
                 guard !Task.isCancelled else { return }
 
-                let packagedExport = try await PipelineProfiler.measureDetached {
-                    try Self.writeJeskaPackage(
-                        export: export,
-                        previewImage: previewImage,
-                        artworkTitle: artworkTitle,
-                        exporter: jeskaPackageExporter
-                    )
-                }.value
+                let packagedExport = try await Self.writeJeskaPackageIfUserConfirms(
+                    export: export,
+                    previewImage: previewImage,
+                    artworkTitle: artworkTitle,
+                    artworkIdentifier: artworkIdentifier,
+                    exporter: jeskaPackageExporter
+                )
 
                 guard !Task.isCancelled else { return }
 
@@ -744,15 +743,18 @@ final class GeneratorViewModel {
 
         guard !Task.isCancelled else { return }
 
-        let packagedExport = try await PipelineProfiler.measureDetached {
-            try Self.writeJeskaPackage(
-                export: export,
-                previewImage: previewImage,
-                artworkTitle: artworkTitle,
-                exporter: jeskaPackageExporter
-            )
-        }.value
-        print("[GenerationV2] Jeska package export complete")
+        let packagedExport = try await Self.writeJeskaPackageIfUserConfirms(
+            export: export,
+            previewImage: previewImage,
+            artworkTitle: artworkTitle,
+            artworkIdentifier: artworkIdentifier,
+            exporter: jeskaPackageExporter
+        )
+        if packagedExport.jeskaPackageWriteResult != nil {
+            print("[GenerationV2] Jeska package export complete")
+        } else {
+            print("[GenerationV2] Jeska package export skipped (save panel cancelled)")
+        }
 
         guard !Task.isCancelled else { return }
 
@@ -808,11 +810,41 @@ final class GeneratorViewModel {
 
     }
 
-    /// Builds line art, populates and writes `Exports/<id>.jeska`, attaches the result.
+    /// Presents `NSSavePanel`, then writes the `.jeska` package to the chosen URL.
+    ///
+    /// Cancelling the save dialog leaves Stage 10 JSON export intact and skips
+    /// package writing. Write failures still surface as thrown errors.
+    @MainActor
+    private static func writeJeskaPackageIfUserConfirms(
+        export: ExportResult,
+        previewImage: CGImage,
+        artworkTitle: String,
+        artworkIdentifier: String,
+        exporter: JeskaPackageExporter
+    ) async throws -> ExportResult {
+        guard let packageURL = JeskaPackageSavePanel.present(
+            defaultArtworkIdentifier: artworkIdentifier
+        ) else {
+            return export
+        }
+
+        return try await PipelineProfiler.measureDetached {
+            try writeJeskaPackage(
+                export: export,
+                previewImage: previewImage,
+                artworkTitle: artworkTitle,
+                packageURL: packageURL,
+                exporter: exporter
+            )
+        }.value
+    }
+
+    /// Builds line art, writes the `.jeska` package to `packageURL`, attaches the result.
     private nonisolated static func writeJeskaPackage(
         export: ExportResult,
         previewImage: CGImage,
         artworkTitle: String,
+        packageURL: URL,
         exporter: JeskaPackageExporter
     ) throws -> ExportResult {
         let lineArtImage = try PaintByNumberPreviewRenderer.renderLineArt(
@@ -823,7 +855,8 @@ final class GeneratorViewModel {
             exportResult: export,
             previewImage: previewImage,
             lineArtImage: lineArtImage,
-            artworkTitle: artworkTitle
+            artworkTitle: artworkTitle,
+            to: packageURL
         )
         return export.attaching(jeskaPackageWriteResult: writeResult)
     }

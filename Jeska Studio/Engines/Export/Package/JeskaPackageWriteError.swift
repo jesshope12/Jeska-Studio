@@ -13,7 +13,8 @@ nonisolated enum JeskaPackageWriteError: LocalizedError {
     case missingRequiredContent(JeskaPackageFile)
     case encodingFailed(JeskaPackageFile)
     case writeFailed(JeskaPackageFile)
-    case packageCreationFailed
+    /// Package directory could not be created or replaced at `path`.
+    case packageCreationFailed(path: String, underlying: String)
 
     var errorDescription: String? {
         switch self {
@@ -25,8 +26,8 @@ nonisolated enum JeskaPackageWriteError: LocalizedError {
             "Failed to encode \(file.fileName)."
         case .writeFailed(let file):
             "Failed to write \(file.fileName) into the package."
-        case .packageCreationFailed:
-            "The .jeska package directory could not be created."
+        case .packageCreationFailed(let path, let underlying):
+            "The .jeska package directory could not be created at \(path): \(underlying)"
         }
     }
 }

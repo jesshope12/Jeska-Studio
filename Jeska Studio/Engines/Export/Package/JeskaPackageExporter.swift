@@ -13,6 +13,8 @@ import Foundation
 /// Populates every package file from real Stage 10 export data and rendered
 /// assets, then writes via `JeskaPackageWriter`. Does not alter `ExportEngine`
 /// JSON packaging.
+///
+/// Callers supply the destination URL (typically from `JeskaPackageSavePanel`).
 nonisolated struct JeskaPackageExporter: Sendable {
     private let packageWriter: JeskaPackageWriter
 
@@ -29,20 +31,13 @@ nonisolated struct JeskaPackageExporter: Sendable {
         return try packageWriter.write(contents, to: packageURL)
     }
 
-    /// Convenience: write to the default `Exports/<id>.jeska` location.
-    func export(context: JeskaPackageExportContext) throws -> JeskaPackageWriteResult {
-        let packageURL = JeskaPackageExportLocation.packageURL(
-            forArtworkIdentifier: context.package.artworkIdentifier
-        )
-        return try export(context: context, to: packageURL)
-    }
-
-    /// Convenience overload used by the generator export flow.
+    /// Builds context from Stage 10 export data and writes to `packageURL`.
     func export(
         exportResult: ExportResult,
         previewImage: CGImage,
         lineArtImage: CGImage,
-        artworkTitle: String
+        artworkTitle: String,
+        to packageURL: URL
     ) throws -> JeskaPackageWriteResult {
         let context = JeskaPackageExportContext(
             exportResult: exportResult,
@@ -50,6 +45,6 @@ nonisolated struct JeskaPackageExporter: Sendable {
             lineArtImage: lineArtImage,
             artworkTitle: artworkTitle
         )
-        return try export(context: context)
+        return try export(context: context, to: packageURL)
     }
 }
