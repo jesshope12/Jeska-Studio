@@ -17,6 +17,8 @@ import Observation
 @MainActor
 final class GeneratorViewModel {
     private(set) var artwork: ImportedImage?
+    /// Canonical domain identity for the active artwork. Pixels remain on `artwork`.
+    private(set) var currentProject: Project?
     private(set) var quantisationResult: ColourQuantisationResult?
     /// Immutable Engine 2 output (pre-optimisation).
     private(set) var segmentationResult: SmartSegmentationResult?
@@ -140,23 +142,25 @@ final class GeneratorViewModel {
         #endif
 
         do {
+            let imported: ImportedImage
             if PipelineProfiling.isEnabled {
                 let measured = try PipelineProfiler.measure {
                     try imageImportService.importImage(from: url)
                 }
-                artwork = measured.value
+                imported = measured.value
                 lastImageLoadDuration = measured.seconds
             } else {
-                artwork = try imageImportService.importImage(from: url)
+                imported = try imageImportService.importImage(from: url)
                 lastImageLoadDuration = nil
             }
 
+            artwork = imported
+            currentProject = Self.makeProject(from: imported)
+
             #if DEBUG
-            if let artwork {
-                print(
-                    "[Import] Image loaded: \(artwork.cgImage.width)×\(artwork.cgImage.height)"
-                )
-            }
+            print(
+                "[Import] Image loaded: \(imported.cgImage.width)×\(imported.cgImage.height)"
+            )
             // Intentionally do NOT call PipelineDiagnostics.trace here.
             // That DEBUG helper previously ran Engines 1–3 (including Phase 4
             // Paintability Pipeline / Noise Removal) synchronously on MainActor
@@ -871,6 +875,19 @@ final class GeneratorViewModel {
             }
         }
         return artwork.id.uuidString
+    }
+
+    /// Builds a domain Project whose identity matches the session ImportedImage.
+    private nonisolated static func makeProject(from imported: ImportedImage) -> Project {
+        let originalFilename = imported.sourceURL?.lastPathComponent
+        return Project(
+            id: imported.id,
+            name: artworkTitle(for: imported),
+            asset: ProjectAsset(
+                originalFilename: originalFilename,
+                sourceImageIdentifier: imported.id
+            )
+        )
     }
 
     private func assignError(_ error: Error) {
