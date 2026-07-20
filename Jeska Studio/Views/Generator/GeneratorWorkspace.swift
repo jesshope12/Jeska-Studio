@@ -59,7 +59,7 @@ struct GeneratorWorkspace: View {
                 }
 
                 ArtworkPreviewPair(
-                    original: viewModel.artwork?.cgImage,
+                    original: viewModel.workspace.importedImage?.cgImage,
                     quantised: viewModel.quantisationResult?.quantisedImage,
                     paintByNumber: viewModel.paintByNumberPreviewImage,
                     isQuantising: viewModel.isQuantising,
@@ -210,7 +210,7 @@ struct GeneratorWorkspace: View {
                 in: Double(ColourQuantisationInput.minimumColourCount)...Double(ColourQuantisationInput.maximumColourCount),
                 step: 1
             )
-            .disabled(viewModel.artwork == nil)
+            .disabled(viewModel.workspace.importedImage == nil)
         }
         .frame(maxWidth: 360, alignment: .leading)
     }
@@ -226,7 +226,7 @@ struct GeneratorWorkspace: View {
                 }
             }
             .pickerStyle(.segmented)
-            .disabled(viewModel.artwork == nil)
+            .disabled(viewModel.workspace.importedImage == nil)
             .frame(maxWidth: 360, alignment: .leading)
 
             Text(viewModel.difficulty.detail)
@@ -249,7 +249,7 @@ struct GeneratorWorkspace: View {
                 }
             }
             .pickerStyle(.segmented)
-            .disabled(viewModel.artwork == nil)
+            .disabled(viewModel.workspace.importedImage == nil)
             .frame(maxWidth: 420, alignment: .leading)
 
             Text(viewModel.colourCompatibilityStrategy.shortDescription)

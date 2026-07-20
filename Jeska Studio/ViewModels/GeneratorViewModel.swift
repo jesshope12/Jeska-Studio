@@ -16,9 +16,8 @@ import Observation
 @Observable
 @MainActor
 final class GeneratorViewModel {
-    private(set) var artwork: ImportedImage?
-    /// Canonical domain identity for the active artwork. Pixels remain on `artwork`.
-    private(set) var currentProject: Project?
+    /// Current editing session — Project identity plus session pixel data.
+    private(set) var workspace = ProjectWorkspace()
     private(set) var quantisationResult: ColourQuantisationResult?
     /// Immutable Engine 2 output (pre-optimisation).
     private(set) var segmentationResult: SmartSegmentationResult?
@@ -154,8 +153,10 @@ final class GeneratorViewModel {
                 lastImageLoadDuration = nil
             }
 
-            artwork = imported
-            currentProject = Self.makeProject(from: imported)
+            workspace = ProjectWorkspace(
+                project: Self.makeProject(from: imported),
+                importedImage: imported
+            )
 
             #if DEBUG
             print(
@@ -235,7 +236,7 @@ final class GeneratorViewModel {
     private func scheduleQuantisation() {
         quantisationTask?.cancel()
 
-        guard let artwork else {
+        guard let importedImage = workspace.importedImage else {
             quantisationResult = nil
             clearPipelineOutputs()
             resetLoadingFlags()
@@ -244,9 +245,9 @@ final class GeneratorViewModel {
 
         let colourCount = colourCount
         let difficulty = difficulty
-        let image = artwork.cgImage
-        let artworkIdentifier = artwork.id.uuidString
-        let artworkTitle = Self.artworkTitle(for: artwork)
+        let image = importedImage.cgImage
+        let artworkIdentifier = importedImage.id.uuidString
+        let artworkTitle = Self.artworkTitle(for: importedImage)
         let imageLoadDuration = lastImageLoadDuration
         let profilingEnabled = PipelineProfiling.isEnabled
         let engineVersion = GenerationEngineSelection.activeVersion
