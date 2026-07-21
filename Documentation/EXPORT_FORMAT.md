@@ -1,31 +1,37 @@
 # Jeska Export Format
 
-**Version:** 0.1.0  
+**Version:** 0.2.0  
 **Status:** Draft Specification  
-**Last updated:** 2026-07-16
+**Last updated:** 2026-07-21
 
 ---
 
 ## Table of Contents
 
 1. [Purpose](#purpose)
-2. [Package](#package)
-3. [manifest.json](#manifestjson)
-4. [metadata.json](#metadatajson)
-5. [palette.json](#palettejson)
-6. [geometry.bin](#geometrybin)
-7. [preview.webp](#previewwebp)
-8. [lineart.webp](#lineartwebp)
-9. [Source of Truth](#source-of-truth)
-10. [Save Files](#save-files)
-11. [Versioning](#versioning)
-12. [Compatibility](#compatibility)
+2. [Studio Format vs Published Format](#studio-format-vs-published-format)
+3. [`.artwork` — Studio Working Package](#artwork--studio-working-package)
+4. [`.jeska` — Published Collection Package](#jeska--published-collection-package)
+5. [Top-Level Package Structure](#top-level-package-structure)
+6. [manifest.json](#manifestjson)
+7. [collection.json](#collectionjson)
+8. [Per-Artwork Runtime Files](#per-artwork-runtime-files)
+9. [palette.json](#palettejson)
+10. [geometry.bin](#geometrybin)
+11. [preview.webp](#previewwebp)
+12. [lineart.webp](#lineartwebp)
+13. [Source of Truth](#source-of-truth)
+14. [Read-Only Runtime Contract](#read-only-runtime-contract)
+15. [Responsibilities](#responsibilities)
+16. [Save Files](#save-files)
+17. [Versioning](#versioning)
+18. [Compatibility](#compatibility)
 
 ---
 
 ## Purpose
 
-This document defines the shared contract between **Jeska Studio** and the **Jeska iPad application**.
+This document defines the shared contract between **Jeska Studio** and the **Jeska iPad application** for published packages.
 
 Both applications must follow this specification.
 
@@ -33,26 +39,86 @@ Neither application owns the format.
 
 The format belongs to the **Jeska ecosystem**.
 
-This specification describes the contents and responsibilities of a Jeska artwork package. It does not prescribe implementation details for reading, writing, or rendering packages.
+This specification describes package contents and responsibilities. It does not prescribe implementation details for reading, writing, or rendering packages in either application.
 
 ---
 
-## Package
+## Studio Format vs Published Format
 
-Every exported artwork is a single package using the **`.jeska`** extension.
+Jeska uses two distinct package kinds. They must not be conflated.
 
-A `.jeska` package contains the following files:
+| | **Studio working format** | **Published runtime format** |
+|--|---------------------------|------------------------------|
+| **Extension** | `.artwork` | `.jeska` |
+| **Unit** | One Artwork | One Collection (multiple artworks) |
+| **Audience** | Jeska Studio only | Jeska iPad app (and Studio as producer) |
+| **Mutability** | Editable | Read-only at runtime |
+| **Distributed** | No | Yes |
+| **Purpose** | Reopen, edit, regenerate, assign | Play / paint a published collection |
 
-| File | Role |
+**`.artwork`** is internal Studio persistence. It is never the package the iPad app loads for painting.
+
+**`.jeska`** is the published Collection package. It is the only package format defined here as the shared Studio ↔ Jeska runtime contract.
+
+---
+
+## `.artwork` — Studio Working Package
+
+An **`.artwork`** package is the internal Studio working package for a single Artwork.
+
+### Characteristics
+
+- **Editable** — Studio may rewrite it as the author works.
+- **Not distributed** — It is not shipped to the Jeska iPad app and is not a player package.
+- **Self-contained for editing** — It must contain (or reference within Studio’s storage model) all data required to reopen and continue editing that Artwork.
+
+### Scope of this document
+
+Exact on-disk layout of `.artwork` is owned by Studio persistence architecture and is **out of scope** for the published runtime contract below. This section exists only to define the role of `.artwork` relative to `.jeska`.
+
+Studio Collection membership is stored separately (for example as `.collection` packages with `ArtworkReference` identities only). Collection packages must not duplicate Artwork bytes; they reference `.artwork` packages by identity.
+
+---
+
+## `.jeska` — Published Collection Package
+
+Every **published** Jeska package uses the **`.jeska`** extension.
+
+A `.jeska` package represents a **published Collection**, not a single Artwork.
+
+It is produced by Studio’s publishing path (see [CollectionPublisher](#collectionpublisher)) and consumed by the Jeska iPad application as **read-only runtime data**.
+
+A complete published Collection contains the Collection’s identity and presentation data plus one runtime payload folder per member Artwork.
+
+---
+
+## Top-Level Package Structure
+
+```
+Collection.jeska/
+    manifest.json
+    collection.json
+    artwork/
+        <artwork-id>/
+            geometry.bin
+            palette.json
+            preview.webp
+            lineart.webp
+```
+
+| Path | Role |
 |------|------|
-| `manifest.json` | Package entry point |
-| `metadata.json` | Artwork information |
-| `palette.json` | Colour palette |
-| `geometry.bin` | Authoritative painting data |
-| `preview.webp` | Preview imagery |
-| `lineart.webp` | Lightweight line-art representation |
+| `manifest.json` | Package entry point (format version, package identity, contents index) |
+| `collection.json` | Published Collection metadata and ordered artwork membership |
+| `artwork/<artwork-id>/` | Runtime payload for one member Artwork |
+| `artwork/<artwork-id>/geometry.bin` | Authoritative painting data for that Artwork |
+| `artwork/<artwork-id>/palette.json` | Colour palette for that Artwork |
+| `artwork/<artwork-id>/preview.webp` | Preview imagery for that Artwork |
+| `artwork/<artwork-id>/lineart.webp` | Lightweight line-art for that Artwork |
 
-All of the files listed above are required unless a future format version explicitly states otherwise.
+`<artwork-id>` is a stable Artwork identity string (typically the Artwork UUID) used consistently in `collection.json` membership and on disk.
+
+All files listed above are required for a valid published package unless a future format version explicitly states otherwise. Every Artwork referenced by `collection.json` must have a corresponding `artwork/<artwork-id>/` directory with the four runtime files.
 
 ---
 
@@ -65,35 +131,44 @@ Consumers should begin package inspection here.
 Conceptually, the manifest identifies:
 
 - Format version
-- Package identifier
-- File list of package contents
+- Package identifier (the published Collection’s identity)
+- Declared package kind / role (published Collection)
+- File or directory inventory of package contents
 
 Exact JSON field names and schemas are not defined in this document and may be specified in a future revision of this specification.
 
 ---
 
-## metadata.json
+## collection.json
 
-`metadata.json` describes artwork information for presentation, organisation, and package identity.
+`collection.json` describes the published Collection for presentation and membership.
 
 Conceptual information may include:
 
-- Title
-- Collection
+- Collection title (and optional subtitle / description)
 - Author
-- Difficulty
-- Estimated painting time
-- Region count
-- Colour count
-- Export version
+- Theme / difficulty (if applicable)
+- Ordered list of member Artwork identities and display names
+- Cover Artwork identity
+- Export / publish version metadata
 
-This list is illustrative of the kinds of information metadata may carry. Exact fields and encoding are not defined here.
+`collection.json` must **not** embed Artwork painting data, palettes, or image bytes. Those live under `artwork/<artwork-id>/`.
+
+Exact fields and encoding are not defined here.
+
+---
+
+## Per-Artwork Runtime Files
+
+Each directory under `artwork/<artwork-id>/` is the **runtime unit** for one member Artwork inside the published Collection.
+
+The per-artwork file set is the painting payload previously associated with a single-artwork package, now nested under the Collection package. Binary and image responsibilities are unchanged; only packaging topology changes.
 
 ---
 
 ## palette.json
 
-`palette.json` describes the colour palette associated with the artwork.
+`palette.json` (under `artwork/<artwork-id>/`) describes the colour palette for that Artwork.
 
 Each colour contains conceptual information such as:
 
@@ -107,7 +182,7 @@ This section defines palette responsibilities only. Colour encoding, ordering ru
 
 ## geometry.bin
 
-`geometry.bin` is the **authoritative painting data** for the artwork.
+`geometry.bin` (under `artwork/<artwork-id>/`) is the **authoritative painting data** for that Artwork.
 
 It contains the information required for:
 
@@ -116,15 +191,15 @@ It contains the information required for:
 - Number placement
 - Rendering
 
-Binary layout, encoding, and internal structures are intentionally not defined in this document.
+Binary layout, encoding, and internal structures are intentionally not redefined in this revision. Implementations must continue to treat `geometry.bin` as opaque binary data except where a published format version defines a concrete binary contract.
 
-Implementations must treat `geometry.bin` as opaque binary data except where a published format version defines a concrete binary contract.
+Nesting `geometry.bin` under `artwork/<artwork-id>/` does not change its binary format.
 
 ---
 
 ## preview.webp
 
-`preview.webp` is used for Home, Collection, and artwork previews.
+`preview.webp` (under `artwork/<artwork-id>/`) is used for Home, Collection, and artwork previews.
 
 It is a visual asset only. It is not used as a source of painting geometry or region data.
 
@@ -132,7 +207,7 @@ It is a visual asset only. It is not used as a source of painting geometry or re
 
 ## lineart.webp
 
-`lineart.webp` is used as a lightweight rendered representation of the artwork.
+`lineart.webp` (under `artwork/<artwork-id>/`) is used as a lightweight rendered representation of the Artwork.
 
 It is a visual asset only. It is **not** the source of truth for painting data.
 
@@ -140,11 +215,61 @@ It is a visual asset only. It is **not** the source of truth for painting data.
 
 ## Source of Truth
 
-**`geometry.bin` is the authoritative artwork representation.**
+For each member Artwork, **`geometry.bin` is the authoritative artwork representation.**
 
 Images (`preview.webp`, `lineart.webp`) are visual assets only.
 
 Applications must not derive painting regions, hit-test targets, number placement, or authoritative rendering data from image files when `geometry.bin` is present.
+
+Collection identity and membership are authoritative in `collection.json` (with `manifest.json` as the package entry point). Painting data remains per-Artwork under `artwork/`.
+
+---
+
+## Read-Only Runtime Contract
+
+A `.jeska` package is **read-only runtime data** for the Jeska iPad application.
+
+- The iPad app must not treat `.jeska` as an editable Studio document.
+- The iPad app must not write painting progress, edits, or authoring state back into the `.jeska` package.
+- Republishing is a Studio concern: Studio reads editable Studio packages (`.artwork` / Collection persistence), then produces a new `.jeska` via publishing.
+
+`.jeska` is a distribution and play format, not a working file.
+
+---
+
+## Responsibilities
+
+### Artwork
+
+- Studio domain entity and editable creative unit.
+- Persisted as a Studio **`.artwork`** working package.
+- Holds (or enables reload of) everything needed to reopen and edit.
+- Referenced by Collections by identity only; Artwork bytes are not duplicated into Collection studio packages.
+- Contributes one `artwork/<artwork-id>/` runtime folder when included in a published Collection.
+
+### Collection
+
+- Studio domain grouping of Artworks (ordered membership via references).
+- A complete Collection contains the required number of member Artworks for publish.
+- Studio Collection persistence stores metadata and references — not embedded Artwork assets.
+- Becomes the **root published unit** in a `.jeska` package (`manifest.json` + `collection.json` + `artwork/`).
+
+### CollectionPublisher
+
+- Studio orchestration layer that publishes a Collection.
+- Depends on Studio Collection and Artwork repositories (editable sources).
+- Validates the Collection (for example completeness and resolvable members) before publish.
+- Produces a **`.jeska`** package conforming to this specification.
+- Does not redefine per-Artwork binary formats; it assembles Collection-level packaging around existing runtime payloads.
+- Does not replace Studio `.artwork` persistence.
+
+### Jeska App
+
+- Consumes **`.jeska`** packages as read-only published Collections.
+- Begins inspection at `manifest.json`, reads Collection presentation from `collection.json`, and loads per-Artwork runtime files from `artwork/<artwork-id>/`.
+- Uses `geometry.bin` as authoritative painting data per Artwork.
+- Stores user painting progress outside the `.jeska` package (see [Save Files](#save-files)).
+- Does not open or edit Studio `.artwork` packages as the play format.
 
 ---
 
@@ -160,9 +285,11 @@ This document does not define the save format.
 
 ## Versioning
 
-The package format is versioned.
+The published package format is versioned.
 
 The format version is expressed through the package (via the manifest and related metadata concepts described above).
+
+**Version 0.2.0** redesigns `.jeska` as a Collection package (nested per-Artwork runtime files). Earlier draft **0.1.0** described a flat single-Artwork `.jeska` layout. Consumers must not assume 0.1.0 and 0.2.0 packages are interchangeable.
 
 Future versions must remain backwards compatible where practical.
 
@@ -174,10 +301,11 @@ When a breaking change is unavoidable, a new format version must be introduced a
 
 Both Jeska Studio and Jeska must follow this specification exactly.
 
-This document is the shared contract between both applications.
+This document is the shared contract between both applications for **published** packages.
 
-- Jeska Studio produces packages that conform to this specification.
-- Jeska consumes packages that conform to this specification.
+- Jeska Studio produces `.jeska` packages that conform to this specification.
+- Jeska consumes `.jeska` packages that conform to this specification.
 - Neither application may unilaterally extend, rename, or reinterpret required package contents without updating this shared contract.
+- Studio `.artwork` (and related Studio-only persistence) is not part of the iPad runtime contract and must not be required by Jeska to play a Collection.
 
 Unknown or unsupported format versions should be rejected safely rather than partially interpreted.
