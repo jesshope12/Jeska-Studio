@@ -11,6 +11,8 @@ import Foundation
 ///
 /// Owns path policy only (root directory and per-collection URLs). Does not
 /// read or write package contents.
+///
+/// Package path: `<root>/<collectionID>.collection/` (directory package).
 protocol CollectionStorageLocation {
     /// Directory that contains `.collection` packages.
     var rootURL: URL { get }

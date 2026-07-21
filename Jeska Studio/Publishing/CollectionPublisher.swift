@@ -55,7 +55,7 @@ struct CollectionPublisher {
 
 private extension CollectionPublisher {
     func loadCollection(id: UUID) throws -> Collection {
-        guard let collection = collectionRepository.fetch(id: id) else {
+        guard let collection = try collectionRepository.fetch(id: id) else {
             throw CollectionPublisherError.collectionNotFound(id)
         }
         return collection

@@ -9,14 +9,16 @@ import Foundation
 
 /// In-memory representation of a Studio `.collection` package.
 ///
-/// A `.collection` package stores collection metadata and `ArtworkReference`
-/// membership only. It does not embed Artwork entities or assets — those live
-/// in separate `.artwork` packages and are resolved by identity.
+/// On-disk layout:
+/// ```
+/// <collectionID>.collection/
+///   package.json
+/// ```
 ///
-/// Sprint B2.2 defines the container and responsibilities only. Concrete file
-/// layout and serialization arrive in a later sprint.
-struct CollectionPackage: Equatable {
-    /// Package format version for future on-disk compatibility.
+/// `package.json` encodes `formatVersion` and the domain `Collection`
+/// (metadata + `ArtworkReference` membership only — no Artwork duplication).
+struct CollectionPackage: Codable, Equatable {
+    /// Package format version for on-disk compatibility.
     var formatVersion: String
     /// Domain collection carried by this package (references only).
     var collection: Collection
@@ -31,4 +33,7 @@ struct CollectionPackage: Equatable {
 
     /// Format version written by the current Studio persistence architecture.
     static let currentFormatVersion = "0.1.0"
+
+    /// JSON file name inside a `.collection` package directory.
+    static let packageJSONFileName = "package.json"
 }

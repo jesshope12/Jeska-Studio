@@ -14,9 +14,9 @@ import Foundation
 /// protocol using `.collection` packages. Domain and UI depend only on the
 /// contract — not on package layout, readers, or writers.
 protocol CollectionRepository {
-    func fetchAll() -> [Collection]
-    func fetch(id: UUID) -> Collection?
-    func create(_ collection: Collection)
-    func update(_ collection: Collection)
-    func delete(id: UUID)
+    func fetchAll() throws -> [Collection]
+    func fetch(id: UUID) throws -> Collection?
+    func create(_ collection: Collection) throws
+    func update(_ collection: Collection) throws
+    func delete(id: UUID) throws
 }
