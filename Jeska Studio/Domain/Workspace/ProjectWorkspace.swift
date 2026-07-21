@@ -9,17 +9,21 @@ import Foundation
 
 /// Container for the current editing session.
 ///
-/// Holds the active Project identity alongside session pixel data.
-/// Generation state, undo, and persistence are intentionally out of scope.
+/// Holds the active Project identity alongside session pixel data and
+/// generation settings. Pipeline outputs, undo, and persistence remain
+/// outside this type for now.
 struct ProjectWorkspace {
     var project: Project?
     var importedImage: ImportedImage?
+    var generationSettings: GenerationSettings
 
     init(
         project: Project? = nil,
-        importedImage: ImportedImage? = nil
+        importedImage: ImportedImage? = nil,
+        generationSettings: GenerationSettings = GenerationSettings()
     ) {
         self.project = project
         self.importedImage = importedImage
+        self.generationSettings = generationSettings
     }
 }
