@@ -16,8 +16,8 @@ import Observation
 @Observable
 @MainActor
 final class GeneratorViewModel {
-    /// Current editing session — Project identity plus session pixel data.
-    private(set) var workspace = ProjectWorkspace()
+    /// Current editing session — Artwork identity plus session pixel data.
+    private(set) var workspace = ArtworkWorkspace()
     private(set) var quantisationResult: ColourQuantisationResult?
     /// Immutable Engine 2 output (pre-optimisation).
     private(set) var segmentationResult: SmartSegmentationResult?
@@ -157,8 +157,8 @@ final class GeneratorViewModel {
                 lastImageLoadDuration = nil
             }
 
-            workspace = ProjectWorkspace(
-                project: Self.makeProject(from: imported),
+            workspace = ArtworkWorkspace(
+                artwork: Self.makeArtwork(from: imported),
                 importedImage: imported,
                 generationSettings: workspace.generationSettings
             )
@@ -883,13 +883,13 @@ final class GeneratorViewModel {
         return artwork.id.uuidString
     }
 
-    /// Builds a domain Project whose identity matches the session ImportedImage.
-    private nonisolated static func makeProject(from imported: ImportedImage) -> Project {
+    /// Builds a domain Artwork whose identity matches the session ImportedImage.
+    private nonisolated static func makeArtwork(from imported: ImportedImage) -> Artwork {
         let originalFilename = imported.sourceURL?.lastPathComponent
-        return Project(
+        return Artwork(
             id: imported.id,
             name: artworkTitle(for: imported),
-            asset: ProjectAsset(
+            asset: ArtworkAsset(
                 originalFilename: originalFilename,
                 sourceImageIdentifier: imported.id
             )

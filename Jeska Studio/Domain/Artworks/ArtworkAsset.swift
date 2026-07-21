@@ -1,5 +1,5 @@
 //
-//  ProjectAsset.swift
+//  ArtworkAsset.swift
 //  Jeska Studio
 //
 //  Created by Jessica Hope on 20/07/2026.
@@ -11,7 +11,7 @@ import Foundation
 ///
 /// Stores identity and filename only. Image bytes, URLs, and file paths belong
 /// to infrastructure services — not this model.
-struct ProjectAsset: Codable, Hashable {
+struct ArtworkAsset: Codable, Hashable {
     var originalFilename: String?
     var sourceImageIdentifier: UUID?
 

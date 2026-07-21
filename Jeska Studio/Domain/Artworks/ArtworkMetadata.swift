@@ -1,5 +1,5 @@
 //
-//  ProjectMetadata.swift
+//  ArtworkMetadata.swift
 //  Jeska Studio
 //
 //  Created by Jessica Hope on 20/07/2026.
@@ -7,8 +7,8 @@
 
 import Foundation
 
-/// Descriptive metadata attached to a project.
-struct ProjectMetadata: Codable, Hashable {
+/// Descriptive metadata attached to an artwork.
+struct ArtworkMetadata: Codable, Hashable {
     var author: String?
     var notes: String?
     var tags: [String]

@@ -1,5 +1,5 @@
 //
-//  Project.swift
+//  Artwork.swift
 //  Jeska Studio
 //
 //  Created by Jessica Hope on 20/07/2026.
@@ -9,24 +9,24 @@ import Foundation
 
 /// The primary editable artwork entity in Jeska Studio.
 ///
-/// Projects are the source of truth for artwork. Collections reference projects
-/// by `id` only. This type must remain free of generation, export, rendering,
-/// and UI concerns.
-struct Project: Codable, Hashable, Identifiable {
+/// Artworks are the source of truth for artwork content. Collections reference
+/// artworks by `id` only. This type must remain free of generation, export,
+/// rendering, and UI concerns.
+struct Artwork: Codable, Hashable, Identifiable {
     let id: UUID
     var name: String
     var createdDate: Date
     var modifiedDate: Date
-    var asset: ProjectAsset?
-    var metadata: ProjectMetadata
+    var asset: ArtworkAsset?
+    var metadata: ArtworkMetadata
 
     init(
         id: UUID = UUID(),
         name: String,
         createdDate: Date = Date(),
         modifiedDate: Date = Date(),
-        asset: ProjectAsset? = nil,
-        metadata: ProjectMetadata = ProjectMetadata()
+        asset: ArtworkAsset? = nil,
+        metadata: ArtworkMetadata = ArtworkMetadata()
     ) {
         self.id = id
         self.name = name
