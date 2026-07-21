@@ -80,7 +80,7 @@ private extension CollectionPublisher {
         artworkIDs.reserveCapacity(orderedReferences.count)
 
         for reference in orderedReferences {
-            guard artworkRepository.fetch(id: reference.artworkID) != nil else {
+            guard try artworkRepository.fetch(id: reference.artworkID) != nil else {
                 throw CollectionPublisherError.artworkMissing(reference.artworkID)
             }
             artworkIDs.append(reference.artworkID)

@@ -11,6 +11,8 @@ import Foundation
 ///
 /// Owns path policy only (root directory and per-artwork URLs). Does not read
 /// or write package contents.
+///
+/// Package path: `<root>/<artworkID>.artwork/` (directory package).
 protocol ArtworkStorageLocation {
     /// Directory that contains `.artwork` packages.
     var rootURL: URL { get }

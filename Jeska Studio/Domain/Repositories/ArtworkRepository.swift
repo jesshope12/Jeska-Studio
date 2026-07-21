@@ -14,9 +14,9 @@ import Foundation
 /// protocol using `.artwork` packages. Domain and UI depend only on the
 /// contract — not on package layout, readers, or writers.
 protocol ArtworkRepository {
-    func fetchAll() -> [Artwork]
-    func fetch(id: UUID) -> Artwork?
-    func create(_ artwork: Artwork)
-    func update(_ artwork: Artwork)
-    func delete(id: UUID)
+    func fetchAll() throws -> [Artwork]
+    func fetch(id: UUID) throws -> Artwork?
+    func create(_ artwork: Artwork) throws
+    func update(_ artwork: Artwork) throws
+    func delete(id: UUID) throws
 }

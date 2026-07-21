@@ -15,9 +15,47 @@ protocol ArtworkPackageWriter {
     func write(_ package: ArtworkPackage, to url: URL) throws
 }
 
-/// Architecture placeholder. Serialization is intentionally unimplemented.
-struct UnimplementedArtworkPackageWriter: ArtworkPackageWriter {
+/// Writes `<artworkID>.artwork/package.json` using JSON serialization.
+struct FileArtworkPackageWriter: ArtworkPackageWriter {
     func write(_ package: ArtworkPackage, to url: URL) throws {
-        throw ArtworkPersistenceError.notImplemented
+        try validatePackageURL(url)
+        try preparePackageDirectory(at: url)
+
+        let data = try ArtworkPackageJSONCoding.encode(package)
+        let fileURL = url.appendingPathComponent(
+            ArtworkPackage.packageJSONFileName,
+            isDirectory: false
+        )
+        do {
+            try data.write(to: fileURL, options: .atomic)
+        } catch {
+            throw ArtworkPersistenceError.writeFailed(fileURL)
+        }
+    }
+
+    private func validatePackageURL(_ packageURL: URL) throws {
+        let pathExtension = packageURL.pathExtension.lowercased()
+        guard pathExtension == "artwork",
+              !packageURL.lastPathComponent.isEmpty,
+              packageURL.lastPathComponent != ".artwork"
+        else {
+            throw ArtworkPersistenceError.invalidPackageURL(packageURL)
+        }
+    }
+
+    private func preparePackageDirectory(at packageURL: URL) throws {
+        let fileManager = FileManager.default
+        do {
+            if fileManager.fileExists(atPath: packageURL.path) {
+                try fileManager.removeItem(at: packageURL)
+            }
+            try fileManager.createDirectory(
+                at: packageURL,
+                withIntermediateDirectories: true,
+                attributes: nil
+            )
+        } catch {
+            throw ArtworkPersistenceError.writeFailed(packageURL)
+        }
     }
 }
