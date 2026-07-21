@@ -19,6 +19,7 @@ struct Artwork: Codable, Hashable, Identifiable {
     var modifiedDate: Date
     var asset: ArtworkAsset?
     var metadata: ArtworkMetadata
+    var status: ArtworkStatus
 
     init(
         id: UUID = UUID(),
@@ -26,7 +27,8 @@ struct Artwork: Codable, Hashable, Identifiable {
         createdDate: Date = Date(),
         modifiedDate: Date = Date(),
         asset: ArtworkAsset? = nil,
-        metadata: ArtworkMetadata = ArtworkMetadata()
+        metadata: ArtworkMetadata = ArtworkMetadata(),
+        status: ArtworkStatus = .draft
     ) {
         self.id = id
         self.name = name
@@ -34,5 +36,6 @@ struct Artwork: Codable, Hashable, Identifiable {
         self.modifiedDate = modifiedDate
         self.asset = asset
         self.metadata = metadata
+        self.status = status
     }
 }
