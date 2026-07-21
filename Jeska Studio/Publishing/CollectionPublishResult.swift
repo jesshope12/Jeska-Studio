@@ -8,17 +8,17 @@
 import Foundation
 
 /// Outcome of a successful Collection publish.
-///
-/// Sprint B2.3 defines the result shape only. A future sprint will attach the
-/// written `.jeska` package URL once serialization exists.
 struct CollectionPublishResult: Equatable, Sendable {
     /// Identity of the published collection.
     let collectionID: UUID
     /// Artwork identities included in the publish, in plan order.
     let publishedArtworkIDs: [UUID]
+    /// Location of the written `.jeska` package directory.
+    let packageURL: URL
 
-    init(collectionID: UUID, publishedArtworkIDs: [UUID]) {
+    init(collectionID: UUID, publishedArtworkIDs: [UUID], packageURL: URL) {
         self.collectionID = collectionID
         self.publishedArtworkIDs = publishedArtworkIDs
+        self.packageURL = packageURL
     }
 }

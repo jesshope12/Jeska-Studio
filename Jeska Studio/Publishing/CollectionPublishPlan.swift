@@ -9,17 +9,20 @@ import Foundation
 
 /// Validated orchestration plan for publishing a Collection.
 ///
-/// Produced after repository lookups and completeness checks succeed.
-/// Describes *what* will be published; it does not serialize packages or
-/// write `.jeska` output.
+/// Produced after repository lookups and validation succeed.
+/// Describes *what* will be published; writing the `.jeska` package is separate.
 struct CollectionPublishPlan: Equatable {
     /// The collection approved for publish.
     let collection: Collection
-    /// Member artwork identities in collection sort order.
-    let artworkIDs: [UUID]
+    /// Member artworks in collection sort order.
+    let artworks: [Artwork]
 
-    init(collection: Collection, artworkIDs: [UUID]) {
+    var artworkIDs: [UUID] {
+        artworks.map(\.id)
+    }
+
+    init(collection: Collection, artworks: [Artwork]) {
         self.collection = collection
-        self.artworkIDs = artworkIDs
+        self.artworks = artworks
     }
 }
