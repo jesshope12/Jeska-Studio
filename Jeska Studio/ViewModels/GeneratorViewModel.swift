@@ -73,9 +73,13 @@ final class GeneratorViewModel {
         }
     }
 
-    /// Controls optimisation / placement behaviour via the Difficulty Engine.
-    var difficulty: Difficulty = .classic {
-        didSet {
+    /// Difficulty for the active session — stored on `workspace.generationSettings`.
+    var difficulty: Difficulty {
+        get { workspace.generationSettings.difficulty }
+        set {
+            var next = workspace
+            next.generationSettings.difficulty = newValue
+            workspace = next
             scheduleQuantisation()
         }
     }
@@ -155,7 +159,8 @@ final class GeneratorViewModel {
 
             workspace = ProjectWorkspace(
                 project: Self.makeProject(from: imported),
-                importedImage: imported
+                importedImage: imported,
+                generationSettings: workspace.generationSettings
             )
 
             #if DEBUG
@@ -244,7 +249,7 @@ final class GeneratorViewModel {
         }
 
         let colourCount = colourCount
-        let difficulty = difficulty
+        let difficulty = workspace.generationSettings.difficulty
         let image = importedImage.cgImage
         let artworkIdentifier = importedImage.id.uuidString
         let artworkTitle = Self.artworkTitle(for: importedImage)
