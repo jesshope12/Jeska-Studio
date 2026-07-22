@@ -14,7 +14,9 @@ struct ArtworkCardView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
-            previewPlaceholder
+            ArtworkThumbnailView(artworkID: artwork.id)
+                .aspectRatio(4 / 3, contentMode: .fit)
+                .accessibilityHidden(true)
 
             Text(artwork.name)
                 .font(Typography.sectionTitle)
@@ -42,19 +44,6 @@ struct ArtworkCardView: View {
                 )
         }
         .contentShape(RoundedRectangle(cornerRadius: Theme.CornerRadius.panel))
-    }
-
-    private var previewPlaceholder: some View {
-        ZStack {
-            RoundedRectangle(cornerRadius: Theme.CornerRadius.md)
-                .fill(Theme.Colors.placeholderFill)
-
-            Image(systemName: "photo")
-                .font(.system(size: 28, weight: .light))
-                .foregroundStyle(Theme.Colors.subtleText)
-        }
-        .aspectRatio(4 / 3, contentMode: .fit)
-        .accessibilityHidden(true)
     }
 
     private var statusLabel: String {

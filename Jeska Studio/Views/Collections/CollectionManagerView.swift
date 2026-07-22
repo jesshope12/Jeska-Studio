@@ -209,12 +209,21 @@ struct CollectionManagerView: View {
 
     private func collectionBrowserCard(_ collection: Collection) -> some View {
         VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
-            ZStack {
-                RoundedRectangle(cornerRadius: Theme.CornerRadius.md)
-                    .fill(Theme.Colors.placeholderFill)
-                Image(systemName: "rectangle.stack")
-                    .font(.system(size: 28, weight: .light))
-                    .foregroundStyle(Theme.Colors.subtleText)
+            Group {
+                if let artworkID = collection.coverArtworkID
+                    ?? collection.artworkReferences.first?.artworkID
+                {
+                    ArtworkThumbnailView(artworkID: artworkID)
+                } else {
+                    ZStack {
+                        RoundedRectangle(cornerRadius: Theme.CornerRadius.md)
+                            .fill(Theme.Colors.placeholderFill)
+                        Image(systemName: "rectangle.stack")
+                            .font(.system(size: 28, weight: .light))
+                            .foregroundStyle(Theme.Colors.subtleText)
+                    }
+                    .clipShape(RoundedRectangle(cornerRadius: Theme.CornerRadius.md))
+                }
             }
             .aspectRatio(4 / 3, contentMode: .fit)
 
@@ -266,15 +275,12 @@ struct CollectionManagerView: View {
 
     private var overviewHeader: some View {
         HStack(alignment: .top, spacing: Theme.Spacing.md) {
-            ZStack {
-                RoundedRectangle(cornerRadius: Theme.CornerRadius.md)
-                    .fill(Theme.Colors.placeholderFill)
-                    .frame(width: 120, height: 90)
-
-                Image(systemName: "photo")
-                    .font(.system(size: 28, weight: .light))
-                    .foregroundStyle(Theme.Colors.subtleText)
-            }
+            ArtworkThumbnailView(
+                artworkID: viewModel.coverArtwork?.id,
+                maxPixelSize: .compact,
+                placeholderSymbolSize: 28
+            )
+            .frame(width: 120, height: 90)
 
             VStack(alignment: .leading, spacing: Theme.Spacing.xs) {
                 Text(viewModel.selectedCollection?.title ?? "")

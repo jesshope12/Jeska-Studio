@@ -97,15 +97,14 @@ struct ArtworkInspectorView: View {
 
     private var previewSection: some View {
         ArtworkInspectorSection("Preview") {
-            ZStack {
-                RoundedRectangle(cornerRadius: Theme.CornerRadius.md)
-                    .fill(Theme.Colors.placeholderFill)
-
-                Image(systemName: "photo")
-                    .font(.system(size: 40, weight: .light))
-                    .foregroundStyle(Theme.Colors.subtleText)
-            }
+            ArtworkThumbnailView(
+                artworkID: viewModel.artwork?.id,
+                maxPixelSize: .detail,
+                contentMode: .fit,
+                placeholderSymbolSize: 40
+            )
             .aspectRatio(4 / 3, contentMode: .fit)
+            .frame(maxWidth: .infinity)
             .accessibilityHidden(true)
 
             TextField("Title", text: $viewModel.editingTitle)

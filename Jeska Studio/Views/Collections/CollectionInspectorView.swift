@@ -67,13 +67,12 @@ struct CollectionInspectorView: View {
         ArtworkInspectorSection("Cover") {
             if let coverArtwork {
                 HStack(spacing: Theme.Spacing.sm) {
-                    RoundedRectangle(cornerRadius: Theme.CornerRadius.sm)
-                        .fill(Theme.Colors.placeholderFill)
-                        .frame(width: 56, height: 42)
-                        .overlay {
-                            Image(systemName: "photo")
-                                .foregroundStyle(Theme.Colors.subtleText)
-                        }
+                    ArtworkThumbnailView(
+                        artworkID: coverArtwork.id,
+                        cornerRadius: Theme.CornerRadius.sm,
+                        placeholderSymbolSize: 16
+                    )
+                    .frame(width: 56, height: 42)
 
                     Text(coverArtwork.name)
                         .font(Typography.body)

@@ -82,30 +82,23 @@ struct CollectionArtworkSlotView: View {
 
     private var filledSlot: some View {
         VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
-            ZStack {
-                RoundedRectangle(cornerRadius: Theme.CornerRadius.md)
-                    .fill(Theme.Colors.placeholderFill)
-
-                Image(systemName: "photo")
-                    .font(.system(size: 28, weight: .light))
-                    .foregroundStyle(Theme.Colors.subtleText)
-            }
-            .aspectRatio(4 / 3, contentMode: .fit)
-            .overlay(alignment: .topLeading) {
-                positionBadge
-                    .padding(Theme.Spacing.xs)
-            }
-            .overlay(alignment: .topTrailing) {
-                if isCover {
-                    Text("Cover")
-                        .font(Typography.captionMedium)
-                        .padding(.horizontal, Theme.Spacing.xs)
-                        .padding(.vertical, 2)
-                        .background(.ultraThinMaterial)
-                        .clipShape(RoundedRectangle(cornerRadius: Theme.CornerRadius.sm))
+            ArtworkThumbnailView(artworkID: slot.artworkID)
+                .aspectRatio(4 / 3, contentMode: .fit)
+                .overlay(alignment: .topLeading) {
+                    positionBadge
                         .padding(Theme.Spacing.xs)
                 }
-            }
+                .overlay(alignment: .topTrailing) {
+                    if isCover {
+                        Text("Cover")
+                            .font(Typography.captionMedium)
+                            .padding(.horizontal, Theme.Spacing.xs)
+                            .padding(.vertical, 2)
+                            .background(.ultraThinMaterial)
+                            .clipShape(RoundedRectangle(cornerRadius: Theme.CornerRadius.sm))
+                            .padding(Theme.Spacing.xs)
+                    }
+                }
 
             Text(slot.artwork?.name ?? slot.reference?.displayName ?? "Artwork")
                 .font(Typography.sectionTitle)
