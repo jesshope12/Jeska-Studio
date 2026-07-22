@@ -33,6 +33,9 @@ final class GeneratorViewModel {
     private(set) var exportResult: ExportResult?
     /// Paint-by-number preview rendered from the export package.
     private(set) var paintByNumberPreviewImage: CGImage?
+    /// Set when generation finishes and the `.artwork` package has been persisted.
+    /// The generator UI observes this to dismiss and return to the library.
+    private(set) var completedGenerationArtwork: Artwork?
     /// Read-only region quality analysis for the last successful generation.
     private(set) var regionQualityReport: RegionQualityReport?
     /// Wall-clock duration of the last successful full pipeline run, in seconds.
@@ -111,7 +114,6 @@ final class GeneratorViewModel {
     private let numberPlacementEngine = NumberPlacementEngine()
     private let paletteAssignmentEngine = PaletteAssignmentEngine()
     private let exportEngine = ExportEngine()
-    private let jeskaPackageExporter = JeskaPackageExporter()
     private let artworkRepository: any ArtworkRepository
     private var quantisationTask: Task<Void, Never>?
 
@@ -178,6 +180,11 @@ final class GeneratorViewModel {
         }
         workspace.artwork = artwork
         return artwork
+    }
+
+    /// Clears the completion signal after the host UI has dismissed the generator.
+    func acknowledgeGenerationCompletion() {
+        completedGenerationArtwork = nil
     }
 
     func importArtwork(from url: URL) {
@@ -267,6 +274,7 @@ final class GeneratorViewModel {
         paletteAssignmentResult = nil
         exportResult = nil
         paintByNumberPreviewImage = nil
+        completedGenerationArtwork = nil
         regionQualityReport = nil
         lastGenerationDuration = nil
         generationDiagnostics = nil
@@ -307,7 +315,6 @@ final class GeneratorViewModel {
         let placementEngine = numberPlacementEngine
         let paletteEngine = paletteAssignmentEngine
         let exportEngine = exportEngine
-        let jeskaPackageExporter = jeskaPackageExporter
 
         quantisationTask = Task {
             isQuantising = true
@@ -357,8 +364,7 @@ final class GeneratorViewModel {
                         v2Pipeline: v2Pipeline,
                         placementEngine: placementEngine,
                         paletteEngine: paletteEngine,
-                        exportEngine: exportEngine,
-                        jeskaPackageExporter: jeskaPackageExporter
+                        exportEngine: exportEngine
                     )
                     resetLoadingFlags()
                     return
@@ -477,18 +483,8 @@ final class GeneratorViewModel {
 
                 guard !Task.isCancelled else { return }
 
-                let packagedExport = try await Self.writeJeskaPackageIfUserConfirms(
+                try await persistGeneratedArtworkPackage(
                     export: export,
-                    previewImage: previewImage,
-                    artworkTitle: artworkTitle,
-                    artworkIdentifier: artworkIdentifier,
-                    exporter: jeskaPackageExporter
-                )
-
-                guard !Task.isCancelled else { return }
-
-                try await persistRuntimeAssetsAfterGeneration(
-                    export: packagedExport,
                     previewImage: previewImage,
                     artworkTitle: artworkTitle
                 )
@@ -515,7 +511,7 @@ final class GeneratorViewModel {
                 // Compare sum against load + pipeline wall-clock (same scope).
                 let wallClockTotalSeconds = loadSeconds + pipelineWallSeconds
 
-                exportResult = packagedExport
+                exportResult = export
                 paintByNumberPreviewImage = previewImage
                 lastGenerationDuration = sumOfStages
 
@@ -713,8 +709,7 @@ final class GeneratorViewModel {
         v2Pipeline: PlaceholderGenerationV2Pipeline,
         placementEngine: NumberPlacementEngine,
         paletteEngine: PaletteAssignmentEngine,
-        exportEngine: ExportEngine,
-        jeskaPackageExporter: JeskaPackageExporter
+        exportEngine: ExportEngine
     ) async throws {
         isSegmenting = true
         isOptimising = false
@@ -804,23 +799,8 @@ final class GeneratorViewModel {
 
         guard !Task.isCancelled else { return }
 
-        let packagedExport = try await Self.writeJeskaPackageIfUserConfirms(
+        try await persistGeneratedArtworkPackage(
             export: export,
-            previewImage: previewImage,
-            artworkTitle: artworkTitle,
-            artworkIdentifier: artworkIdentifier,
-            exporter: jeskaPackageExporter
-        )
-        if packagedExport.jeskaPackageWriteResult != nil {
-            print("[GenerationV2] Jeska package export complete")
-        } else {
-            print("[GenerationV2] Jeska package export skipped (save panel cancelled)")
-        }
-
-        guard !Task.isCancelled else { return }
-
-        try await persistRuntimeAssetsAfterGeneration(
-            export: packagedExport,
             previewImage: previewImage,
             artworkTitle: artworkTitle
         )
@@ -838,7 +818,7 @@ final class GeneratorViewModel {
             + exportMeasured.seconds
             + previewMeasured.seconds
 
-        exportResult = packagedExport
+        exportResult = export
         paintByNumberPreviewImage = previewImage
         lastGenerationDuration = sumOfStages
         regionQualityReport = try? RegionQualityAnalyzer.analyze(
@@ -879,71 +859,19 @@ final class GeneratorViewModel {
 
     }
 
-    /// Presents `NSSavePanel`, then writes the `.jeska` package to the chosen URL.
+    /// Persists the generated artwork through `ArtworkRepository`.
     ///
-    /// Cancelling the save dialog leaves Stage 10 JSON export intact and skips
-    /// package writing. Write failures still surface as thrown errors.
-    @MainActor
-    private static func writeJeskaPackageIfUserConfirms(
-        export: ExportResult,
-        previewImage: CGImage,
-        artworkTitle: String,
-        artworkIdentifier: String,
-        exporter: JeskaPackageExporter
-    ) async throws -> ExportResult {
-        guard let packageURL = JeskaPackageSavePanel.present(
-            defaultArtworkIdentifier: artworkIdentifier
-        ) else {
-            return export
-        }
-
-        return try await PipelineProfiler.measureDetached {
-            try writeJeskaPackage(
-                export: export,
-                previewImage: previewImage,
-                artworkTitle: artworkTitle,
-                packageURL: packageURL,
-                exporter: exporter
-            )
-        }.value
-    }
-
-    /// Builds line art, writes the `.jeska` package to `packageURL`, attaches the result.
-    private nonisolated static func writeJeskaPackage(
-        export: ExportResult,
-        previewImage: CGImage,
-        artworkTitle: String,
-        packageURL: URL,
-        exporter: JeskaPackageExporter
-    ) throws -> ExportResult {
-        let lineArtImage = try PaintByNumberPreviewRenderer.renderLineArt(
-            package: export.package,
-            labelMap: export.paletteAssignment.labelMap
-        )
-        let writeResult = try exporter.export(
-            exportResult: export,
-            previewImage: previewImage,
-            lineArtImage: lineArtImage,
-            artworkTitle: artworkTitle,
-            to: packageURL
-        )
-        return export.attaching(jeskaPackageWriteResult: writeResult)
-    }
-
-    /// Persists encoded painting assets into the Studio `.artwork` package.
-    ///
-    /// Skips gracefully when there is no session artwork or the package is not
-    /// on disk yet (standalone generator import). Save & Close never regenerates
-    /// these bytes — they are written once here after successful generation.
-    private func persistRuntimeAssetsAfterGeneration(
+    /// Creates a new `.artwork` package when needed, otherwise updates the
+    /// existing one, then writes runtime painting assets. Never produces a
+    /// standalone `.jeska` package — Collection Publish is the only `.jeska` path.
+    private func persistGeneratedArtworkPackage(
         export: ExportResult,
         previewImage: CGImage,
         artworkTitle: String
     ) async throws {
-        guard let artworkID = workspace.artwork?.id else { return }
-        guard (try? artworkRepository.fetch(id: artworkID)) != nil else {
+        guard let artwork = markArtworkGenerated() else {
             #if DEBUG
-            print("[RuntimeAssets] Skipping persist — no .artwork package for \(artworkID)")
+            print("[ArtworkPersist] Skipping — no session artwork")
             #endif
             return
         }
@@ -956,13 +884,23 @@ final class GeneratorViewModel {
             )
         }.value
 
-        try artworkRepository.saveRuntimeAssets(assets, for: artworkID)
-        Task {
-            await ThumbnailProvider.shared.invalidate(artworkID: artworkID)
+        if try artworkRepository.fetch(id: artwork.id) != nil {
+            try artworkRepository.update(artwork)
+        } else if let sourceURL = workspace.importedImage?.sourceURL {
+            try artworkRepository.create(artwork, copyingSourceImageFrom: sourceURL)
+        } else {
+            try artworkRepository.create(artwork)
         }
 
+        try artworkRepository.saveRuntimeAssets(assets, for: artwork.id)
+        Task {
+            await ThumbnailProvider.shared.invalidate(artworkID: artwork.id)
+        }
+
+        completedGenerationArtwork = artwork
+
         #if DEBUG
-        print("[RuntimeAssets] Persisted painting assets for \(artworkID)")
+        print("[ArtworkPersist] Saved generated artwork \(artwork.id)")
         #endif
     }
 

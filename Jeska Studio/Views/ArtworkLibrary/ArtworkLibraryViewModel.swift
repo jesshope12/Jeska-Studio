@@ -34,6 +34,8 @@ final class ArtworkLibraryViewModel {
     var searchText = ""
     var isShowingImporter = false
     var generatorSession: ArtworkGeneratorSession?
+    /// Lightweight status after a successful generation return.
+    var successMessage: String?
 
     private let repository: any ArtworkRepository
     private let imageImportService = ImageImportService()
@@ -83,6 +85,10 @@ final class ArtworkLibraryViewModel {
 
     func dismissActionError() {
         actionErrorMessage = nil
+    }
+
+    func dismissSuccessMessage() {
+        successMessage = nil
     }
 
     // MARK: - Import
@@ -160,18 +166,16 @@ final class ArtworkLibraryViewModel {
         }
     }
 
-    /// Persists a generated artwork and refreshes the library.
+    /// Closes the generator after a successful save and selects the artwork.
+    ///
+    /// The `.artwork` package (including runtime assets) is already persisted by
+    /// `GeneratorViewModel` before this is called.
     func completeGeneration(with artwork: Artwork) {
         actionErrorMessage = nil
-
-        do {
-            try repository.update(artwork)
-            generatorSession = nil
-            loadArtworks()
-            selectedArtwork = artworks.first(where: { $0.id == artwork.id }) ?? artwork
-        } catch {
-            actionErrorMessage = error.localizedDescription
-        }
+        generatorSession = nil
+        loadArtworks()
+        selectedArtwork = artworks.first(where: { $0.id == artwork.id }) ?? artwork
+        successMessage = "“\(artwork.name)” is ready in the library."
     }
 
     func dismissGenerator() {

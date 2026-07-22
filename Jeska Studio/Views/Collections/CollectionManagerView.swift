@@ -88,7 +88,7 @@ struct CollectionManagerView: View {
         .sheet(item: $viewModel.generatorSession) { session in
             GeneratorWorkspace(
                 session: session,
-                onSaveAndClose: { artwork in
+                onGenerationCompleted: { artwork in
                     viewModel.completeArtworkWorkspace(with: artwork)
                 },
                 onCancel: {

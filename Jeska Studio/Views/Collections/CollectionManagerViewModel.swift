@@ -448,16 +448,11 @@ final class CollectionManagerViewModel {
 
     func completeArtworkWorkspace(with artwork: Artwork) {
         actionErrorMessage = nil
-
-        do {
-            try artworkRepository.update(artwork)
-            generatorSession = nil
-            loadCollections()
-            if let selectedCollectionID {
-                selectCollection(collections.first { $0.id == selectedCollectionID })
-            }
-        } catch {
-            actionErrorMessage = error.localizedDescription
+        // Artwork package already persisted by GeneratorViewModel.
+        generatorSession = nil
+        loadCollections()
+        if let selectedCollectionID {
+            selectCollection(collections.first { $0.id == selectedCollectionID })
         }
     }
 

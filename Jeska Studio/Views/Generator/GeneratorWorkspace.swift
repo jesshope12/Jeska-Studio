@@ -9,10 +9,16 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 /// The primary generator workspace for Jeska Studio.
+///
+/// When opened from the Artwork Library or Collection Manager, generation
+/// persists the `.artwork` package through `ArtworkRepository` and returns
+/// via `onGenerationCompleted`. Standalone `.jeska` export is not available —
+/// only Collection Publish produces `.jeska` packages.
 struct GeneratorWorkspace: View {
-    /// Optional library session — seeds an existing artwork and enables Save & Close.
+    /// Optional library session — seeds an existing artwork for generation.
     let session: ArtworkGeneratorSession?
-    let onSaveAndClose: ((Artwork) -> Void)?
+    /// Called after successful generation once the `.artwork` package is saved.
+    let onGenerationCompleted: ((Artwork) -> Void)?
     let onCancel: (() -> Void)?
 
     @State private var viewModel = GeneratorViewModel()
@@ -26,11 +32,11 @@ struct GeneratorWorkspace: View {
 
     init(
         session: ArtworkGeneratorSession? = nil,
-        onSaveAndClose: ((Artwork) -> Void)? = nil,
+        onGenerationCompleted: ((Artwork) -> Void)? = nil,
         onCancel: (() -> Void)? = nil
     ) {
         self.session = session
-        self.onSaveAndClose = onSaveAndClose
+        self.onGenerationCompleted = onGenerationCompleted
         self.onCancel = onCancel
     }
 
@@ -44,12 +50,6 @@ struct GeneratorWorkspace: View {
                         if let onCancel {
                             Button("Close", action: onCancel)
                         }
-
-                        Button("Save & Close") {
-                            saveAndClose()
-                        }
-                        .disabled(!canSaveAndClose)
-                        .keyboardShortcut(.defaultAction)
                     } else {
                         Button("Import Artwork") {
                             isShowingImporter = true
@@ -59,6 +59,9 @@ struct GeneratorWorkspace: View {
                     if viewModel.isGenerating {
                         ProgressView()
                             .controlSize(.small)
+                        Text("Generating…")
+                            .font(Typography.caption)
+                            .foregroundStyle(Theme.Colors.subtleText)
                     }
                 }
 
@@ -134,6 +137,13 @@ struct GeneratorWorkspace: View {
         .onChange(of: viewModel.exportResult?.package.timestamp) { _, _ in
             selectedRegionID = nil
         }
+        .onChange(of: viewModel.completedGenerationArtwork?.id) { _, newID in
+            guard newID != nil,
+                  let artwork = viewModel.completedGenerationArtwork
+            else { return }
+            viewModel.acknowledgeGenerationCompletion()
+            onGenerationCompleted?(artwork)
+        }
         .fileImporter(
             isPresented: $isShowingImporter,
             allowedContentTypes: ImageImportService.supportedContentTypes,
@@ -204,7 +214,7 @@ struct GeneratorWorkspace: View {
             Text(viewModel.paletteAssignmentErrorMessage ?? "")
         }
         .alert(
-            "Export Failed",
+            "Save Failed",
             isPresented: exportErrorIsPresented
         ) {
             Button("OK", role: .cancel) {
@@ -213,10 +223,6 @@ struct GeneratorWorkspace: View {
         } message: {
             Text(viewModel.exportErrorMessage ?? "")
         }
-    }
-
-    private var canSaveAndClose: Bool {
-        !viewModel.isGenerating && viewModel.exportResult != nil
     }
 
     private func seedSessionIfNeeded() {
@@ -229,11 +235,6 @@ struct GeneratorWorkspace: View {
         )
     }
 
-    private func saveAndClose() {
-        guard let artwork = viewModel.markArtworkGenerated() else { return }
-        onSaveAndClose?(artwork)
-    }
-
     private var header: some View {
         VStack(alignment: .leading, spacing: Theme.Spacing.xs) {
             Text(isLibrarySession ? session?.artwork.name ?? "Generate Artwork" : "Jeska Studio")
@@ -241,7 +242,7 @@ struct GeneratorWorkspace: View {
 
             Text(
                 isLibrarySession
-                    ? "Generate paint-by-number artwork, then save back to the library."
+                    ? "Generate paint-by-number artwork. Results save to the Artwork Library automatically."
                     : "Engines 1–6 — Full paint-by-number pipeline"
             )
                 .font(Typography.heroSubtitle)

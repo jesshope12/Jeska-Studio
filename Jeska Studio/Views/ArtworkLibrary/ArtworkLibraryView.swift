@@ -75,7 +75,7 @@ struct ArtworkLibraryView: View {
         .sheet(item: $viewModel.generatorSession) { session in
             GeneratorWorkspace(
                 session: session,
-                onSaveAndClose: { artwork in
+                onGenerationCompleted: { artwork in
                     viewModel.completeGeneration(with: artwork)
                     inspectorViewModel.updateSelection(artworkID: artwork.id)
                 },
@@ -87,6 +87,16 @@ struct ArtworkLibraryView: View {
                 minWidth: Theme.Window.minimumWidth,
                 minHeight: Theme.Window.minimumHeight
             )
+        }
+        .alert(
+            "Generation Complete",
+            isPresented: successMessageIsPresented
+        ) {
+            Button("OK", role: .cancel) {
+                viewModel.dismissSuccessMessage()
+            }
+        } message: {
+            Text(viewModel.successMessage ?? "")
         }
         .alert(
             "Unable to Complete Action",
@@ -314,6 +324,17 @@ struct ArtworkLibraryView: View {
                 if !isPresented {
                     viewModel.dismissActionError()
                     inspectorViewModel.dismissActionError()
+                }
+            }
+        )
+    }
+
+    private var successMessageIsPresented: Binding<Bool> {
+        Binding(
+            get: { viewModel.successMessage != nil },
+            set: { isPresented in
+                if !isPresented {
+                    viewModel.dismissSuccessMessage()
                 }
             }
         )

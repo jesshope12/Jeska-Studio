@@ -11,6 +11,8 @@ import Foundation
 ///
 /// Upstream Engine 2–5 data is never mutated. The package and JSON payload are
 /// additive artefacts produced from a validated snapshot of Stage 9 output.
+/// Stage 10 does not write on-disk `.jeska` packages — Collection Publish is
+/// the only Studio path that produces `.jeska`.
 nonisolated struct ExportResult: Sendable {
     let package: JeskaExportPackage
     /// Deterministic UTF-8 JSON encoding of `package`.
@@ -19,18 +21,4 @@ nonisolated struct ExportResult: Sendable {
 
     // Pass-through upstream Stage 9 result
     let paletteAssignment: PaletteAssignmentResult
-
-    /// On-disk `.jeska` package written after JSON export (nil until package export runs).
-    let jeskaPackageWriteResult: JeskaPackageWriteResult?
-
-    /// Returns a copy with the `.jeska` package write result attached.
-    func attaching(jeskaPackageWriteResult: JeskaPackageWriteResult) -> ExportResult {
-        ExportResult(
-            package: package,
-            jsonData: jsonData,
-            jsonString: jsonString,
-            paletteAssignment: paletteAssignment,
-            jeskaPackageWriteResult: jeskaPackageWriteResult
-        )
-    }
 }
