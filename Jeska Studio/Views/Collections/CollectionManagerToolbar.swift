@@ -10,6 +10,7 @@ import SwiftUI
 /// Toolbar for the Collection Manager.
 struct CollectionManagerToolbar: View {
     @Binding var searchText: String
+    var isSearchFocused: FocusState<Bool>.Binding
     let hasSelection: Bool
     let canChooseCover: Bool
     let canPublish: Bool
@@ -60,7 +61,7 @@ struct CollectionManagerToolbar: View {
                 .disabled(!canPublish)
                 .help(
                     canPublish
-                        ? "Publish this collection as a .jeska package"
+                        ? "Publish this collection as a Jeska package"
                         : "Requires 4 generated artworks"
                 )
 
@@ -68,6 +69,7 @@ struct CollectionManagerToolbar: View {
                 .textFieldStyle(.roundedBorder)
                 .frame(maxWidth: Theme.Layout.searchFieldMaxWidth)
                 .font(Typography.body)
+                .focused(isSearchFocused)
                 .help("Filter collections by title")
         }
         .padding(.horizontal, Theme.Spacing.md)

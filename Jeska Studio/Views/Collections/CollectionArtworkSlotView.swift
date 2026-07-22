@@ -15,9 +15,13 @@ struct CollectionArtworkSlotView: View {
     let isCover: Bool
     let onSelect: () -> Void
     let onAdd: () -> Void
+    let onOpen: () -> Void
+    let onMakeCover: () -> Void
+    let onRemove: () -> Void
     let onDropArtwork: (UUID) -> Void
 
     @State private var isHovered = false
+    @State private var isDropTargeted = false
 
     var body: some View {
         Group {
@@ -28,6 +32,24 @@ struct CollectionArtworkSlotView: View {
             }
         }
         .contentShape(RoundedRectangle(cornerRadius: Theme.CornerRadius.panel))
+        .overlay {
+            if isDropTargeted {
+                RoundedRectangle(cornerRadius: Theme.CornerRadius.panel)
+                    .strokeBorder(
+                        Theme.Colors.dropTargetStroke,
+                        lineWidth: Theme.Layout.selectionBorderWidth
+                    )
+                    .background(
+                        RoundedRectangle(cornerRadius: Theme.CornerRadius.panel)
+                            .fill(Theme.Colors.dropTargetFill)
+                    )
+                    .allowsHitTesting(false)
+            }
+        }
+        .onTapGesture(count: 2) {
+            guard !slot.isEmpty else { return }
+            onOpen()
+        }
         .onTapGesture {
             if slot.isEmpty {
                 onAdd()
@@ -39,13 +61,22 @@ struct CollectionArtworkSlotView: View {
         }
         .onHover { isHovered = $0 }
         .animation(Theme.Animation.hover, value: isHovered)
+        .animation(Theme.Animation.selection, value: isDropTargeted)
+        .contextMenu {
+            if !slot.isEmpty {
+                Button("Make Cover", action: onMakeCover)
+                    .disabled(isCover)
+                Divider()
+                Button("Remove from Collection", role: .destructive, action: onRemove)
+            }
+        }
         .onDrag {
             guard let artworkID = slot.artworkID else {
                 return NSItemProvider()
             }
             return NSItemProvider(object: artworkID.uuidString as NSString)
         }
-        .onDrop(of: [.plainText, .text], isTargeted: nil) { providers in
+        .onDrop(of: [.plainText, .text], isTargeted: $isDropTargeted) { providers in
             guard let provider = providers.first else { return false }
             _ = provider.loadObject(ofClass: NSString.self) { object, _ in
                 guard let value = object as? String,
@@ -54,7 +85,9 @@ struct CollectionArtworkSlotView: View {
                     return
                 }
                 Task { @MainActor in
-                    onDropArtwork(artworkID)
+                    withAnimation(Theme.Animation.content) {
+                        onDropArtwork(artworkID)
+                    }
                 }
             }
             return true
@@ -123,6 +156,7 @@ struct CollectionArtworkSlotView: View {
         }
         .studioCardChrome(isSelected: isSelected)
         .accessibilityLabel(accessibilityLabel)
+        .accessibilityHint("Double-click to open artwork")
     }
 
     private var positionBadge: some View {

@@ -11,6 +11,12 @@ import SwiftUI
 struct ArtworkCardView: View {
     let artwork: Artwork
     let isSelected: Bool
+    var isRenaming: Bool = false
+    @Binding var renamingText: String
+    var onCommitRename: () -> Void = {}
+    var onCancelRename: () -> Void = {}
+
+    @FocusState private var isRenameFocused: Bool
 
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Spacing.xs) {
@@ -19,11 +25,21 @@ struct ArtworkCardView: View {
                 .accessibilityHidden(true)
 
             VStack(alignment: .leading, spacing: Theme.Spacing.xxs) {
-                Text(artwork.name)
-                    .font(Typography.sectionTitle)
-                    .foregroundStyle(.primary)
-                    .lineLimit(1)
-                    .truncationMode(.tail)
+                if isRenaming {
+                    TextField("Title", text: $renamingText)
+                        .textFieldStyle(.plain)
+                        .font(Typography.sectionTitle)
+                        .focused($isRenameFocused)
+                        .onSubmit(onCommitRename)
+                        .onExitCommand(perform: onCancelRename)
+                        .onAppear { isRenameFocused = true }
+                } else {
+                    Text(artwork.name)
+                        .font(Typography.sectionTitle)
+                        .foregroundStyle(.primary)
+                        .lineLimit(1)
+                        .truncationMode(.tail)
+                }
 
                 Text(statusLabel)
                     .font(Typography.captionMedium)
@@ -72,7 +88,8 @@ struct ArtworkCardView: View {
             modifiedDate: Date().addingTimeInterval(-86_400),
             status: .generated
         ),
-        isSelected: true
+        isSelected: true,
+        renamingText: .constant("Harbour Morning")
     )
     .frame(width: 220)
     .padding()

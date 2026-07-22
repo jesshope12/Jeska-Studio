@@ -40,15 +40,18 @@ final class CollectionManagerViewModel {
     var searchText = ""
 
     var isShowingNewCollectionSheet = false
-    var isShowingRenameSheet = false
     var isShowingAddArtworkSheet = false
     var isShowingPublishSheet = false
+    var isShowingDeleteConfirmation = false
+    var isRenamingInline = false
     var newCollectionTitle = ""
     var renameCollectionTitle = ""
     var addArtworkTargetPosition: Int?
+    var generatorSession: ArtworkGeneratorSession?
 
     private let collectionRepository: any CollectionRepository
     private let artworkRepository: any ArtworkRepository
+    private let imageImportService = ImageImportService()
     private let publisher: CollectionPublisher
     private let publishedRegistry: PublishedCollectionRegistry
     private let publishDestinationURL: URL
@@ -210,14 +213,27 @@ final class CollectionManagerViewModel {
     func beginRename() {
         guard let collection = selectedCollection else { return }
         renameCollectionTitle = collection.title
-        isShowingRenameSheet = true
+        isRenamingInline = true
+    }
+
+    func cancelRename() {
+        renameCollectionTitle = selectedCollection?.title ?? ""
+        isRenamingInline = false
     }
 
     func commitRename() {
-        guard var collection = selectedCollection else { return }
+        guard var collection = selectedCollection else {
+            isRenamingInline = false
+            return
+        }
         let title = renameCollectionTitle.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !title.isEmpty else {
-            actionErrorMessage = "Enter a collection title."
+            renameCollectionTitle = collection.title
+            isRenamingInline = false
+            return
+        }
+        guard title != collection.title else {
+            isRenamingInline = false
             return
         }
 
@@ -225,9 +241,35 @@ final class CollectionManagerViewModel {
         collection.modifiedDate = Date()
         do {
             try collectionRepository.update(collection)
-            isShowingRenameSheet = false
+            isRenamingInline = false
             loadCollections()
             selectCollection(collections.first { $0.id == collection.id })
+        } catch {
+            renameCollectionTitle = selectedCollection?.title ?? ""
+            isRenamingInline = false
+            actionErrorMessage = error.localizedDescription
+        }
+    }
+
+    // MARK: - Delete collection
+
+    func requestDelete() {
+        guard selectedCollection != nil else { return }
+        isShowingDeleteConfirmation = true
+    }
+
+    func confirmDelete() {
+        guard let collection = selectedCollection else { return }
+        actionErrorMessage = nil
+        isShowingDeleteConfirmation = false
+
+        do {
+            try collectionRepository.delete(id: collection.id)
+            selectedCollectionID = nil
+            selectedSlotPosition = nil
+            memberArtworks = [:]
+            isRenamingInline = false
+            loadCollections()
         } catch {
             actionErrorMessage = error.localizedDescription
         }
@@ -280,6 +322,46 @@ final class CollectionManagerViewModel {
         }
     }
 
+    // MARK: - Remove artwork
+
+    /// Removes an artwork reference from the selected collection without deleting the artwork package.
+    func removeArtwork(artworkID: UUID) {
+        guard var collection = selectedCollection else { return }
+        actionErrorMessage = nil
+
+        guard collection.artworkReferences.contains(where: { $0.artworkID == artworkID }) else {
+            return
+        }
+
+        collection.artworkReferences.removeAll { $0.artworkID == artworkID }
+        normalizeSortOrders(&collection)
+        if collection.coverArtworkID == artworkID {
+            collection.coverArtworkID = collection.artworkReferences.first?.artworkID
+        }
+        collection.modifiedDate = Date()
+
+        do {
+            try collectionRepository.update(collection)
+
+            if var artwork = try artworkRepository.fetch(id: artworkID) {
+                if artwork.status == .assignedToCollection {
+                    artwork.status = .generated
+                    artwork.modifiedDate = Date()
+                    try artworkRepository.update(artwork)
+                }
+            }
+
+            if selectedSlot?.artworkID == artworkID {
+                selectedSlotPosition = nil
+            }
+
+            loadCollections()
+            selectCollection(collections.first { $0.id == collection.id })
+        } catch {
+            actionErrorMessage = error.localizedDescription
+        }
+    }
+
     // MARK: - Reorder
 
     func reorderArtwork(draggingArtworkID: UUID, ontoPosition: Int) {
@@ -289,7 +371,7 @@ final class CollectionManagerViewModel {
             return
         }
 
-        let targetIndex = min(max(ontoPosition - 1, 0), ordered.count - 1)
+        let targetIndex = min(max(ontoPosition - 1, 0), max(ordered.count - 1, 0))
         guard fromIndex != targetIndex else { return }
 
         let item = ordered.remove(at: fromIndex)
@@ -324,6 +406,56 @@ final class CollectionManagerViewModel {
             try collectionRepository.update(collection)
             loadCollections()
             selectCollection(collections.first { $0.id == collection.id })
+        } catch {
+            actionErrorMessage = error.localizedDescription
+        }
+    }
+
+    // MARK: - Open artwork workspace
+
+    /// Opens the generator workspace for a collection member artwork.
+    func openArtworkWorkspace(for artworkID: UUID) {
+        actionErrorMessage = nil
+
+        do {
+            guard let artwork = try artworkRepository.fetch(id: artworkID) else {
+                actionErrorMessage = "The selected artwork could not be found."
+                return
+            }
+            guard let sourceURL = try artworkRepository.sourceImageURL(for: artworkID) else {
+                actionErrorMessage = "This artwork has no source image to open."
+                return
+            }
+
+            let loaded = try imageImportService.importImage(from: sourceURL)
+            let imported = ImportedImage(
+                id: artwork.asset?.sourceImageIdentifier ?? artwork.id,
+                cgImage: loaded.cgImage,
+                sourceURL: sourceURL
+            )
+            generatorSession = ArtworkGeneratorSession(
+                artwork: artwork,
+                importedImage: imported
+            )
+        } catch {
+            actionErrorMessage = error.localizedDescription
+        }
+    }
+
+    func dismissGenerator() {
+        generatorSession = nil
+    }
+
+    func completeArtworkWorkspace(with artwork: Artwork) {
+        actionErrorMessage = nil
+
+        do {
+            try artworkRepository.update(artwork)
+            generatorSession = nil
+            loadCollections()
+            if let selectedCollectionID {
+                selectCollection(collections.first { $0.id == selectedCollectionID })
+            }
         } catch {
             actionErrorMessage = error.localizedDescription
         }

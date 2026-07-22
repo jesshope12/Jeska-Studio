@@ -11,6 +11,8 @@ import SwiftUI
 struct CollectionManagerView: View {
     @Binding var destination: StudioDestination
     @State private var viewModel: CollectionManagerViewModel
+    @FocusState private var isSearchFocused: Bool
+    @FocusState private var isRenameFocused: Bool
 
     private let gridColumns = [
         GridItem(.flexible(), spacing: Theme.Spacing.md),
@@ -41,6 +43,7 @@ struct CollectionManagerView: View {
         }
         .navigationSplitViewStyle(.balanced)
         .background(Theme.Colors.workspaceBackground)
+        .focusedValue(\.studioCommandActions, commandActions)
         .task {
             viewModel.loadCollections()
         }
@@ -52,15 +55,9 @@ struct CollectionManagerView: View {
                 onConfirm: { viewModel.createCollection() },
                 onCancel: { viewModel.isShowingNewCollectionSheet = false }
             )
-        }
-        .sheet(isPresented: $viewModel.isShowingRenameSheet) {
-            titlePromptSheet(
-                title: "Rename Collection",
-                text: $viewModel.renameCollectionTitle,
-                confirmTitle: "Rename",
-                onConfirm: { viewModel.commitRename() },
-                onCancel: { viewModel.isShowingRenameSheet = false }
-            )
+            .onExitCommand {
+                viewModel.isShowingNewCollectionSheet = false
+            }
         }
         .sheet(isPresented: $viewModel.isShowingAddArtworkSheet) {
             AddArtworkPickerSheet(
@@ -72,6 +69,9 @@ struct CollectionManagerView: View {
                     viewModel.isShowingAddArtworkSheet = false
                 }
             )
+            .onExitCommand {
+                viewModel.isShowingAddArtworkSheet = false
+            }
         }
         .sheet(isPresented: $viewModel.isShowingPublishSheet) {
             CollectionPublishSheet(
@@ -81,6 +81,36 @@ struct CollectionManagerView: View {
                 onConfirm: { viewModel.confirmPublish() },
                 onCancel: { viewModel.isShowingPublishSheet = false }
             )
+            .onExitCommand {
+                viewModel.isShowingPublishSheet = false
+            }
+        }
+        .sheet(item: $viewModel.generatorSession) { session in
+            GeneratorWorkspace(
+                session: session,
+                onSaveAndClose: { artwork in
+                    viewModel.completeArtworkWorkspace(with: artwork)
+                },
+                onCancel: {
+                    viewModel.dismissGenerator()
+                }
+            )
+            .frame(
+                minWidth: Theme.Window.minimumWidth,
+                minHeight: Theme.Window.minimumHeight
+            )
+        }
+        .confirmationDialog(
+            "Delete Collection?",
+            isPresented: $viewModel.isShowingDeleteConfirmation,
+            titleVisibility: .visible
+        ) {
+            Button("Delete", role: .destructive) {
+                viewModel.confirmDelete()
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("“\(viewModel.selectedCollection?.title ?? "This collection")” will be permanently deleted. Artwork packages are not deleted.")
         }
         .alert(
             "Unable to Complete Action",
@@ -91,6 +121,11 @@ struct CollectionManagerView: View {
             }
         } message: {
             Text(viewModel.actionErrorMessage ?? "")
+        }
+        .onChange(of: viewModel.isRenamingInline) { _, isRenaming in
+            if isRenaming {
+                isRenameFocused = true
+            }
         }
     }
 
@@ -133,6 +168,7 @@ struct CollectionManagerView: View {
         VStack(spacing: 0) {
             CollectionManagerToolbar(
                 searchText: $viewModel.searchText,
+                isSearchFocused: $isSearchFocused,
                 hasSelection: viewModel.selectedCollection != nil,
                 canChooseCover: !(viewModel.selectedCollection?.artworkReferences.isEmpty ?? true),
                 canPublish: viewModel.canPublish,
@@ -213,14 +249,20 @@ struct CollectionManagerView: View {
                     spacing: Theme.Spacing.md
                 ) {
                     ForEach(viewModel.filteredCollections) { collection in
-                        Button {
-                            withAnimation(Theme.Animation.content) {
-                                viewModel.selectCollection(collection)
+                        collectionBrowserCard(collection)
+                            .onTapGesture(count: 2) {
+                                withAnimation(Theme.Animation.content) {
+                                    viewModel.selectCollection(collection)
+                                }
                             }
-                        } label: {
-                            collectionBrowserCard(collection)
-                        }
-                        .buttonStyle(.plain)
+                            .onTapGesture {
+                                withAnimation(Theme.Animation.content) {
+                                    viewModel.selectCollection(collection)
+                                }
+                            }
+                            .contextMenu {
+                                collectionContextMenu(for: collection)
+                            }
                     }
                 }
             }
@@ -261,12 +303,53 @@ struct CollectionManagerView: View {
         }
         .studioCardChrome(isSelected: false)
         .accessibilityLabel("\(collection.title), \(collection.artworkCount) of \(Collection.completeArtworkCount) artworks")
+        .accessibilityHint("Double-click to open")
+    }
+
+    @ViewBuilder
+    private func collectionContextMenu(for collection: Collection) -> some View {
+        Button("Rename") {
+            viewModel.selectCollection(collection)
+            viewModel.beginRename()
+        }
+        Menu("Choose Cover") {
+            let options = collection.artworkReferences
+            if options.isEmpty {
+                Text("Add artwork first")
+            } else {
+                ForEach(options, id: \.artworkID) { reference in
+                    Button(reference.displayName) {
+                        viewModel.selectCollection(collection)
+                        viewModel.setCover(artworkID: reference.artworkID)
+                    }
+                }
+            }
+        }
+        .disabled(collection.artworkReferences.isEmpty)
+
+        Button("Publish") {
+            viewModel.selectCollection(collection)
+            viewModel.beginPublish()
+        }
+        .disabled(!canPublish(collection))
+
+        Divider()
+
+        Button("Delete", role: .destructive) {
+            viewModel.selectCollection(collection)
+            viewModel.requestDelete()
+        }
     }
 
     private var collectionDetail: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Theme.Spacing.lg) {
                 overviewHeader
+                    .contextMenu {
+                        if let collection = viewModel.selectedCollection {
+                            collectionContextMenu(for: collection)
+                        }
+                    }
 
                 LazyVGrid(columns: gridColumns, spacing: Theme.Spacing.md) {
                     ForEach(viewModel.slots) { slot in
@@ -277,6 +360,20 @@ struct CollectionManagerView: View {
                                 && slot.artworkID == viewModel.selectedCollection?.coverArtworkID,
                             onSelect: { viewModel.selectSlot(slot) },
                             onAdd: { viewModel.beginAddArtwork(at: slot.position) },
+                            onOpen: {
+                                guard let artworkID = slot.artworkID else { return }
+                                viewModel.openArtworkWorkspace(for: artworkID)
+                            },
+                            onMakeCover: {
+                                guard let artworkID = slot.artworkID else { return }
+                                viewModel.setCover(artworkID: artworkID)
+                            },
+                            onRemove: {
+                                guard let artworkID = slot.artworkID else { return }
+                                withAnimation(Theme.Animation.content) {
+                                    viewModel.removeArtwork(artworkID: artworkID)
+                                }
+                            },
                             onDropArtwork: { artworkID in
                                 viewModel.reorderArtwork(
                                     draggingArtworkID: artworkID,
@@ -289,6 +386,7 @@ struct CollectionManagerView: View {
             }
             .padding(Theme.Spacing.lg)
             .frame(maxWidth: .infinity, alignment: .leading)
+            .animation(Theme.Animation.content, value: viewModel.slots.map(\.artworkID))
         }
     }
 
@@ -308,8 +406,17 @@ struct CollectionManagerView: View {
             )
 
             VStack(alignment: .leading, spacing: Theme.Spacing.xs) {
-                Text(viewModel.selectedCollection?.title ?? "")
-                    .font(Typography.heroTitle)
+                if viewModel.isRenamingInline {
+                    TextField("Title", text: $viewModel.renameCollectionTitle)
+                        .textFieldStyle(.roundedBorder)
+                        .font(Typography.heroTitle)
+                        .focused($isRenameFocused)
+                        .onSubmit { viewModel.commitRename() }
+                        .onExitCommand { viewModel.cancelRename() }
+                } else {
+                    Text(viewModel.selectedCollection?.title ?? "")
+                        .font(Typography.heroTitle)
+                }
 
                 Text(viewModel.progressLabel)
                     .font(Typography.body)
@@ -356,6 +463,32 @@ struct CollectionManagerView: View {
             let title = slot.artwork?.name ?? slot.reference?.displayName ?? "Artwork"
             return (id, title)
         }
+    }
+
+    private var commandActions: StudioCommandActions {
+        StudioCommandActions(
+            canNewCollection: true,
+            canImportImage: false,
+            canGenerateArtwork: false,
+            canDeleteSelected: viewModel.selectedCollection != nil,
+            canRenameSelected: viewModel.selectedCollection != nil && !viewModel.isRenamingInline,
+            canFocusSearch: true,
+            newCollection: { viewModel.beginNewCollection() },
+            importImage: {},
+            generateArtwork: {},
+            focusSearch: { isSearchFocused = true },
+            deleteSelected: { viewModel.requestDelete() },
+            renameSelected: { viewModel.beginRename() }
+        )
+    }
+
+    private func canPublish(_ collection: Collection) -> Bool {
+        guard collection.artworkCount == Collection.completeArtworkCount else { return false }
+        // Use live selection check when this is the selected collection.
+        if collection.id == viewModel.selectedCollectionID {
+            return viewModel.canPublish
+        }
+        return collection.isComplete
     }
 
     // MARK: - Sheets

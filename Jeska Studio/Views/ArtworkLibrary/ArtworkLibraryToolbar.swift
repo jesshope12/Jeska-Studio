@@ -10,6 +10,7 @@ import SwiftUI
 /// Toolbar for the Artwork Library: import, generate, and search.
 struct ArtworkLibraryToolbar: View {
     @Binding var searchText: String
+    var isSearchFocused: FocusState<Bool>.Binding
     let onImportImage: () -> Void
     let onGenerateArtwork: () -> Void
 
@@ -18,11 +19,11 @@ struct ArtworkLibraryToolbar: View {
             HStack(spacing: Theme.Spacing.xxs) {
                 Button("Import Image", action: onImportImage)
                     .buttonStyle(.studioToolbar)
-                    .help("Import a PNG or JPG into the Artwork Library")
+                    .help("Import artwork into the Studio")
 
                 Button("Generate Artwork", action: onGenerateArtwork)
                     .buttonStyle(.studioToolbar)
-                    .help("Open the generator for the selected artwork")
+                    .help("Generate paint-by-number artwork from the selection")
             }
             .font(Typography.toolbarButton())
 
@@ -32,6 +33,7 @@ struct ArtworkLibraryToolbar: View {
                 .textFieldStyle(.roundedBorder)
                 .frame(maxWidth: Theme.Layout.searchFieldMaxWidth)
                 .font(Typography.body)
+                .focused(isSearchFocused)
                 .help("Filter artwork by name")
         }
         .padding(.horizontal, Theme.Spacing.md)
@@ -45,12 +47,4 @@ struct ArtworkLibraryToolbar: View {
                 .frame(height: Theme.Layout.panelBorderWidth)
         }
     }
-}
-
-#Preview {
-    ArtworkLibraryToolbar(
-        searchText: .constant(""),
-        onImportImage: {},
-        onGenerateArtwork: {}
-    )
 }

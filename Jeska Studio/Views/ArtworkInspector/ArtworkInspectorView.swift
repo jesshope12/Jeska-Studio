@@ -120,6 +120,9 @@ struct ArtworkInspectorView: View {
                 .onSubmit {
                     viewModel.commitRename()
                 }
+                .onExitCommand {
+                    viewModel.editingTitle = viewModel.title
+                }
         }
     }
 

@@ -21,5 +21,8 @@ struct Jeska_StudioApp: App {
             width: Theme.Window.defaultWidth,
             height: Theme.Window.defaultHeight
         )
+        .commands {
+            StudioCommands()
+        }
     }
 }

@@ -13,6 +13,9 @@ struct ArtworkLibraryView: View {
     @State private var viewModel: ArtworkLibraryViewModel
     @State private var inspectorViewModel: ArtworkInspectorViewModel
     @State private var didConfigureInspector = false
+    @State private var renamingArtworkID: UUID?
+    @State private var renamingText = ""
+    @FocusState private var isSearchFocused: Bool
 
     private let columns = [
         GridItem(.adaptive(minimum: 180, maximum: 260), spacing: Theme.Spacing.md)
@@ -54,6 +57,7 @@ struct ArtworkLibraryView: View {
         }
         .navigationSplitViewStyle(.balanced)
         .background(Theme.Colors.workspaceBackground)
+        .focusedValue(\.studioCommandActions, commandActions)
         .task {
             configureInspectorIfNeeded()
             viewModel.loadArtworks()
@@ -90,9 +94,10 @@ struct ArtworkLibraryView: View {
         ) {
             Button("OK", role: .cancel) {
                 viewModel.dismissActionError()
+                inspectorViewModel.dismissActionError()
             }
         } message: {
-            Text(viewModel.actionErrorMessage ?? "")
+            Text(viewModel.actionErrorMessage ?? inspectorViewModel.actionErrorMessage ?? "")
         }
     }
 
@@ -122,6 +127,7 @@ struct ArtworkLibraryView: View {
         VStack(spacing: 0) {
             ArtworkLibraryToolbar(
                 searchText: $viewModel.searchText,
+                isSearchFocused: $isSearchFocused,
                 onImportImage: {
                     viewModel.beginImportImage()
                 },
@@ -159,16 +165,54 @@ struct ArtworkLibraryView: View {
                 ForEach(viewModel.filteredArtworks) { artwork in
                     ArtworkCardView(
                         artwork: artwork,
-                        isSelected: viewModel.selectedArtwork?.id == artwork.id
+                        isSelected: viewModel.selectedArtwork?.id == artwork.id,
+                        isRenaming: renamingArtworkID == artwork.id,
+                        renamingText: $renamingText,
+                        onCommitRename: { commitInlineRename() },
+                        onCancelRename: { cancelInlineRename() }
                     )
+                    .onTapGesture(count: 2) {
+                        openArtwork(artwork)
+                    }
                     .onTapGesture {
                         withAnimation(Theme.Animation.selection) {
-                            viewModel.selectArtwork(artwork)
+                            selectArtwork(artwork)
                         }
+                    }
+                    .contextMenu {
+                        artworkContextMenu(for: artwork)
                     }
                 }
             }
             .padding(Theme.Spacing.lg)
+        }
+    }
+
+    @ViewBuilder
+    private func artworkContextMenu(for artwork: Artwork) -> some View {
+        Button("Open") {
+            openArtwork(artwork)
+        }
+        Button("Regenerate") {
+            selectArtwork(artwork)
+            viewModel.openGenerator(for: artwork.id)
+        }
+        Divider()
+        Button("Duplicate") {
+            selectArtwork(artwork)
+            inspectorViewModel.duplicate()
+        }
+        Button("Rename") {
+            beginInlineRename(for: artwork)
+        }
+        Button("Add to Collection") {
+            selectArtwork(artwork)
+            inspectorViewModel.beginAddToCollection()
+        }
+        Divider()
+        Button("Delete", role: .destructive) {
+            selectArtwork(artwork)
+            inspectorViewModel.requestDelete()
         }
     }
 
@@ -198,12 +242,78 @@ struct ArtworkLibraryView: View {
         }
     }
 
+    // MARK: - Selection / rename
+
+    private func selectArtwork(_ artwork: Artwork) {
+        if renamingArtworkID != nil, renamingArtworkID != artwork.id {
+            cancelInlineRename()
+        }
+        viewModel.selectArtwork(artwork)
+        inspectorViewModel.updateSelection(artworkID: artwork.id)
+    }
+
+    private func openArtwork(_ artwork: Artwork) {
+        selectArtwork(artwork)
+        viewModel.openGenerator(for: artwork.id)
+    }
+
+    private func beginInlineRename(for artwork: Artwork) {
+        selectArtwork(artwork)
+        renamingText = artwork.name
+        renamingArtworkID = artwork.id
+    }
+
+    private func beginInlineRenameForSelection() {
+        guard let artwork = viewModel.selectedArtwork else { return }
+        beginInlineRename(for: artwork)
+    }
+
+    private func commitInlineRename() {
+        guard renamingArtworkID != nil else { return }
+        inspectorViewModel.editingTitle = renamingText
+        inspectorViewModel.commitRename()
+        renamingArtworkID = nil
+        viewModel.loadArtworks()
+        if let id = viewModel.selectedArtwork?.id {
+            viewModel.selectedArtwork = viewModel.artworks.first { $0.id == id }
+            inspectorViewModel.updateSelection(artworkID: id)
+        }
+    }
+
+    private func cancelInlineRename() {
+        renamingArtworkID = nil
+        renamingText = viewModel.selectedArtwork?.name ?? ""
+    }
+
+    private var commandActions: StudioCommandActions {
+        StudioCommandActions(
+            canNewCollection: false,
+            canImportImage: true,
+            canGenerateArtwork: viewModel.canGenerateSelectedArtwork,
+            canDeleteSelected: viewModel.selectedArtwork != nil,
+            canRenameSelected: viewModel.selectedArtwork != nil && renamingArtworkID == nil,
+            canFocusSearch: true,
+            newCollection: {},
+            importImage: { viewModel.beginImportImage() },
+            generateArtwork: { viewModel.generateSelectedArtwork() },
+            focusSearch: { isSearchFocused = true },
+            deleteSelected: {
+                guard viewModel.selectedArtwork != nil else { return }
+                inspectorViewModel.requestDelete()
+            },
+            renameSelected: { beginInlineRenameForSelection() }
+        )
+    }
+
     private var actionErrorIsPresented: Binding<Bool> {
         Binding(
-            get: { viewModel.actionErrorMessage != nil },
+            get: {
+                viewModel.actionErrorMessage != nil || inspectorViewModel.actionErrorMessage != nil
+            },
             set: { isPresented in
                 if !isPresented {
                     viewModel.dismissActionError()
+                    inspectorViewModel.dismissActionError()
                 }
             }
         )
@@ -220,7 +330,8 @@ struct ArtworkLibraryView: View {
                     viewModel.selectedArtwork = viewModel.artworks.first { $0.id == selectID }
                     inspectorViewModel.updateSelection(artworkID: selectID)
                 } else {
-                    inspectorViewModel.updateSelection(artworkID: viewModel.selectedArtwork?.id)
+                    viewModel.selectedArtwork = nil
+                    inspectorViewModel.updateSelection(artworkID: nil)
                 }
             },
             onRequestGenerate: { artworkID in

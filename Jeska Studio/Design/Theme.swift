@@ -93,6 +93,9 @@ enum Theme {
         static let hoverFill = Color.primary.opacity(0.035)
         /// Slightly stronger border on hover when not selected.
         static let hoverBorder = Color.primary.opacity(0.14)
+        /// Drop destination highlight for collection slot reorder.
+        static let dropTargetFill = Color.accentColor.opacity(0.12)
+        static let dropTargetStroke = Color.accentColor.opacity(0.55)
 
         /// Subtle accent for highlighting the longest stage in diagnostics.
         static let diagnosticsAccent = Color.orange.opacity(0.85)
