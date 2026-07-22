@@ -7,7 +7,7 @@
 
 import SwiftUI
 
-/// Primary Studio workspace: Artwork Library with sidebar shell.
+/// Primary Studio workspace: Artwork Library with sidebar and inspector.
 struct ArtworkLibraryView: View {
     @State private var viewModel: ArtworkLibraryViewModel
     @State private var sidebarSelection: StudioSidebarItem? = .artworkLibrary
@@ -23,8 +23,10 @@ struct ArtworkLibraryView: View {
     var body: some View {
         NavigationSplitView {
             sidebar
-        } detail: {
+        } content: {
             libraryContent
+        } detail: {
+            ArtworkInspectorView(selectedArtworkID: viewModel.selectedArtwork?.id)
         }
         .navigationSplitViewStyle(.balanced)
         .background(Theme.Colors.workspaceBackground)
@@ -42,9 +44,10 @@ struct ArtworkLibraryView: View {
         }
         .listStyle(.sidebar)
         .navigationTitle("Jeska Studio")
+        .navigationSplitViewColumnWidth(min: 160, ideal: 200, max: 260)
     }
 
-    // MARK: - Detail
+    // MARK: - Library (middle column)
 
     private var libraryContent: some View {
         VStack(spacing: 0) {
@@ -78,6 +81,7 @@ struct ArtworkLibraryView: View {
         }
         .background(Theme.Colors.workspaceBackground)
         .navigationTitle("Artwork Library")
+        .navigationSplitViewColumnWidth(min: 420, ideal: 640)
     }
 
     private var artworkGrid: some View {
@@ -112,7 +116,7 @@ struct ArtworkLibraryView: View {
 
 /// Sidebar destinations for the Studio shell.
 ///
-/// Kept minimal for D1.0 — only Artwork Library is available.
+/// Kept minimal — only Artwork Library is available.
 private enum StudioSidebarItem: String, Hashable, Identifiable {
     case artworkLibrary
 
