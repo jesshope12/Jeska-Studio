@@ -290,6 +290,10 @@ private final class PreviewInspectorArtworkRepository: ArtworkRepository {
         return copy
     }
     func sourceImageURL(for id: UUID) throws -> URL? { nil }
+
+    func saveRuntimeAssets(_ assets: ArtworkRuntimeAssets, for id: UUID) throws {}
+
+    func loadRuntimeAssets(for id: UUID) throws -> ArtworkRuntimeAssets? { nil }
 }
 
 private struct PreviewInspectorCollectionRepository: CollectionRepository {

@@ -112,9 +112,11 @@ final class GeneratorViewModel {
     private let paletteAssignmentEngine = PaletteAssignmentEngine()
     private let exportEngine = ExportEngine()
     private let jeskaPackageExporter = JeskaPackageExporter()
+    private let artworkRepository: any ArtworkRepository
     private var quantisationTask: Task<Void, Never>?
 
-    init() {
+    init(artworkRepository: (any ArtworkRepository)? = nil) {
+        self.artworkRepository = artworkRepository ?? StudioRepositories.makeArtworkRepository()
         if BenchmarkSuite.isEnabled {
             benchmarkReport = BenchmarkManager.validateSuite()
             mergeQualityBenchmarkSummary = MergeQualityBenchmark.validate()
@@ -162,6 +164,8 @@ final class GeneratorViewModel {
     /// Marks the session artwork as generated and updates `modifiedDate`.
     ///
     /// Preserves `.assignedToCollection` / `.published` when already set.
+    /// Does not regenerate or rewrite runtime painting assets — those are
+    /// persisted immediately after successful generation.
     @discardableResult
     func markArtworkGenerated() -> Artwork? {
         guard var artwork = workspace.artwork else { return nil }
@@ -479,6 +483,14 @@ final class GeneratorViewModel {
                     artworkTitle: artworkTitle,
                     artworkIdentifier: artworkIdentifier,
                     exporter: jeskaPackageExporter
+                )
+
+                guard !Task.isCancelled else { return }
+
+                try await persistRuntimeAssetsAfterGeneration(
+                    export: packagedExport,
+                    previewImage: previewImage,
+                    artworkTitle: artworkTitle
                 )
 
                 guard !Task.isCancelled else { return }
@@ -807,6 +819,14 @@ final class GeneratorViewModel {
 
         guard !Task.isCancelled else { return }
 
+        try await persistRuntimeAssetsAfterGeneration(
+            export: packagedExport,
+            previewImage: previewImage,
+            artworkTitle: artworkTitle
+        )
+
+        guard !Task.isCancelled else { return }
+
         let pipelineWallSeconds = PipelineProfiler.elapsedSeconds(since: pipelineWallStartedAt)
         let loadSeconds = imageLoadDuration ?? 0
         let sumOfStages = loadSeconds
@@ -908,6 +928,42 @@ final class GeneratorViewModel {
             to: packageURL
         )
         return export.attaching(jeskaPackageWriteResult: writeResult)
+    }
+
+    /// Persists encoded painting assets into the Studio `.artwork` package.
+    ///
+    /// Skips gracefully when there is no session artwork or the package is not
+    /// on disk yet (standalone generator import). Save & Close never regenerates
+    /// these bytes — they are written once here after successful generation.
+    private func persistRuntimeAssetsAfterGeneration(
+        export: ExportResult,
+        previewImage: CGImage,
+        artworkTitle: String
+    ) async throws {
+        guard let artworkID = workspace.artwork?.id else { return }
+        guard (try? artworkRepository.fetch(id: artworkID)) != nil else {
+            #if DEBUG
+            print("[RuntimeAssets] Skipping persist — no .artwork package for \(artworkID)")
+            #endif
+            return
+        }
+
+        let assets = try await PipelineProfiler.measureDetached {
+            try ArtworkRuntimeAssetEncoder.encode(
+                exportResult: export,
+                previewImage: previewImage,
+                artworkTitle: artworkTitle
+            )
+        }.value
+
+        try artworkRepository.saveRuntimeAssets(assets, for: artworkID)
+        Task {
+            await ThumbnailProvider.shared.invalidate(artworkID: artworkID)
+        }
+
+        #if DEBUG
+        print("[RuntimeAssets] Persisted painting assets for \(artworkID)")
+        #endif
     }
 
     /// Prefer the imported filename; fall back to the stable artwork identifier.

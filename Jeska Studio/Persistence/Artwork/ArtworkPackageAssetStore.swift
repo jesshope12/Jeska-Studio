@@ -9,12 +9,14 @@ import Foundation
 
 /// On-disk helpers for source images stored inside `.artwork` packages.
 ///
-/// Layout:
+/// Layout (source image portion of `assets/`):
 /// ```
 /// <artworkID>.artwork/
 ///   package.json
 ///   assets/
 ///     original.<ext>
+///     preview.webp / lineart.webp   (see ArtworkPackageRuntimeStore)
+///   runtime/                        (see ArtworkPackageRuntimeStore)
 /// ```
 struct ArtworkPackageAssetStore {
     static let assetsDirectoryName = "assets"

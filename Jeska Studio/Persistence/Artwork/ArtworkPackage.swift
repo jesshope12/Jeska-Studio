@@ -15,11 +15,18 @@ import Foundation
 ///   package.json
 ///   assets/
 ///     original.<ext>   (optional source image)
+///     preview.webp     (generated after successful generation)
+///     lineart.webp     (generated after successful generation)
+///   runtime/
+///     palette.json
+///     geometry.bin
+///   project/           (reserved for future editor state)
 /// ```
 ///
 /// `package.json` encodes `formatVersion` and the domain `Artwork`.
-/// An `.artwork` package is the Studio working format — distinct from
-/// player-facing `.jeska` export packages.
+/// Runtime painting assets are written once after generation and become the
+/// canonical source for future publishing. An `.artwork` package is the Studio
+/// working format — distinct from player-facing `.jeska` export packages.
 struct ArtworkPackage: Codable, Equatable {
     /// Package format version for on-disk compatibility.
     var formatVersion: String

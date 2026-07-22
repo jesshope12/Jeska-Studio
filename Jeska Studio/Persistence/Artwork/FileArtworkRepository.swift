@@ -11,12 +11,14 @@ import Foundation
 ///
 /// Coordinates storage location, package reading, and package writing.
 /// Persists each Artwork as `<artworkID>.artwork/package.json`, with optional
-/// source imagery under `assets/`.
+/// source imagery under `assets/` and generated painting assets under
+/// `assets/` + `runtime/`.
 struct FileArtworkRepository: ArtworkRepository {
     private let storageLocation: ArtworkStorageLocation
     private let reader: ArtworkPackageReader
     private let writer: ArtworkPackageWriter
     private let assetStore: ArtworkPackageAssetStore
+    private let runtimeStore: ArtworkPackageRuntimeStore
     private let fileManager: FileManager
 
     init(
@@ -24,12 +26,14 @@ struct FileArtworkRepository: ArtworkRepository {
         reader: ArtworkPackageReader = FileArtworkPackageReader(),
         writer: ArtworkPackageWriter = FileArtworkPackageWriter(),
         assetStore: ArtworkPackageAssetStore = ArtworkPackageAssetStore(),
+        runtimeStore: ArtworkPackageRuntimeStore = ArtworkPackageRuntimeStore(),
         fileManager: FileManager = .default
     ) {
         self.storageLocation = storageLocation
         self.reader = reader
         self.writer = writer
         self.assetStore = assetStore
+        self.runtimeStore = runtimeStore
         self.fileManager = fileManager
     }
 
@@ -141,11 +145,29 @@ struct FileArtworkRepository: ArtworkRepository {
         let sourcePackage = storageLocation.packageURL(forArtworkID: id)
         let destinationPackage = storageLocation.packageURL(forArtworkID: newID)
         try assetStore.copyAssets(from: sourcePackage, to: destinationPackage)
+        try runtimeStore.copyRuntime(from: sourcePackage, to: destinationPackage)
 
         return duplicated
     }
 
     func sourceImageURL(for id: UUID) throws -> URL? {
+        let packageURL = try existingPackageURL(for: id)
+        return assetStore.sourceImageURL(inPackageAt: packageURL)
+    }
+
+    func saveRuntimeAssets(_ assets: ArtworkRuntimeAssets, for id: UUID) throws {
+        let packageURL = try existingPackageURL(for: id)
+        try runtimeStore.write(assets, intoPackageAt: packageURL)
+    }
+
+    func loadRuntimeAssets(for id: UUID) throws -> ArtworkRuntimeAssets? {
+        let packageURL = try existingPackageURL(for: id)
+        return runtimeStore.read(fromPackageAt: packageURL)
+    }
+
+    // MARK: - Private
+
+    private func existingPackageURL(for id: UUID) throws -> URL {
         let packageURL = storageLocation.packageURL(forArtworkID: id)
         var isDirectory: ObjCBool = false
         guard fileManager.fileExists(atPath: packageURL.path, isDirectory: &isDirectory),
@@ -153,10 +175,8 @@ struct FileArtworkRepository: ArtworkRepository {
         else {
             throw ArtworkPersistenceError.packageNotFound(packageURL)
         }
-        return assetStore.sourceImageURL(inPackageAt: packageURL)
+        return packageURL
     }
-
-    // MARK: - Private
 
     private func duplicatedTitle(from name: String) -> String {
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)

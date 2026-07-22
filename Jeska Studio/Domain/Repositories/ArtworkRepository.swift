@@ -25,4 +25,10 @@ protocol ArtworkRepository {
     func duplicate(id: UUID) throws -> Artwork
     /// Returns the stored source image URL for an artwork package, if any.
     func sourceImageURL(for id: UUID) throws -> URL?
+    /// Persists generated painting assets into an existing `.artwork` package.
+    func saveRuntimeAssets(_ assets: ArtworkRuntimeAssets, for id: UUID) throws
+    /// Loads generated painting assets when the complete set is present.
+    ///
+    /// Returns `nil` for older packages that have not been regenerated yet.
+    func loadRuntimeAssets(for id: UUID) throws -> ArtworkRuntimeAssets?
 }
