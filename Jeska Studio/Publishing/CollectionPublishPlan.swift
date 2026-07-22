@@ -7,6 +7,12 @@
 
 import Foundation
 
+/// One artwork plus its already-persisted runtime painting assets.
+struct CollectionPublishArtworkPayload: Equatable {
+    let artwork: Artwork
+    let runtimeAssets: ArtworkRuntimeAssets
+}
+
 /// Validated orchestration plan for publishing a Collection.
 ///
 /// Produced after repository lookups and validation succeed.
@@ -14,15 +20,19 @@ import Foundation
 struct CollectionPublishPlan: Equatable {
     /// The collection approved for publish.
     let collection: Collection
-    /// Member artworks in collection sort order.
-    let artworks: [Artwork]
+    /// Member artworks with loaded runtime assets, in collection sort order.
+    let payloads: [CollectionPublishArtworkPayload]
 
-    var artworkIDs: [UUID] {
-        artworks.map(\.id)
+    var artworks: [Artwork] {
+        payloads.map(\.artwork)
     }
 
-    init(collection: Collection, artworks: [Artwork]) {
+    var artworkIDs: [UUID] {
+        payloads.map(\.artwork.id)
+    }
+
+    init(collection: Collection, payloads: [CollectionPublishArtworkPayload]) {
         self.collection = collection
-        self.artworks = artworks
+        self.payloads = payloads
     }
 }

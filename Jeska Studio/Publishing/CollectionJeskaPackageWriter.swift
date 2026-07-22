@@ -7,26 +7,25 @@
 
 import Foundation
 
-/// Writes a published Collection `.jeska` package (v0.1.0 layout).
+/// Assembles a published Collection `.jeska` package from existing runtime assets.
 ///
 /// ```
 /// <CollectionName>.jeska/
 ///   manifest.json
 ///   collection.json
-///   artwork/<artwork-id>/package.json
+///   artworks/<artwork-id>/
+///     metadata.json
+///     preview.webp
+///     lineart.webp
+///     palette.json
+///     geometry.bin
 /// ```
 ///
-/// Nested artwork payloads reuse `ArtworkPackageWriter` (Studio `.artwork`
-/// representation). Does not call Export or invent new asset formats.
+/// Copies already-persisted painting assets. Does not call Generation or Export.
 struct CollectionJeskaPackageWriter {
-    private let artworkPackageWriter: ArtworkPackageWriter
     private let fileManager: FileManager
 
-    init(
-        artworkPackageWriter: ArtworkPackageWriter = FileArtworkPackageWriter(),
-        fileManager: FileManager = .default
-    ) {
-        self.artworkPackageWriter = artworkPackageWriter
+    init(fileManager: FileManager = .default) {
         self.fileManager = fileManager
     }
 
@@ -45,7 +44,7 @@ struct CollectionJeskaPackageWriter {
             try preparePackageDirectory(at: packageURL)
             try writeManifest(plan: plan, packageURL: packageURL)
             try writeCollectionDocument(plan: plan, packageURL: packageURL)
-            try writeArtworkPackages(plan: plan, packageURL: packageURL)
+            try writeArtworkRuntimeFolders(plan: plan, packageURL: packageURL)
         } catch let error as CollectionPublisherError {
             throw error
         } catch {
@@ -85,7 +84,10 @@ struct CollectionJeskaPackageWriter {
             attributes: nil
         )
         try fileManager.createDirectory(
-            at: packageURL.appendingPathComponent("artwork", isDirectory: true),
+            at: packageURL.appendingPathComponent(
+                PublishedJeskaPackageLayout.artworksDirectoryName,
+                isDirectory: true
+            ),
             withIntermediateDirectories: true,
             attributes: nil
         )
@@ -93,78 +95,90 @@ struct CollectionJeskaPackageWriter {
 
     private func writeManifest(plan: CollectionPublishPlan, packageURL: URL) throws {
         let manifest = PublishedJeskaManifest.make(
-            collectionID: plan.collection.id,
+            collection: plan.collection,
             artworkIDs: plan.artworkIDs
         )
-        try writeJSON(manifest, to: packageURL.appendingPathComponent("manifest.json"))
+        try writeJSON(
+            manifest,
+            to: packageURL.appendingPathComponent(PublishedJeskaPackageLayout.manifestFileName)
+        )
     }
 
     private func writeCollectionDocument(plan: CollectionPublishPlan, packageURL: URL) throws {
         let document = PublishedCollectionDocument(collection: plan.collection)
-        try writeJSON(document, to: packageURL.appendingPathComponent("collection.json"))
+        try writeJSON(
+            document,
+            to: packageURL.appendingPathComponent(PublishedJeskaPackageLayout.collectionFileName)
+        )
     }
 
-    private func writeArtworkPackages(plan: CollectionPublishPlan, packageURL: URL) throws {
-        let artworkRoot = packageURL.appendingPathComponent("artwork", isDirectory: true)
-        for artwork in plan.artworks {
-            let artworkFolder = artworkRoot.appendingPathComponent(
-                artwork.id.uuidString,
+    private func writeArtworkRuntimeFolders(
+        plan: CollectionPublishPlan,
+        packageURL: URL
+    ) throws {
+        let artworksRoot = packageURL.appendingPathComponent(
+            PublishedJeskaPackageLayout.artworksDirectoryName,
+            isDirectory: true
+        )
+
+        for payload in plan.payloads {
+            let artworkFolder = artworksRoot.appendingPathComponent(
+                payload.artwork.id.uuidString,
                 isDirectory: true
             )
-            try embedArtworkPackage(artwork, into: artworkFolder)
+            try writeArtworkRuntimeFolder(
+                payload: payload,
+                collection: plan.collection,
+                into: artworkFolder
+            )
         }
     }
 
-    /// Uses `ArtworkPackageWriter` to serialize an ArtworkPackage, then places
-    /// `package.json` at `artwork/<id>/package.json` inside the `.jeska`.
-    private func embedArtworkPackage(_ artwork: Artwork, into artworkFolder: URL) throws {
-        let tempRoot = fileManager.temporaryDirectory
-            .appendingPathComponent("jeska-publish-\(UUID().uuidString)", isDirectory: true)
-        defer { try? fileManager.removeItem(at: tempRoot) }
-
-        try fileManager.createDirectory(at: tempRoot, withIntermediateDirectories: true)
-        let temporaryArtworkPackageURL = tempRoot
-            .appendingPathComponent(artwork.id.uuidString, isDirectory: false)
-            .appendingPathExtension("artwork")
-
-        do {
-            try artworkPackageWriter.write(
-                ArtworkPackage(artwork: artwork),
-                to: temporaryArtworkPackageURL
-            )
-        } catch {
-            throw CollectionPublisherError.failedToWritePackage
-        }
-
-        let sourceJSON = temporaryArtworkPackageURL.appendingPathComponent(
-            ArtworkPackage.packageJSONFileName,
-            isDirectory: false
+    private func writeArtworkRuntimeFolder(
+        payload: CollectionPublishArtworkPayload,
+        collection: Collection,
+        into artworkFolder: URL
+    ) throws {
+        try fileManager.createDirectory(
+            at: artworkFolder,
+            withIntermediateDirectories: true,
+            attributes: nil
         )
-        guard fileManager.fileExists(atPath: sourceJSON.path) else {
-            throw CollectionPublisherError.failedToWritePackage
-        }
 
-        do {
-            try fileManager.createDirectory(
-                at: artworkFolder,
-                withIntermediateDirectories: true,
-                attributes: nil
-            )
-            let destinationJSON = artworkFolder.appendingPathComponent(
-                ArtworkPackage.packageJSONFileName,
-                isDirectory: false
-            )
-            if fileManager.fileExists(atPath: destinationJSON.path) {
-                try fileManager.removeItem(at: destinationJSON)
-            }
-            try fileManager.copyItem(at: sourceJSON, to: destinationJSON)
-        } catch {
-            throw CollectionPublisherError.failedToWritePackage
-        }
+        let metadata = try PublishedArtworkRuntimeMetadataBuilder.make(
+            artwork: payload.artwork,
+            collection: collection,
+            runtimeAssets: payload.runtimeAssets
+        )
+        try writeJSON(
+            metadata,
+            to: artworkFolder.appendingPathComponent(PublishedJeskaPackageLayout.metadataFileName)
+        )
+
+        try writeData(
+            payload.runtimeAssets.previewData,
+            to: artworkFolder.appendingPathComponent(PublishedJeskaPackageLayout.previewFileName)
+        )
+        try writeData(
+            payload.runtimeAssets.lineArtData,
+            to: artworkFolder.appendingPathComponent(PublishedJeskaPackageLayout.lineArtFileName)
+        )
+        try writeData(
+            payload.runtimeAssets.paletteData,
+            to: artworkFolder.appendingPathComponent(PublishedJeskaPackageLayout.paletteFileName)
+        )
+        try writeData(
+            payload.runtimeAssets.geometryData,
+            to: artworkFolder.appendingPathComponent(PublishedJeskaPackageLayout.geometryFileName)
+        )
     }
 
     private func writeJSON<T: Encodable>(_ value: T, to fileURL: URL) throws {
         let data = try PublishedJeskaJSONCoding.encode(value)
+        try writeData(data, to: fileURL)
+    }
+
+    private func writeData(_ data: Data, to fileURL: URL) throws {
         do {
             try data.write(to: fileURL, options: .atomic)
         } catch {

@@ -11,11 +11,12 @@ import Foundation
 
 /// DEBUG verification for the Collection → `.jeska` publishing pipeline.
 ///
-/// Create Artwork → persist → Create Collection → persist → Publish →
-/// verify `.jeska` directory structure.
+/// Create Artwork → persist runtime assets → Create Collection → persist →
+/// Publish → verify runtime `.jeska` directory structure.
 enum CollectionPublishingVerification {
     static func run() throws {
         try verifyPublishPipeline()
+        try verifyMissingRuntimeAssetsFail()
         print("CollectionPublishingVerification: all checks passed.")
     }
 
@@ -45,6 +46,10 @@ enum CollectionPublishingVerification {
             status: .generated
         )
         try artworkRepository.create(artwork)
+        try artworkRepository.saveRuntimeAssets(
+            makeValidRuntimeAssets(),
+            for: artwork.id
+        )
 
         let collection = Collection(
             id: UUID(),
@@ -77,14 +82,75 @@ enum CollectionPublishingVerification {
 
         try verifyPackageStructure(
             packageURL: result.packageURL,
-            collectionID: collection.id,
+            collection: collection,
             artworkID: artwork.id
         )
     }
 
+    private static func verifyMissingRuntimeAssetsFail() throws {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent(
+                "jeska-publish-missing-runtime-\(UUID().uuidString)",
+                isDirectory: true
+            )
+        defer { try? FileManager.default.removeItem(at: root) }
+
+        let artworkRoot = root.appendingPathComponent("artworks", isDirectory: true)
+        let collectionRoot = root.appendingPathComponent("collections", isDirectory: true)
+        let publishRoot = root.appendingPathComponent("published", isDirectory: true)
+        try FileManager.default.createDirectory(at: publishRoot, withIntermediateDirectories: true)
+
+        let artworkRepository = FileArtworkRepository(
+            storageLocation: FileArtworkStorageLocation(rootURL: artworkRoot)
+        )
+        let collectionRepository = FileCollectionRepository(
+            storageLocation: FileCollectionStorageLocation(rootURL: collectionRoot)
+        )
+
+        let artwork = Artwork(
+            id: UUID(),
+            name: "Unpublished Draft",
+            status: .draft
+        )
+        try artworkRepository.create(artwork)
+
+        let collection = Collection(
+            id: UUID(),
+            title: "Incomplete Collection",
+            coverArtworkID: artwork.id,
+            artworkReferences: [
+                ArtworkReference(
+                    artworkID: artwork.id,
+                    displayName: artwork.name,
+                    sortOrder: 0
+                ),
+            ]
+        )
+        try collectionRepository.create(collection)
+
+        let publisher = CollectionPublisher(
+            collectionRepository: collectionRepository,
+            artworkRepository: artworkRepository
+        )
+
+        do {
+            _ = try publisher.publish(
+                context: CollectionPublishContext(
+                    collectionID: collection.id,
+                    destinationDirectoryURL: publishRoot
+                )
+            )
+            throw VerificationError.expectedMissingRuntimeFailure
+        } catch CollectionPublisherError.missingRuntimeAssets(let id) {
+            guard id == artwork.id else {
+                throw VerificationError.expectedMissingRuntimeFailure
+            }
+        }
+    }
+
     private static func verifyPackageStructure(
         packageURL: URL,
-        collectionID: UUID,
+        collection: Collection,
         artworkID: UUID
     ) throws {
         let fileManager = FileManager.default
@@ -97,41 +163,117 @@ enum CollectionPublishingVerification {
             throw VerificationError.packageMissing
         }
 
-        let manifestURL = packageURL.appendingPathComponent("manifest.json")
-        let collectionURL = packageURL.appendingPathComponent("collection.json")
-        let artworkPackageURL = packageURL
-            .appendingPathComponent("artwork", isDirectory: true)
+        let manifestURL = packageURL.appendingPathComponent(
+            PublishedJeskaPackageLayout.manifestFileName
+        )
+        let collectionURL = packageURL.appendingPathComponent(
+            PublishedJeskaPackageLayout.collectionFileName
+        )
+        let artworkFolder = packageURL
+            .appendingPathComponent(
+                PublishedJeskaPackageLayout.artworksDirectoryName,
+                isDirectory: true
+            )
             .appendingPathComponent(artworkID.uuidString, isDirectory: true)
-            .appendingPathComponent("package.json")
+
+        let requiredArtworkFiles = [
+            PublishedJeskaPackageLayout.metadataFileName,
+            PublishedJeskaPackageLayout.previewFileName,
+            PublishedJeskaPackageLayout.lineArtFileName,
+            PublishedJeskaPackageLayout.paletteFileName,
+            PublishedJeskaPackageLayout.geometryFileName,
+        ]
 
         guard fileManager.fileExists(atPath: manifestURL.path),
-              fileManager.fileExists(atPath: collectionURL.path),
-              fileManager.fileExists(atPath: artworkPackageURL.path)
+              fileManager.fileExists(atPath: collectionURL.path)
         else {
             throw VerificationError.structureMismatch
         }
 
-        // Nested artwork payload must decode as an ArtworkPackage.
-        let artworkData = try Data(contentsOf: artworkPackageURL)
-        let nestedPackage = try ArtworkPackageJSONCoding.decode(artworkData)
-        guard nestedPackage.artwork.id == artworkID else {
-            throw VerificationError.nestedArtworkMismatch
+        for fileName in requiredArtworkFiles {
+            let url = artworkFolder.appendingPathComponent(fileName)
+            guard fileManager.fileExists(atPath: url.path) else {
+                throw VerificationError.structureMismatch
+            }
+        }
+
+        // Studio-only payloads must not appear in the published package.
+        let nestedPackageJSON = artworkFolder.appendingPathComponent(
+            ArtworkPackage.packageJSONFileName
+        )
+        guard !fileManager.fileExists(atPath: nestedPackageJSON.path) else {
+            throw VerificationError.studioPayloadPresent
+        }
+
+        let metadataData = try Data(
+            contentsOf: artworkFolder.appendingPathComponent(
+                PublishedJeskaPackageLayout.metadataFileName
+            )
+        )
+        let metadata = try JSONDecoder().decode(JeskaArtworkMetadata.self, from: metadataData)
+        guard metadata.title == "Lion",
+              metadata.collection == collection.title,
+              metadata.colourCount == 1,
+              metadata.regionCount == 1
+        else {
+            throw VerificationError.metadataMismatch
         }
 
         let manifestData = try Data(contentsOf: manifestURL)
         let manifest = try JSONDecoder().decode(PublishedJeskaManifest.self, from: manifestData)
-        guard manifest.packageIdentifier == collectionID.uuidString,
-              manifest.formatVersion == PublishedJeskaManifest.currentFormatVersion
+        guard manifest.packageIdentifier == collection.id.uuidString,
+              manifest.formatVersion == PublishedJeskaManifest.currentFormatVersion,
+              manifest.title == collection.title,
+              manifest.coverArtworkID == artworkID,
+              manifest.artworkIDs == [artworkID]
         else {
             throw VerificationError.manifestMismatch
         }
     }
 
+    /// Minimal valid palette + JSKG v2 header (regionCount = 1) for publish tests.
+    private static func makeValidRuntimeAssets() -> ArtworkRuntimeAssets {
+        let paletteJSON = """
+        {
+          "colours" : [
+            {
+              "blue" : 40,
+              "displayNumber" : 1,
+              "green" : 80,
+              "id" : "paint-1",
+              "red" : 200
+            }
+          ]
+        }
+        """
+
+        var geometry = Data()
+        geometry.append(GeometryBinaryEncoder.magic)
+        appendUInt32(GeometryBinaryEncoder.formatVersion, to: &geometry) // version
+        appendUInt32(1, to: &geometry) // width
+        appendUInt32(1, to: &geometry) // height
+        appendUInt32(1, to: &geometry) // regionCount
+
+        return ArtworkRuntimeAssets(
+            previewData: Data([0x89, 0x50, 0x4E, 0x47]),
+            lineArtData: Data([0x89, 0x50, 0x4E, 0x47, 0x0A]),
+            paletteData: Data(paletteJSON.utf8),
+            geometryData: geometry
+        )
+    }
+
+    private static func appendUInt32(_ value: UInt32, to data: inout Data) {
+        var littleEndian = value.littleEndian
+        withUnsafeBytes(of: &littleEndian) { data.append(contentsOf: $0) }
+    }
+
     private enum VerificationError: Error {
         case packageMissing
         case structureMismatch
-        case nestedArtworkMismatch
+        case studioPayloadPresent
+        case metadataMismatch
         case manifestMismatch
+        case expectedMissingRuntimeFailure
     }
 }
 

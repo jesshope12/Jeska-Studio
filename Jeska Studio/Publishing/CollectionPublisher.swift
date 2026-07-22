@@ -7,18 +7,20 @@
 
 import Foundation
 
-/// Orchestrates publishing a Studio Collection into a `.jeska` package.
+/// Assembles a Studio Collection into a runtime `.jeska` package.
 ///
 /// Flow:
 /// 1. Load collection
 /// 2. Validate collection
 /// 3. Load referenced artworks
-/// 4. Build `CollectionPublishPlan`
-/// 5. Write `.jeska` package
-/// 6. Return `CollectionPublishResult`
+/// 4. Load + validate runtime assets from each `.artwork` package
+/// 5. Build `CollectionPublishPlan`
+/// 6. Copy assets into the published package
+/// 7. Return `CollectionPublishResult`
 ///
-/// Depends on repository ports and reuses `ArtworkPackageWriter` for nested
-/// artwork payloads. Does not modify Export or Generation.
+/// Does not regenerate painting assets. Generation remains responsible for
+/// creating runtime files; repositories load them; this publisher only validates
+/// and assembles.
 struct CollectionPublisher {
     private let collectionRepository: CollectionRepository
     private let artworkRepository: ArtworkRepository
@@ -27,21 +29,19 @@ struct CollectionPublisher {
     init(
         collectionRepository: CollectionRepository,
         artworkRepository: ArtworkRepository,
-        artworkPackageWriter: ArtworkPackageWriter = FileArtworkPackageWriter()
+        packageWriter: CollectionJeskaPackageWriter = CollectionJeskaPackageWriter()
     ) {
         self.collectionRepository = collectionRepository
         self.artworkRepository = artworkRepository
-        self.packageWriter = CollectionJeskaPackageWriter(
-            artworkPackageWriter: artworkPackageWriter
-        )
+        self.packageWriter = packageWriter
     }
 
     /// Validates the collection and returns an orchestration plan.
     func plan(context: CollectionPublishContext) throws -> CollectionPublishPlan {
         let collection = try loadCollection(id: context.collectionID)
         try validateCollection(collection)
-        let artworks = try loadReferencedArtworks(for: collection)
-        return CollectionPublishPlan(collection: collection, artworks: artworks)
+        let payloads = try loadArtworkPayloads(for: collection)
+        return CollectionPublishPlan(collection: collection, payloads: payloads)
     }
 
     /// Publishes the collection to a `.jeska` package under the context destination.
@@ -93,27 +93,64 @@ private extension CollectionPublisher {
         }
     }
 
-    func loadReferencedArtworks(for collection: Collection) throws -> [Artwork] {
+    func loadArtworkPayloads(for collection: Collection) throws -> [CollectionPublishArtworkPayload] {
         let orderedReferences = collection.artworkReferences.sorted {
             $0.sortOrder < $1.sortOrder
         }
 
-        var artworks: [Artwork] = []
-        artworks.reserveCapacity(orderedReferences.count)
+        var payloads: [CollectionPublishArtworkPayload] = []
+        payloads.reserveCapacity(orderedReferences.count)
 
         for reference in orderedReferences {
-            let artwork: Artwork?
-            do {
-                artwork = try artworkRepository.fetch(id: reference.artworkID)
-            } catch {
-                throw CollectionPublisherError.artworkNotFound(reference.artworkID)
-            }
-            guard let artwork else {
-                throw CollectionPublisherError.artworkNotFound(reference.artworkID)
-            }
-            artworks.append(artwork)
+            let artwork = try loadArtwork(id: reference.artworkID)
+            let runtimeAssets = try loadRequiredRuntimeAssets(for: artwork.id)
+            payloads.append(
+                CollectionPublishArtworkPayload(
+                    artwork: artwork,
+                    runtimeAssets: runtimeAssets
+                )
+            )
         }
 
-        return artworks
+        return payloads
+    }
+
+    func loadArtwork(id: UUID) throws -> Artwork {
+        let artwork: Artwork?
+        do {
+            artwork = try artworkRepository.fetch(id: id)
+        } catch {
+            throw CollectionPublisherError.artworkNotFound(id)
+        }
+        guard let artwork else {
+            throw CollectionPublisherError.artworkNotFound(id)
+        }
+        return artwork
+    }
+
+    func loadRequiredRuntimeAssets(for artworkID: UUID) throws -> ArtworkRuntimeAssets {
+        let assets: ArtworkRuntimeAssets?
+        do {
+            assets = try artworkRepository.loadRuntimeAssets(for: artworkID)
+        } catch let error as CollectionPublisherError {
+            throw error
+        } catch {
+            throw CollectionPublisherError.missingRuntimeAssets(artworkID)
+        }
+
+        guard let assets else {
+            throw CollectionPublisherError.missingRuntimeAssets(artworkID)
+        }
+
+        // Explicit presence checks — never regenerate missing files.
+        guard !assets.previewData.isEmpty,
+              !assets.lineArtData.isEmpty,
+              !assets.paletteData.isEmpty,
+              !assets.geometryData.isEmpty
+        else {
+            throw CollectionPublisherError.missingRuntimeAssets(artworkID)
+        }
+
+        return assets
     }
 }

@@ -7,10 +7,10 @@
 
 import Foundation
 
-/// `collection.json` for a published Collection `.jeska` package (v0.1.0).
+/// `collection.json` for a published Collection `.jeska` package.
 ///
 /// Carries Collection presentation and ordered membership only — not Artwork
-/// painting payloads (those live under `artwork/<id>/package.json`).
+/// painting payloads (those live under `artworks/<id>/`).
 struct PublishedCollectionDocument: Codable, Equatable {
     var id: UUID
     var title: String
