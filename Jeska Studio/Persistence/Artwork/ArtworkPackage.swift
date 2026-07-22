@@ -13,6 +13,8 @@ import Foundation
 /// ```
 /// <artworkID>.artwork/
 ///   package.json
+///   assets/
+///     original.<ext>   (optional source image)
 /// ```
 ///
 /// `package.json` encodes `formatVersion` and the domain `Artwork`.

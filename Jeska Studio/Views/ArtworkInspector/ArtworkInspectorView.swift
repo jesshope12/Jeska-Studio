@@ -44,6 +44,39 @@ struct ArtworkInspectorView: View {
         .onChange(of: selectedArtworkID) { _, newValue in
             viewModel.updateSelection(artworkID: newValue)
         }
+        .confirmationDialog(
+            "Delete Artwork?",
+            isPresented: $viewModel.isShowingDeleteConfirmation,
+            titleVisibility: .visible
+        ) {
+            Button("Delete", role: .destructive) {
+                viewModel.confirmDelete()
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("“\(viewModel.title)” will be permanently deleted. This cannot be undone.")
+        }
+        .sheet(isPresented: $viewModel.isShowingAddToCollectionSheet) {
+            AddToCollectionSheet(
+                collections: viewModel.availableCollections,
+                onSelect: { collection in
+                    viewModel.addToCollection(collection)
+                },
+                onCancel: {
+                    viewModel.isShowingAddToCollectionSheet = false
+                }
+            )
+        }
+        .alert(
+            "Unable to Complete Action",
+            isPresented: actionErrorIsPresented
+        ) {
+            Button("OK", role: .cancel) {
+                viewModel.dismissActionError()
+            }
+        } message: {
+            Text(viewModel.actionErrorMessage ?? "")
+        }
     }
 
     // MARK: - Content
@@ -75,10 +108,12 @@ struct ArtworkInspectorView: View {
             .aspectRatio(4 / 3, contentMode: .fit)
             .accessibilityHidden(true)
 
-            Text(viewModel.title)
+            TextField("Title", text: $viewModel.editingTitle)
+                .textFieldStyle(.roundedBorder)
                 .font(Typography.sectionTitle)
-                .foregroundStyle(.primary)
-                .frame(maxWidth: .infinity, alignment: .leading)
+                .onSubmit {
+                    viewModel.commitRename()
+                }
         }
     }
 
@@ -123,10 +158,10 @@ struct ArtworkInspectorView: View {
                     viewModel.duplicate()
                 }
                 actionButton("Delete", systemImage: "trash", role: .destructive) {
-                    viewModel.delete()
+                    viewModel.requestDelete()
                 }
                 actionButton("Add to Collection", systemImage: "rectangle.stack.badge.plus") {
-                    viewModel.addToCollection()
+                    viewModel.beginAddToCollection()
                 }
             }
         }
@@ -153,6 +188,17 @@ struct ArtworkInspectorView: View {
         } description: {
             Text("Select an artwork to view its details.")
         }
+    }
+
+    private var actionErrorIsPresented: Binding<Bool> {
+        Binding(
+            get: { viewModel.actionErrorMessage != nil },
+            set: { isPresented in
+                if !isPresented {
+                    viewModel.dismissActionError()
+                }
+            }
+        )
     }
 }
 
@@ -190,14 +236,41 @@ struct ArtworkInspectorView: View {
     .frame(width: Theme.Layout.inspectorWidth + 40, height: 720)
 }
 
-private struct PreviewInspectorArtworkRepository: ArtworkRepository {
-    let artworks: [Artwork]
+private final class PreviewInspectorArtworkRepository: ArtworkRepository {
+    var artworks: [Artwork]
+
+    init(artworks: [Artwork]) {
+        self.artworks = artworks
+    }
 
     func fetchAll() throws -> [Artwork] { artworks }
     func fetch(id: UUID) throws -> Artwork? { artworks.first { $0.id == id } }
-    func create(_ artwork: Artwork) throws {}
-    func update(_ artwork: Artwork) throws {}
-    func delete(id: UUID) throws {}
+    func create(_ artwork: Artwork) throws { artworks.append(artwork) }
+    func create(_ artwork: Artwork, copyingSourceImageFrom sourceURL: URL) throws {
+        artworks.append(artwork)
+    }
+    func update(_ artwork: Artwork) throws {
+        guard let index = artworks.firstIndex(where: { $0.id == artwork.id }) else { return }
+        artworks[index] = artwork
+    }
+    func delete(id: UUID) throws {
+        artworks.removeAll { $0.id == id }
+    }
+    func duplicate(id: UUID) throws -> Artwork {
+        guard let original = artworks.first(where: { $0.id == id }) else {
+            throw ArtworkPersistenceError.packageNotFound(URL(fileURLWithPath: "/"))
+        }
+        let copy = Artwork(
+            id: UUID(),
+            name: original.name.hasSuffix(" (Copy)") ? original.name : "\(original.name) (Copy)",
+            asset: original.asset,
+            metadata: original.metadata,
+            status: original.status == .draft ? .draft : .generated
+        )
+        artworks.append(copy)
+        return copy
+    }
+    func sourceImageURL(for id: UUID) throws -> URL? { nil }
 }
 
 private struct PreviewInspectorCollectionRepository: CollectionRepository {

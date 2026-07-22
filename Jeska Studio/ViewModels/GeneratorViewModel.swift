@@ -137,6 +137,45 @@ final class GeneratorViewModel {
         generationDiagnosticsHistory = []
     }
 
+    /// Seeds the workspace with an existing Studio artwork and its source image.
+    ///
+    /// When `autoGenerate` is true, runs the active generation pipeline immediately.
+    func loadExistingArtwork(
+        _ artwork: Artwork,
+        importedImage: ImportedImage,
+        autoGenerate: Bool = true
+    ) {
+        clearErrorMessages()
+        lastImageLoadDuration = nil
+
+        workspace = ArtworkWorkspace(
+            artwork: artwork,
+            importedImage: importedImage,
+            generationSettings: workspace.generationSettings
+        )
+
+        if autoGenerate {
+            scheduleQuantisation()
+        }
+    }
+
+    /// Marks the session artwork as generated and updates `modifiedDate`.
+    ///
+    /// Preserves `.assignedToCollection` / `.published` when already set.
+    @discardableResult
+    func markArtworkGenerated() -> Artwork? {
+        guard var artwork = workspace.artwork else { return nil }
+        artwork.modifiedDate = Date()
+        switch artwork.status {
+        case .draft, .generated:
+            artwork.status = .generated
+        case .assignedToCollection, .published:
+            break
+        }
+        workspace.artwork = artwork
+        return artwork
+    }
+
     func importArtwork(from url: URL) {
         clearErrorMessages()
 

@@ -8,19 +8,28 @@
 import Foundation
 import Observation
 
-/// Read-only presentation model for the Artwork Inspector.
+/// Presentation and actions for the Artwork Inspector.
 ///
-/// Observes library selection and reloads artwork + collection membership
+/// Observes library selection and mutates artwork / collection membership
 /// through repositories — never via direct filesystem access.
 @Observable
 @MainActor
 final class ArtworkInspectorViewModel {
     private(set) var artwork: Artwork?
     private(set) var collectionTitles: [String] = []
+    private(set) var availableCollections: [Collection] = []
     private(set) var loadErrorMessage: String?
+    private(set) var actionErrorMessage: String?
+
+    var editingTitle: String = ""
+    var isShowingDeleteConfirmation = false
+    var isShowingAddToCollectionSheet = false
 
     private let artworkRepository: any ArtworkRepository
     private let collectionRepository: any CollectionRepository
+    /// Called after mutations. Pass an artwork ID to select, or `nil` to keep/clear via reload.
+    private var onArtworksDidChange: (UUID?) -> Void
+    private var onRequestGenerate: (UUID) -> Void
 
     private static let unavailable = "Not available"
     private static let notAssigned = "Not assigned to a collection"
@@ -80,10 +89,23 @@ final class ArtworkInspectorViewModel {
 
     init(
         artworkRepository: (any ArtworkRepository)? = nil,
-        collectionRepository: (any CollectionRepository)? = nil
+        collectionRepository: (any CollectionRepository)? = nil,
+        onArtworksDidChange: @escaping (UUID?) -> Void = { _ in },
+        onRequestGenerate: @escaping (UUID) -> Void = { _ in }
     ) {
-        self.artworkRepository = artworkRepository ?? Self.makeDefaultArtworkRepository()
-        self.collectionRepository = collectionRepository ?? Self.makeDefaultCollectionRepository()
+        self.artworkRepository = artworkRepository ?? StudioRepositories.makeArtworkRepository()
+        self.collectionRepository = collectionRepository ?? StudioRepositories.makeCollectionRepository()
+        self.onArtworksDidChange = onArtworksDidChange
+        self.onRequestGenerate = onRequestGenerate
+    }
+
+    /// Updates library coordination callbacks without recreating the view model.
+    func configure(
+        onArtworksDidChange: @escaping (UUID?) -> Void,
+        onRequestGenerate: @escaping (UUID) -> Void
+    ) {
+        self.onArtworksDidChange = onArtworksDidChange
+        self.onRequestGenerate = onRequestGenerate
     }
 
     // MARK: - Selection
@@ -95,6 +117,7 @@ final class ArtworkInspectorViewModel {
         guard let artworkID else {
             artwork = nil
             collectionTitles = []
+            editingTitle = ""
             return
         }
 
@@ -103,35 +126,125 @@ final class ArtworkInspectorViewModel {
             collectionTitles = try membershipTitles(for: artworkID)
             if artwork == nil {
                 collectionTitles = []
+                editingTitle = ""
+            } else {
+                editingTitle = artwork?.name ?? ""
             }
         } catch {
             artwork = nil
             collectionTitles = []
+            editingTitle = ""
             loadErrorMessage = error.localizedDescription
         }
     }
 
-    // MARK: - Actions (stubs)
+    func dismissActionError() {
+        actionErrorMessage = nil
+    }
+
+    // MARK: - Actions
 
     func regenerate() {
-        // TODO: Regenerate the selected artwork.
+        guard let artwork else { return }
+        onRequestGenerate(artwork.id)
     }
 
     func duplicate() {
-        // TODO: Duplicate the selected artwork via ArtworkRepository.
+        guard let artwork else { return }
+        actionErrorMessage = nil
+
+        do {
+            let copy = try artworkRepository.duplicate(id: artwork.id)
+            onArtworksDidChange(copy.id)
+            updateSelection(artworkID: copy.id)
+        } catch {
+            actionErrorMessage = error.localizedDescription
+        }
     }
 
-    func delete() {
-        // TODO: Delete the selected artwork via ArtworkRepository.
+    func requestDelete() {
+        guard artwork != nil else { return }
+        isShowingDeleteConfirmation = true
     }
 
-    func addToCollection() {
-        // TODO: Assign the selected artwork to a collection.
+    func confirmDelete() {
+        guard let artwork else { return }
+        actionErrorMessage = nil
+        isShowingDeleteConfirmation = false
+
+        do {
+            try artworkRepository.delete(id: artwork.id)
+            self.artwork = nil
+            collectionTitles = []
+            editingTitle = ""
+            onArtworksDidChange(nil)
+        } catch {
+            actionErrorMessage = error.localizedDescription
+        }
     }
 
-    // MARK: - Private
+    func commitRename() {
+        guard var artwork else { return }
+        let trimmed = editingTitle.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else {
+            editingTitle = artwork.name
+            return
+        }
+        guard trimmed != artwork.name else { return }
 
-    private func membershipTitles(for artworkID: UUID) throws -> [String] {
+        actionErrorMessage = nil
+        artwork.name = trimmed
+        artwork.modifiedDate = Date()
+
+        do {
+            try artworkRepository.update(artwork)
+            self.artwork = artwork
+            onArtworksDidChange(artwork.id)
+            updateSelection(artworkID: artwork.id)
+        } catch {
+            editingTitle = self.artwork?.name ?? ""
+            actionErrorMessage = error.localizedDescription
+        }
+    }
+
+    func beginAddToCollection() {
+        guard artwork != nil else { return }
+        actionErrorMessage = nil
+
+        do {
+            availableCollections = try collectionRepository.fetchAll()
+                .sorted { $0.title.localizedCaseInsensitiveCompare($1.title) == .orderedAscending }
+            isShowingAddToCollectionSheet = true
+        } catch {
+            actionErrorMessage = error.localizedDescription
+        }
+    }
+
+    func addToCollection(_ collection: Collection) {
+        guard var artwork else { return }
+        actionErrorMessage = nil
+
+        var updatedCollection = collection
+        updatedCollection.assignArtwork(&artwork)
+        updatedCollection.modifiedDate = Date()
+        artwork.modifiedDate = Date()
+
+        do {
+            try collectionRepository.update(updatedCollection)
+            try artworkRepository.update(artwork)
+            isShowingAddToCollectionSheet = false
+            onArtworksDidChange(artwork.id)
+            updateSelection(artworkID: artwork.id)
+        } catch {
+            actionErrorMessage = error.localizedDescription
+        }
+    }
+}
+
+// MARK: - Private
+
+private extension ArtworkInspectorViewModel {
+    func membershipTitles(for artworkID: UUID) throws -> [String] {
         try collectionRepository
             .fetchAll()
             .filter { collection in
@@ -141,30 +254,10 @@ final class ArtworkInspectorViewModel {
             .sorted { $0.localizedCaseInsensitiveCompare($1) == .orderedAscending }
     }
 
-    private static let dateFormatter: DateFormatter = {
+    static let dateFormatter: DateFormatter = {
         let formatter = DateFormatter()
         formatter.dateStyle = .medium
         formatter.timeStyle = .short
         return formatter
     }()
-
-    private static func makeDefaultArtworkRepository() -> any ArtworkRepository {
-        FileArtworkRepository(
-            storageLocation: FileArtworkStorageLocation(rootURL: studioSupportURL.appendingPathComponent("Artworks", isDirectory: true))
-        )
-    }
-
-    private static func makeDefaultCollectionRepository() -> any CollectionRepository {
-        FileCollectionRepository(
-            storageLocation: FileCollectionStorageLocation(rootURL: studioSupportURL.appendingPathComponent("Collections", isDirectory: true))
-        )
-    }
-
-    private static var studioSupportURL: URL {
-        let appSupport = FileManager.default.urls(
-            for: .applicationSupportDirectory,
-            in: .userDomainMask
-        ).first!
-        return appSupport.appendingPathComponent("Jeska Studio", isDirectory: true)
-    }
 }

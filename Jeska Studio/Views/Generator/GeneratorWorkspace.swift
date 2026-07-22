@@ -10,11 +10,29 @@ import UniformTypeIdentifiers
 
 /// The primary generator workspace for Jeska Studio.
 struct GeneratorWorkspace: View {
+    /// Optional library session — seeds an existing artwork and enables Save & Close.
+    let session: ArtworkGeneratorSession?
+    let onSaveAndClose: ((Artwork) -> Void)?
+    let onCancel: (() -> Void)?
+
     @State private var viewModel = GeneratorViewModel()
     @State private var isShowingImporter = false
     @State private var selectedRegionID: UInt32?
     @State private var regionInspectorOptions = RegionInspectorDisplayOptions.default
     @State private var showRegionQualityHeatmap = false
+    @State private var didSeedSession = false
+
+    private var isLibrarySession: Bool { session != nil }
+
+    init(
+        session: ArtworkGeneratorSession? = nil,
+        onSaveAndClose: ((Artwork) -> Void)? = nil,
+        onCancel: (() -> Void)? = nil
+    ) {
+        self.session = session
+        self.onSaveAndClose = onSaveAndClose
+        self.onCancel = onCancel
+    }
 
     var body: some View {
         ScrollView {
@@ -22,8 +40,20 @@ struct GeneratorWorkspace: View {
                 header
 
                 HStack(spacing: Theme.Spacing.md) {
-                    Button("Import Artwork") {
-                        isShowingImporter = true
+                    if isLibrarySession {
+                        if let onCancel {
+                            Button("Close", action: onCancel)
+                        }
+
+                        Button("Save & Close") {
+                            saveAndClose()
+                        }
+                        .disabled(!canSaveAndClose)
+                        .keyboardShortcut(.defaultAction)
+                    } else {
+                        Button("Import Artwork") {
+                            isShowingImporter = true
+                        }
                     }
 
                     if viewModel.isGenerating {
@@ -98,6 +128,9 @@ struct GeneratorWorkspace: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Theme.Colors.workspaceBackground)
+        .onAppear {
+            seedSessionIfNeeded()
+        }
         .onChange(of: viewModel.exportResult?.package.timestamp) { _, _ in
             selectedRegionID = nil
         }
@@ -182,12 +215,35 @@ struct GeneratorWorkspace: View {
         }
     }
 
+    private var canSaveAndClose: Bool {
+        !viewModel.isGenerating && viewModel.exportResult != nil
+    }
+
+    private func seedSessionIfNeeded() {
+        guard !didSeedSession, let session else { return }
+        didSeedSession = true
+        viewModel.loadExistingArtwork(
+            session.artwork,
+            importedImage: session.importedImage,
+            autoGenerate: true
+        )
+    }
+
+    private func saveAndClose() {
+        guard let artwork = viewModel.markArtworkGenerated() else { return }
+        onSaveAndClose?(artwork)
+    }
+
     private var header: some View {
         VStack(alignment: .leading, spacing: Theme.Spacing.xs) {
-            Text("Jeska Studio")
+            Text(isLibrarySession ? session?.artwork.name ?? "Generate Artwork" : "Jeska Studio")
                 .font(Typography.heroTitle)
 
-            Text("Engines 1–6 — Full paint-by-number pipeline")
+            Text(
+                isLibrarySession
+                    ? "Generate paint-by-number artwork, then save back to the library."
+                    : "Engines 1–6 — Full paint-by-number pipeline"
+            )
                 .font(Typography.heroSubtitle)
                 .foregroundStyle(Theme.Colors.subtleText)
         }

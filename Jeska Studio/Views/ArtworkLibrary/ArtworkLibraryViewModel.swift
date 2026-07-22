@@ -8,6 +8,19 @@
 import Foundation
 import Observation
 
+/// Session payload for presenting the generator over a library artwork.
+struct ArtworkGeneratorSession: Identifiable {
+    let id: UUID
+    let artwork: Artwork
+    let importedImage: ImportedImage
+
+    init(artwork: Artwork, importedImage: ImportedImage) {
+        self.id = artwork.id
+        self.artwork = artwork
+        self.importedImage = importedImage
+    }
+}
+
 /// Drives the Artwork Library screen from `ArtworkRepository`.
 @Observable
 @MainActor
@@ -15,11 +28,15 @@ final class ArtworkLibraryViewModel {
     private(set) var artworks: [Artwork] = []
     private(set) var isLoading = false
     private(set) var loadErrorMessage: String?
+    private(set) var actionErrorMessage: String?
 
     var selectedArtwork: Artwork?
     var searchText = ""
+    var isShowingImporter = false
+    var generatorSession: ArtworkGeneratorSession?
 
     private let repository: any ArtworkRepository
+    private let imageImportService = ImageImportService()
 
     /// Artworks filtered by the current search query (name match).
     var filteredArtworks: [Artwork] {
@@ -28,8 +45,12 @@ final class ArtworkLibraryViewModel {
         return artworks.filter { $0.name.localizedCaseInsensitiveContains(query) }
     }
 
+    var canGenerateSelectedArtwork: Bool {
+        selectedArtwork != nil
+    }
+
     init(repository: (any ArtworkRepository)? = nil) {
-        self.repository = repository ?? Self.makeDefaultRepository()
+        self.repository = repository ?? StudioRepositories.makeArtworkRepository()
     }
 
     /// Reloads the artwork list from the repository.
@@ -60,34 +81,108 @@ final class ArtworkLibraryViewModel {
         selectedArtwork = artwork
     }
 
-    /// Present an image importer and create a new artwork.
-    func importImage() {
-        // TODO: Present image importer and create artwork via ArtworkRepository.
+    func dismissActionError() {
+        actionErrorMessage = nil
     }
 
-    /// Open the generation workspace for a new or selected artwork.
-    func generateArtwork() {
-        // TODO: Navigate to generation workspace.
+    // MARK: - Import
+
+    func beginImportImage() {
+        isShowingImporter = true
     }
 
-    // MARK: - Defaults
+    /// Creates a draft artwork from a user-selected image via the repository.
+    func importImage(from url: URL) {
+        actionErrorMessage = nil
 
-    /// Application Support root for Studio `.artwork` packages.
-    ///
-    /// Lives in the UI layer so Persistence path policy stays caller-supplied.
-    private static func makeDefaultRepository() -> any ArtworkRepository {
-        FileArtworkRepository(
-            storageLocation: FileArtworkStorageLocation(rootURL: defaultArtworkRootURL)
+        let title = Self.title(from: url)
+        let artworkID = UUID()
+        let artwork = Artwork(
+            id: artworkID,
+            name: title,
+            asset: ArtworkAsset(
+                originalFilename: url.lastPathComponent,
+                sourceImageIdentifier: artworkID
+            ),
+            status: .draft
         )
+
+        do {
+            try repository.create(artwork, copyingSourceImageFrom: url)
+            loadArtworks()
+            if let saved = artworks.first(where: { $0.id == artwork.id }) {
+                selectedArtwork = saved
+            } else {
+                selectedArtwork = artwork
+            }
+        } catch {
+            actionErrorMessage = error.localizedDescription
+        }
     }
 
-    private static var defaultArtworkRootURL: URL {
-        let appSupport = FileManager.default.urls(
-            for: .applicationSupportDirectory,
-            in: .userDomainMask
-        ).first!
-        return appSupport
-            .appendingPathComponent("Jeska Studio", isDirectory: true)
-            .appendingPathComponent("Artworks", isDirectory: true)
+    // MARK: - Generate
+
+    /// Opens the generator for the selected artwork.
+    func generateSelectedArtwork() {
+        guard let selectedArtwork else {
+            actionErrorMessage = "Select an artwork to generate."
+            return
+        }
+        openGenerator(for: selectedArtwork.id)
+    }
+
+    /// Opens the generator for a specific artwork identity.
+    func openGenerator(for artworkID: UUID) {
+        actionErrorMessage = nil
+
+        do {
+            guard let artwork = try repository.fetch(id: artworkID) else {
+                actionErrorMessage = "The selected artwork could not be found."
+                return
+            }
+            guard let sourceURL = try repository.sourceImageURL(for: artworkID) else {
+                actionErrorMessage = "This artwork has no source image to generate from."
+                return
+            }
+
+            let loaded = try imageImportService.importImage(from: sourceURL)
+            let imported = ImportedImage(
+                id: artwork.asset?.sourceImageIdentifier ?? artwork.id,
+                cgImage: loaded.cgImage,
+                sourceURL: sourceURL
+            )
+            generatorSession = ArtworkGeneratorSession(
+                artwork: artwork,
+                importedImage: imported
+            )
+        } catch {
+            actionErrorMessage = error.localizedDescription
+        }
+    }
+
+    /// Persists a generated artwork and refreshes the library.
+    func completeGeneration(with artwork: Artwork) {
+        actionErrorMessage = nil
+
+        do {
+            try repository.update(artwork)
+            generatorSession = nil
+            loadArtworks()
+            selectedArtwork = artworks.first(where: { $0.id == artwork.id }) ?? artwork
+        } catch {
+            actionErrorMessage = error.localizedDescription
+        }
+    }
+
+    func dismissGenerator() {
+        generatorSession = nil
+    }
+
+    // MARK: - Helpers
+
+    private static func title(from url: URL) -> String {
+        let name = url.deletingPathExtension().lastPathComponent
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        return name.isEmpty ? "Untitled Artwork" : name
     }
 }

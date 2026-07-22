@@ -43,12 +43,18 @@ struct FileArtworkPackageWriter: ArtworkPackageWriter {
         }
     }
 
+    /// Ensures the package directory exists without deleting sidecar assets.
     private func preparePackageDirectory(at packageURL: URL) throws {
         let fileManager = FileManager.default
-        do {
-            if fileManager.fileExists(atPath: packageURL.path) {
-                try fileManager.removeItem(at: packageURL)
+        var isDirectory: ObjCBool = false
+        if fileManager.fileExists(atPath: packageURL.path, isDirectory: &isDirectory) {
+            guard isDirectory.boolValue else {
+                throw ArtworkPersistenceError.writeFailed(packageURL)
             }
+            return
+        }
+
+        do {
             try fileManager.createDirectory(
                 at: packageURL,
                 withIntermediateDirectories: true,

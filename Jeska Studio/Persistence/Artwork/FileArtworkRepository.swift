@@ -10,22 +10,26 @@ import Foundation
 /// File-backed `ArtworkRepository` for Studio `.artwork` packages.
 ///
 /// Coordinates storage location, package reading, and package writing.
-/// Persists each Artwork as `<artworkID>.artwork/package.json`.
+/// Persists each Artwork as `<artworkID>.artwork/package.json`, with optional
+/// source imagery under `assets/`.
 struct FileArtworkRepository: ArtworkRepository {
     private let storageLocation: ArtworkStorageLocation
     private let reader: ArtworkPackageReader
     private let writer: ArtworkPackageWriter
+    private let assetStore: ArtworkPackageAssetStore
     private let fileManager: FileManager
 
     init(
         storageLocation: ArtworkStorageLocation,
         reader: ArtworkPackageReader = FileArtworkPackageReader(),
         writer: ArtworkPackageWriter = FileArtworkPackageWriter(),
+        assetStore: ArtworkPackageAssetStore = ArtworkPackageAssetStore(),
         fileManager: FileManager = .default
     ) {
         self.storageLocation = storageLocation
         self.reader = reader
         self.writer = writer
+        self.assetStore = assetStore
         self.fileManager = fileManager
     }
 
@@ -71,6 +75,25 @@ struct FileArtworkRepository: ArtworkRepository {
         try writer.write(ArtworkPackage(artwork: artwork), to: url)
     }
 
+    func create(_ artwork: Artwork, copyingSourceImageFrom sourceURL: URL) throws {
+        let didStartAccessing = sourceURL.startAccessingSecurityScopedResource()
+        defer {
+            if didStartAccessing {
+                sourceURL.stopAccessingSecurityScopedResource()
+            }
+        }
+
+        try create(artwork)
+
+        let packageURL = storageLocation.packageURL(forArtworkID: artwork.id)
+        do {
+            try assetStore.copySourceImage(from: sourceURL, intoPackageAt: packageURL)
+        } catch {
+            try? fileManager.removeItem(at: packageURL)
+            throw error
+        }
+    }
+
     func update(_ artwork: Artwork) throws {
         try ensureRootExists()
         let url = storageLocation.packageURL(forArtworkID: artwork.id)
@@ -89,6 +112,67 @@ struct FileArtworkRepository: ArtworkRepository {
             try fileManager.removeItem(at: url)
         } catch {
             throw ArtworkPersistenceError.deleteFailed(url)
+        }
+    }
+
+    func duplicate(id: UUID) throws -> Artwork {
+        guard let original = try fetch(id: id) else {
+            throw ArtworkPersistenceError.packageNotFound(
+                storageLocation.packageURL(forArtworkID: id)
+            )
+        }
+
+        let newID = UUID()
+        let duplicated = Artwork(
+            id: newID,
+            name: duplicatedTitle(from: original.name),
+            createdDate: Date(),
+            modifiedDate: Date(),
+            asset: ArtworkAsset(
+                originalFilename: original.asset?.originalFilename,
+                sourceImageIdentifier: original.asset?.sourceImageIdentifier ?? newID
+            ),
+            metadata: original.metadata,
+            status: duplicatedStatus(from: original.status)
+        )
+
+        try create(duplicated)
+
+        let sourcePackage = storageLocation.packageURL(forArtworkID: id)
+        let destinationPackage = storageLocation.packageURL(forArtworkID: newID)
+        try assetStore.copyAssets(from: sourcePackage, to: destinationPackage)
+
+        return duplicated
+    }
+
+    func sourceImageURL(for id: UUID) throws -> URL? {
+        let packageURL = storageLocation.packageURL(forArtworkID: id)
+        var isDirectory: ObjCBool = false
+        guard fileManager.fileExists(atPath: packageURL.path, isDirectory: &isDirectory),
+              isDirectory.boolValue
+        else {
+            throw ArtworkPersistenceError.packageNotFound(packageURL)
+        }
+        return assetStore.sourceImageURL(inPackageAt: packageURL)
+    }
+
+    // MARK: - Private
+
+    private func duplicatedTitle(from name: String) -> String {
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        let base = trimmed.isEmpty ? "Untitled Artwork" : trimmed
+        if base.hasSuffix(" (Copy)") {
+            return base
+        }
+        return "\(base) (Copy)"
+    }
+
+    private func duplicatedStatus(from status: ArtworkStatus) -> ArtworkStatus {
+        switch status {
+        case .draft:
+            return .draft
+        case .generated, .assignedToCollection, .published:
+            return .generated
         }
     }
 
