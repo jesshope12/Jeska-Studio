@@ -29,6 +29,11 @@ enum StudioRepositories {
         studioSupportURL.appendingPathComponent("Collections", isDirectory: true)
     }
 
+    /// Default destination for `.jeska` packages produced by CollectionPublisher.
+    static var publishedRootURL: URL {
+        studioSupportURL.appendingPathComponent("Published", isDirectory: true)
+    }
+
     private static var studioSupportURL: URL {
         let appSupport = FileManager.default.urls(
             for: .applicationSupportDirectory,

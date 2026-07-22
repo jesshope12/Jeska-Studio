@@ -9,16 +9,20 @@ import SwiftUI
 
 /// Primary Studio workspace: Artwork Library with sidebar and inspector.
 struct ArtworkLibraryView: View {
+    @Binding var destination: StudioDestination
     @State private var viewModel: ArtworkLibraryViewModel
     @State private var inspectorViewModel: ArtworkInspectorViewModel
-    @State private var sidebarSelection: StudioSidebarItem? = .artworkLibrary
     @State private var didConfigureInspector = false
 
     private let columns = [
         GridItem(.adaptive(minimum: 180, maximum: 260), spacing: Theme.Spacing.md)
     ]
 
-    init(viewModel: ArtworkLibraryViewModel? = nil) {
+    init(
+        destination: Binding<StudioDestination> = .constant(.artworkLibrary),
+        viewModel: ArtworkLibraryViewModel? = nil
+    ) {
+        _destination = destination
         let artworkRepository = StudioRepositories.makeArtworkRepository()
         let collectionRepository = StudioRepositories.makeCollectionRepository()
         let libraryViewModel = viewModel ?? ArtworkLibraryViewModel(repository: artworkRepository)
@@ -90,9 +94,13 @@ struct ArtworkLibraryView: View {
     // MARK: - Sidebar
 
     private var sidebar: some View {
-        List(selection: $sidebarSelection) {
-            Label("Artwork Library", systemImage: "square.grid.2x2")
-                .tag(StudioSidebarItem.artworkLibrary)
+        List(selection: $destination) {
+            Section("Studio") {
+                ForEach(StudioDestination.allCases) { item in
+                    Label(item.title, systemImage: item.systemImage)
+                        .tag(item)
+                }
+            }
         }
         .listStyle(.sidebar)
         .navigationTitle("Jeska Studio")
@@ -195,15 +203,6 @@ struct ArtworkLibraryView: View {
             }
         )
     }
-}
-
-/// Sidebar destinations for the Studio shell.
-///
-/// Kept minimal — only Artwork Library is available.
-private enum StudioSidebarItem: String, Hashable, Identifiable {
-    case artworkLibrary
-
-    var id: String { rawValue }
 }
 
 #if DEBUG

@@ -1,0 +1,413 @@
+//
+//  CollectionManagerViewModel.swift
+//  Jeska Studio
+//
+//  Created by Jessica Hope on 22/07/2026.
+//
+
+import Foundation
+import Observation
+
+/// Slot in the fixed 2×2 collection grid.
+struct CollectionArtworkSlot: Identifiable, Hashable {
+    /// Position 1…4.
+    let position: Int
+    var reference: ArtworkReference?
+    var artwork: Artwork?
+
+    var id: Int { position }
+
+    var isEmpty: Bool { reference == nil }
+
+    var artworkID: UUID? { reference?.artworkID ?? artwork?.id }
+}
+
+/// Drives the Collection Manager from repositories and CollectionPublisher.
+@Observable
+@MainActor
+final class CollectionManagerViewModel {
+    private(set) var collections: [Collection] = []
+    private(set) var memberArtworks: [UUID: Artwork] = [:]
+    private(set) var eligibleArtworksForAdd: [Artwork] = []
+    private(set) var isLoading = false
+    private(set) var loadErrorMessage: String?
+    private(set) var actionErrorMessage: String?
+    private(set) var lastPublishResult: CollectionPublishResult?
+
+    var selectedCollectionID: UUID?
+    var selectedSlotPosition: Int?
+    var sidebarFilter: CollectionSidebarFilter = .all
+    var searchText = ""
+
+    var isShowingNewCollectionSheet = false
+    var isShowingRenameSheet = false
+    var isShowingAddArtworkSheet = false
+    var isShowingPublishSheet = false
+    var newCollectionTitle = ""
+    var renameCollectionTitle = ""
+    var addArtworkTargetPosition: Int?
+
+    private let collectionRepository: any CollectionRepository
+    private let artworkRepository: any ArtworkRepository
+    private let publisher: CollectionPublisher
+    private let publishedRegistry: PublishedCollectionRegistry
+    private let publishDestinationURL: URL
+
+    // MARK: - Derived
+
+    var selectedCollection: Collection? {
+        guard let selectedCollectionID else { return nil }
+        return collections.first { $0.id == selectedCollectionID }
+    }
+
+    var filteredCollections: [Collection] {
+        let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
+        return collections.filter { collection in
+            matchesFilter(collection) && matchesSearch(collection, query: query)
+        }
+        .sorted { $0.title.localizedCaseInsensitiveCompare($1.title) == .orderedAscending }
+    }
+
+    var slots: [CollectionArtworkSlot] {
+        guard let collection = selectedCollection else { return [] }
+        let ordered = collection.artworkReferences.sorted { $0.sortOrder < $1.sortOrder }
+        return (0..<Collection.completeArtworkCount).map { index in
+            let reference = index < ordered.count ? ordered[index] : nil
+            let artwork = reference.flatMap { memberArtworks[$0.artworkID] }
+            return CollectionArtworkSlot(
+                position: index + 1,
+                reference: reference,
+                artwork: artwork
+            )
+        }
+    }
+
+    var progressLabel: String {
+        let count = selectedCollection?.artworkCount ?? 0
+        return "\(count) / \(Collection.completeArtworkCount)"
+    }
+
+    var publishingStatusLabel: String {
+        guard let collection = selectedCollection else { return "—" }
+        if publishedRegistry.isPublished(collection.id) {
+            return "Published"
+        }
+        if canPublish {
+            return "Ready to publish"
+        }
+        return "Draft"
+    }
+
+    var canPublish: Bool {
+        guard let collection = selectedCollection else { return false }
+        guard collection.artworkCount == Collection.completeArtworkCount else { return false }
+        let artworks = collection.artworkReferences.compactMap { memberArtworks[$0.artworkID] }
+        guard artworks.count == Collection.completeArtworkCount else { return false }
+        return artworks.allSatisfy(Self.isPublishReady(_:))
+    }
+
+    var coverArtwork: Artwork? {
+        guard let collection = selectedCollection else { return nil }
+        if let coverID = collection.coverArtworkID {
+            return memberArtworks[coverID]
+        }
+        return slots.first(where: { !$0.isEmpty })?.artwork
+    }
+
+    var selectedSlot: CollectionArtworkSlot? {
+        guard let selectedSlotPosition else { return nil }
+        return slots.first { $0.position == selectedSlotPosition }
+    }
+
+    // MARK: - Init
+
+    init(
+        collectionRepository: (any CollectionRepository)? = nil,
+        artworkRepository: (any ArtworkRepository)? = nil,
+        publishedRegistry: PublishedCollectionRegistry = .shared,
+        publishDestinationURL: URL = StudioRepositories.publishedRootURL
+    ) {
+        let collections = collectionRepository ?? StudioRepositories.makeCollectionRepository()
+        let artworks = artworkRepository ?? StudioRepositories.makeArtworkRepository()
+        self.collectionRepository = collections
+        self.artworkRepository = artworks
+        self.publisher = CollectionPublisher(
+            collectionRepository: collections,
+            artworkRepository: artworks
+        )
+        self.publishedRegistry = publishedRegistry
+        self.publishDestinationURL = publishDestinationURL
+    }
+
+    // MARK: - Loading
+
+    func loadCollections() {
+        isLoading = true
+        loadErrorMessage = nil
+        defer { isLoading = false }
+
+        do {
+            collections = try collectionRepository.fetchAll()
+            if let selectedCollectionID,
+               !collections.contains(where: { $0.id == selectedCollectionID }) {
+                self.selectedCollectionID = nil
+                selectedSlotPosition = nil
+                memberArtworks = [:]
+            } else if selectedCollectionID != nil {
+                try reloadMemberArtworks()
+            }
+        } catch {
+            collections = []
+            memberArtworks = [:]
+            loadErrorMessage = error.localizedDescription
+        }
+    }
+
+    func selectCollection(_ collection: Collection?) {
+        selectedCollectionID = collection?.id
+        selectedSlotPosition = nil
+        do {
+            try reloadMemberArtworks()
+        } catch {
+            actionErrorMessage = error.localizedDescription
+        }
+    }
+
+    func selectSlot(_ slot: CollectionArtworkSlot) {
+        selectedSlotPosition = slot.position
+    }
+
+    func dismissActionError() {
+        actionErrorMessage = nil
+    }
+
+    // MARK: - Create / Rename
+
+    func beginNewCollection() {
+        newCollectionTitle = "Untitled Collection"
+        isShowingNewCollectionSheet = true
+    }
+
+    func createCollection() {
+        let title = newCollectionTitle.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !title.isEmpty else {
+            actionErrorMessage = "Enter a collection title."
+            return
+        }
+
+        let collection = Collection(title: title)
+        do {
+            try collectionRepository.create(collection)
+            isShowingNewCollectionSheet = false
+            newCollectionTitle = ""
+            loadCollections()
+            selectCollection(collections.first { $0.id == collection.id } ?? collection)
+        } catch {
+            actionErrorMessage = error.localizedDescription
+        }
+    }
+
+    func beginRename() {
+        guard let collection = selectedCollection else { return }
+        renameCollectionTitle = collection.title
+        isShowingRenameSheet = true
+    }
+
+    func commitRename() {
+        guard var collection = selectedCollection else { return }
+        let title = renameCollectionTitle.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !title.isEmpty else {
+            actionErrorMessage = "Enter a collection title."
+            return
+        }
+
+        collection.title = title
+        collection.modifiedDate = Date()
+        do {
+            try collectionRepository.update(collection)
+            isShowingRenameSheet = false
+            loadCollections()
+            selectCollection(collections.first { $0.id == collection.id })
+        } catch {
+            actionErrorMessage = error.localizedDescription
+        }
+    }
+
+    // MARK: - Artwork placement
+
+    func beginAddArtwork(at position: Int) {
+        guard let collection = selectedCollection else { return }
+        guard collection.artworkCount < Collection.completeArtworkCount else {
+            actionErrorMessage = "This collection already has \(Collection.completeArtworkCount) artworks."
+            return
+        }
+
+        addArtworkTargetPosition = position
+        do {
+            let memberIDs = Set(collection.artworkReferences.map(\.artworkID))
+            eligibleArtworksForAdd = try artworkRepository.fetchAll()
+                .filter { !memberIDs.contains($0.id) }
+                .sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
+            isShowingAddArtworkSheet = true
+        } catch {
+            actionErrorMessage = error.localizedDescription
+        }
+    }
+
+    func addArtwork(_ artwork: Artwork) {
+        guard var collection = selectedCollection else { return }
+        actionErrorMessage = nil
+
+        var mutableArtwork = artwork
+        collection.assignArtwork(&mutableArtwork)
+        collection.modifiedDate = Date()
+        if collection.coverArtworkID == nil {
+            collection.coverArtworkID = mutableArtwork.id
+        }
+
+        // Keep sort orders contiguous after append (assignArtwork already sets next index).
+        normalizeSortOrders(&collection)
+
+        do {
+            try collectionRepository.update(collection)
+            try artworkRepository.update(mutableArtwork)
+            isShowingAddArtworkSheet = false
+            addArtworkTargetPosition = nil
+            loadCollections()
+            selectCollection(collections.first { $0.id == collection.id })
+        } catch {
+            actionErrorMessage = error.localizedDescription
+        }
+    }
+
+    // MARK: - Reorder
+
+    func reorderArtwork(draggingArtworkID: UUID, ontoPosition: Int) {
+        guard var collection = selectedCollection else { return }
+        var ordered = collection.artworkReferences.sorted { $0.sortOrder < $1.sortOrder }
+        guard let fromIndex = ordered.firstIndex(where: { $0.artworkID == draggingArtworkID }) else {
+            return
+        }
+
+        let targetIndex = min(max(ontoPosition - 1, 0), ordered.count - 1)
+        guard fromIndex != targetIndex else { return }
+
+        let item = ordered.remove(at: fromIndex)
+        ordered.insert(item, at: targetIndex)
+        for index in ordered.indices {
+            ordered[index].sortOrder = index
+        }
+        collection.artworkReferences = ordered
+        collection.modifiedDate = Date()
+
+        do {
+            try collectionRepository.update(collection)
+            loadCollections()
+            selectCollection(collections.first { $0.id == collection.id })
+            selectedSlotPosition = targetIndex + 1
+        } catch {
+            actionErrorMessage = error.localizedDescription
+        }
+    }
+
+    // MARK: - Cover
+
+    func setCover(artworkID: UUID) {
+        guard var collection = selectedCollection else { return }
+        guard collection.artworkReferences.contains(where: { $0.artworkID == artworkID }) else {
+            return
+        }
+
+        collection.coverArtworkID = artworkID
+        collection.modifiedDate = Date()
+        do {
+            try collectionRepository.update(collection)
+            loadCollections()
+            selectCollection(collections.first { $0.id == collection.id })
+        } catch {
+            actionErrorMessage = error.localizedDescription
+        }
+    }
+
+    // MARK: - Publish
+
+    func beginPublish() {
+        guard canPublish else { return }
+        isShowingPublishSheet = true
+    }
+
+    func confirmPublish() {
+        guard let collection = selectedCollection, canPublish else { return }
+        actionErrorMessage = nil
+
+        do {
+            let result = try publisher.publish(
+                context: CollectionPublishContext(
+                    collectionID: collection.id,
+                    destinationDirectoryURL: publishDestinationURL
+                )
+            )
+            publishedRegistry.markPublished(collection.id)
+            lastPublishResult = result
+            isShowingPublishSheet = false
+            loadCollections()
+            selectCollection(collections.first { $0.id == collection.id })
+        } catch {
+            actionErrorMessage = error.localizedDescription
+        }
+    }
+
+    // MARK: - Private
+
+    private func reloadMemberArtworks() throws {
+        guard let collection = selectedCollection else {
+            memberArtworks = [:]
+            return
+        }
+
+        var map: [UUID: Artwork] = [:]
+        for reference in collection.artworkReferences {
+            if let artwork = try artworkRepository.fetch(id: reference.artworkID) {
+                map[reference.artworkID] = artwork
+            }
+        }
+        memberArtworks = map
+    }
+
+    private func matchesFilter(_ collection: Collection) -> Bool {
+        let isPublished = publishedRegistry.isPublished(collection.id)
+        switch sidebarFilter {
+        case .all:
+            return true
+        case .drafts:
+            return !isPublished
+        case .published:
+            return isPublished
+        }
+    }
+
+    private func matchesSearch(_ collection: Collection, query: String) -> Bool {
+        guard !query.isEmpty else { return true }
+        return collection.title.localizedCaseInsensitiveContains(query)
+    }
+
+    private func normalizeSortOrders(_ collection: inout Collection) {
+        var ordered = collection.artworkReferences.sorted { $0.sortOrder < $1.sortOrder }
+        for index in ordered.indices {
+            ordered[index].sortOrder = index
+        }
+        collection.artworkReferences = ordered
+    }
+
+    /// Artwork is publish-ready when it is no longer a pure draft.
+    ///
+    /// Membership sets `.assignedToCollection`, so that status counts as ready.
+    private static func isPublishReady(_ artwork: Artwork) -> Bool {
+        switch artwork.status {
+        case .draft:
+            return false
+        case .generated, .assignedToCollection, .published:
+            return true
+        }
+    }
+}
