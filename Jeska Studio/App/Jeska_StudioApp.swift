@@ -11,7 +11,7 @@ import SwiftUI
 struct Jeska_StudioApp: App {
     var body: some Scene {
         WindowGroup {
-            GeneratorWorkspace()
+            ArtworkLibraryView()
                 .frame(
                     minWidth: Theme.Window.minimumWidth,
                     minHeight: Theme.Window.minimumHeight
