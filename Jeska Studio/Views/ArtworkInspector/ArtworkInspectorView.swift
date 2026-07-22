@@ -25,6 +25,7 @@ struct ArtworkInspectorView: View {
         Group {
             if viewModel.hasSelection {
                 inspectorContent
+                    .transition(.opacity)
             } else if let loadErrorMessage = viewModel.loadErrorMessage {
                 ContentUnavailableView(
                     "Unable to Load Artwork",
@@ -33,16 +34,20 @@ struct ArtworkInspectorView: View {
                 )
             } else {
                 emptyState
+                    .transition(.opacity)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Theme.Colors.workspaceBackground)
         .navigationTitle("Inspector")
+        .animation(Theme.Animation.content, value: selectedArtworkID)
         .onAppear {
             viewModel.updateSelection(artworkID: selectedArtworkID)
         }
         .onChange(of: selectedArtworkID) { _, newValue in
-            viewModel.updateSelection(artworkID: newValue)
+            withAnimation(Theme.Animation.content) {
+                viewModel.updateSelection(artworkID: newValue)
+            }
         }
         .confirmationDialog(
             "Delete Artwork?",
@@ -83,15 +88,16 @@ struct ArtworkInspectorView: View {
 
     private var inspectorContent: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: Theme.Spacing.lg) {
+            VStack(alignment: .leading, spacing: Theme.Spacing.xl) {
                 previewSection
                 metadataSection
                 generationSection
                 collectionsSection
                 actionsSection
             }
-            .padding(Theme.Spacing.md)
+            .padding(Theme.Spacing.lg)
             .frame(maxWidth: .infinity, alignment: .leading)
+            .id(selectedArtworkID)
         }
     }
 
@@ -110,6 +116,7 @@ struct ArtworkInspectorView: View {
             TextField("Title", text: $viewModel.editingTitle)
                 .textFieldStyle(.roundedBorder)
                 .font(Typography.sectionTitle)
+                .help("Artwork title")
                 .onSubmit {
                     viewModel.commitRename()
                 }
@@ -153,15 +160,25 @@ struct ArtworkInspectorView: View {
                 actionButton("Regenerate", systemImage: "arrow.clockwise") {
                     viewModel.regenerate()
                 }
+                .help("Open the generator for this artwork")
+
                 actionButton("Duplicate", systemImage: "plus.square.on.square") {
                     viewModel.duplicate()
                 }
-                actionButton("Delete", systemImage: "trash", role: .destructive) {
-                    viewModel.requestDelete()
-                }
+                .help("Duplicate this artwork")
+
                 actionButton("Add to Collection", systemImage: "rectangle.stack.badge.plus") {
                     viewModel.beginAddToCollection()
                 }
+                .help("Add this artwork to a collection")
+
+                Divider()
+                    .padding(.vertical, Theme.Spacing.xxs)
+
+                actionButton("Delete", systemImage: "trash", role: .destructive) {
+                    viewModel.requestDelete()
+                }
+                .help("Delete this artwork permanently")
             }
         }
     }
@@ -185,7 +202,7 @@ struct ArtworkInspectorView: View {
         ContentUnavailableView {
             Label("No Artwork Selected", systemImage: "sidebar.right")
         } description: {
-            Text("Select an artwork to view its details.")
+            Text("Select an artwork in the library to inspect it.")
         }
     }
 

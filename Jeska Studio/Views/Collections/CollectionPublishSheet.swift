@@ -7,31 +7,49 @@
 
 import SwiftUI
 
-/// Confirmation sheet before invoking CollectionPublisher.
+/// Confirmation sheet before publishing a collection as a `.jeska` package.
 struct CollectionPublishSheet: View {
     let collectionTitle: String
     let artworkCount: Int
+    var coverArtworkID: UUID? = nil
     let onConfirm: () -> Void
     let onCancel: () -> Void
 
     var body: some View {
         NavigationStack {
             VStack(alignment: .leading, spacing: Theme.Spacing.lg) {
-                Text("Publish “\(collectionTitle)” as a Jeska package?")
-                    .font(Typography.sectionTitle)
+                HStack(alignment: .top, spacing: Theme.Spacing.md) {
+                    ArtworkThumbnailView(
+                        artworkID: coverArtworkID,
+                        cornerRadius: Theme.CornerRadius.md,
+                        placeholderSymbolSize: 22
+                    )
+                    .frame(width: 88, height: 66)
 
-                VStack(alignment: .leading, spacing: Theme.Spacing.xs) {
+                    VStack(alignment: .leading, spacing: Theme.Spacing.xxs) {
+                        Text(collectionTitle)
+                            .font(Typography.sectionTitle)
+                            .foregroundStyle(.primary)
+
+                        Text("Ready to publish as a Jeska package.")
+                            .font(Typography.callout)
+                            .foregroundStyle(Theme.Colors.subtleText)
+                    }
+                }
+
+                VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
                     Label(
                         "\(artworkCount) of \(Collection.completeArtworkCount) artworks",
-                        systemImage: "checkmark.circle"
+                        systemImage: "checkmark.circle.fill"
                     )
-                    Label("All artworks are ready", systemImage: "checkmark.circle")
-                    Label("Package will be written via CollectionPublisher", systemImage: "shippingbox")
+                    Label("All artworks are ready", systemImage: "checkmark.circle.fill")
+                    Label("Creates a shareable .jeska package", systemImage: "shippingbox.fill")
                 }
                 .font(Typography.body)
                 .foregroundStyle(Theme.Colors.subtleText)
+                .symbolRenderingMode(.hierarchical)
 
-                Spacer()
+                Spacer(minLength: 0)
             }
             .padding(Theme.Spacing.lg)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -46,6 +64,6 @@ struct CollectionPublishSheet: View {
                 }
             }
         }
-        .frame(minWidth: 420, minHeight: 260)
+        .frame(minWidth: 440, minHeight: 280)
     }
 }

@@ -46,6 +46,11 @@ struct ArtworkLibraryView: View {
                 selectedArtworkID: viewModel.selectedArtwork?.id,
                 viewModel: inspectorViewModel
             )
+            .navigationSplitViewColumnWidth(
+                min: 260,
+                ideal: Theme.Layout.inspectorWidth + 40,
+                max: 360
+            )
         }
         .navigationSplitViewStyle(.balanced)
         .background(Theme.Colors.workspaceBackground)
@@ -104,7 +109,11 @@ struct ArtworkLibraryView: View {
         }
         .listStyle(.sidebar)
         .navigationTitle("Jeska Studio")
-        .navigationSplitViewColumnWidth(min: 160, ideal: 200, max: 260)
+        .navigationSplitViewColumnWidth(
+            min: Theme.Layout.sidebarMinWidth,
+            ideal: Theme.Layout.sidebarIdealWidth,
+            max: Theme.Layout.sidebarMaxWidth
+        )
     }
 
     // MARK: - Library (middle column)
@@ -153,7 +162,9 @@ struct ArtworkLibraryView: View {
                         isSelected: viewModel.selectedArtwork?.id == artwork.id
                     )
                     .onTapGesture {
-                        viewModel.selectArtwork(artwork)
+                        withAnimation(Theme.Animation.selection) {
+                            viewModel.selectArtwork(artwork)
+                        }
                     }
                 }
             }
@@ -163,13 +174,27 @@ struct ArtworkLibraryView: View {
 
     private var emptyState: some View {
         ContentUnavailableView {
-            Label("No Artwork Yet", systemImage: "photo.on.rectangle.angled")
+            Label(
+                viewModel.searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                    ? "No Artwork Yet"
+                    : "No Results",
+                systemImage: viewModel.searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                    ? "photo.on.rectangle.angled"
+                    : "magnifyingglass"
+            )
         } description: {
             Text(
                 viewModel.searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-                    ? "Import an image or generate artwork to get started."
-                    : "No artwork matches your search."
+                    ? "Import an image to begin, or generate artwork from a selection."
+                    : "Try a different search."
             )
+        } actions: {
+            if viewModel.searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                Button("Import Image") {
+                    viewModel.beginImportImage()
+                }
+                .buttonStyle(.borderedProminent)
+            }
         }
     }
 

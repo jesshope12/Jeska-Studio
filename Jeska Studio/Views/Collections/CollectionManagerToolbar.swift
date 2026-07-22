@@ -21,32 +21,42 @@ struct CollectionManagerToolbar: View {
 
     var body: some View {
         HStack(spacing: Theme.Spacing.sm) {
-            Button("New Collection", action: onNewCollection)
-                .font(Typography.toolbarButton())
+            HStack(spacing: Theme.Spacing.xxs) {
+                Button("New Collection", action: onNewCollection)
+                    .buttonStyle(.studioToolbar)
+                    .help("Create a new collection")
 
-            Button("Rename", action: onRename)
-                .font(Typography.toolbarButton())
-                .disabled(!hasSelection)
+                Button("Rename", action: onRename)
+                    .buttonStyle(.studioToolbar)
+                    .disabled(!hasSelection)
+                    .help(hasSelection ? "Rename the selected collection" : "Select a collection to rename")
 
-            Menu("Choose Cover") {
-                if coverOptions.isEmpty {
-                    Text("Add artwork first")
-                } else {
-                    ForEach(coverOptions, id: \.id) { option in
-                        Button(option.title) {
-                            onChooseCover(option.id)
+                Menu("Choose Cover") {
+                    if coverOptions.isEmpty {
+                        Text("Add artwork first")
+                    } else {
+                        ForEach(coverOptions, id: \.id) { option in
+                            Button(option.title) {
+                                onChooseCover(option.id)
+                            }
                         }
                     }
                 }
+                .disabled(!canChooseCover)
+                .help(
+                    canChooseCover
+                        ? "Choose which artwork appears as the collection cover"
+                        : "Add artwork before choosing a cover"
+                )
             }
             .font(Typography.toolbarButton())
-            .disabled(!canChooseCover)
 
             Spacer(minLength: Theme.Spacing.md)
 
             Button("Publish", action: onPublish)
                 .font(Typography.toolbarButton(.semibold))
                 .buttonStyle(.borderedProminent)
+                .controlSize(.regular)
                 .disabled(!canPublish)
                 .help(
                     canPublish
@@ -54,10 +64,11 @@ struct CollectionManagerToolbar: View {
                         : "Requires 4 generated artworks"
                 )
 
-            TextField("Search", text: $searchText)
+            TextField("Search collections", text: $searchText)
                 .textFieldStyle(.roundedBorder)
-                .frame(maxWidth: 220)
+                .frame(maxWidth: Theme.Layout.searchFieldMaxWidth)
                 .font(Typography.body)
+                .help("Filter collections by title")
         }
         .padding(.horizontal, Theme.Spacing.md)
         .padding(.vertical, Theme.Spacing.sm)

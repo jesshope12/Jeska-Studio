@@ -77,6 +77,7 @@ struct CollectionManagerView: View {
             CollectionPublishSheet(
                 collectionTitle: viewModel.selectedCollection?.title ?? "",
                 artworkCount: viewModel.selectedCollection?.artworkCount ?? 0,
+                coverArtworkID: viewModel.coverArtwork?.id,
                 onConfirm: { viewModel.confirmPublish() },
                 onCancel: { viewModel.isShowingPublishSheet = false }
             )
@@ -106,19 +107,24 @@ struct CollectionManagerView: View {
 
             Section("Collections") {
                 ForEach(CollectionSidebarFilter.allCases) { filter in
-                    Text(filter.title)
+                    Label(filter.title, systemImage: filter.systemImage)
                         .tag(SidebarSelection.filter(filter))
                 }
 
                 Label("Smart Collections", systemImage: "sparkles")
                     .foregroundStyle(Theme.Colors.subtleText)
-                    .opacity(0.6)
+                    .opacity(0.45)
+                    .disabled(true)
                     // TODO: Smart Collections
             }
         }
         .listStyle(.sidebar)
         .navigationTitle("Jeska Studio")
-        .navigationSplitViewColumnWidth(min: 180, ideal: 220, max: 280)
+        .navigationSplitViewColumnWidth(
+            min: Theme.Layout.sidebarMinWidth,
+            ideal: Theme.Layout.sidebarIdealWidth,
+            max: Theme.Layout.sidebarMaxWidth
+        )
     }
 
     // MARK: - Main
@@ -151,22 +157,15 @@ struct CollectionManagerView: View {
                     if viewModel.filteredCollections.isEmpty {
                         emptySelectionState
                     } else {
-                        VStack(spacing: Theme.Spacing.md) {
-                            Text("Select a collection or create a new one.")
-                                .font(Typography.body)
-                                .foregroundStyle(Theme.Colors.subtleText)
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                                .padding(.horizontal, Theme.Spacing.lg)
-                                .padding(.top, Theme.Spacing.lg)
-
-                            collectionPickerList
-                        }
+                        collectionPickerList
                     }
                 } else {
                     collectionDetail
+                        .transition(.opacity)
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .animation(Theme.Animation.content, value: viewModel.selectedCollection?.id)
         }
         .background(Theme.Colors.workspaceBackground)
         .navigationTitle(viewModel.selectedCollection?.title ?? "Collections")
@@ -175,32 +174,54 @@ struct CollectionManagerView: View {
 
     private var emptySelectionState: some View {
         ContentUnavailableView {
-            Label("No Collections", systemImage: "rectangle.stack")
+            Label(
+                viewModel.searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                    ? "No Collections"
+                    : "No Results",
+                systemImage: viewModel.searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                    ? "rectangle.stack"
+                    : "magnifyingglass"
+            )
         } description: {
-            Text("Select a collection or create a new one.")
+            Text(
+                viewModel.searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                    ? "Create a collection to assemble artwork for publishing."
+                    : "Try a different search."
+            )
         } actions: {
-            Button("New Collection") {
-                viewModel.beginNewCollection()
+            if viewModel.searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                Button("New Collection") {
+                    viewModel.beginNewCollection()
+                }
+                .buttonStyle(.borderedProminent)
             }
-            .buttonStyle(.borderedProminent)
         }
     }
 
     private var collectionPickerList: some View {
         ScrollView {
-            LazyVGrid(
-                columns: [
-                    GridItem(.adaptive(minimum: 200, maximum: 280), spacing: Theme.Spacing.md)
-                ],
-                spacing: Theme.Spacing.md
-            ) {
-                ForEach(viewModel.filteredCollections) { collection in
-                    Button {
-                        viewModel.selectCollection(collection)
-                    } label: {
-                        collectionBrowserCard(collection)
+            VStack(alignment: .leading, spacing: Theme.Spacing.md) {
+                Text("Choose a collection")
+                    .font(Typography.callout)
+                    .foregroundStyle(Theme.Colors.subtleText)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+
+                LazyVGrid(
+                    columns: [
+                        GridItem(.adaptive(minimum: 200, maximum: 280), spacing: Theme.Spacing.md)
+                    ],
+                    spacing: Theme.Spacing.md
+                ) {
+                    ForEach(viewModel.filteredCollections) { collection in
+                        Button {
+                            withAnimation(Theme.Animation.content) {
+                                viewModel.selectCollection(collection)
+                            }
+                        } label: {
+                            collectionBrowserCard(collection)
+                        }
+                        .buttonStyle(.plain)
                     }
-                    .buttonStyle(.plain)
                 }
             }
             .padding(Theme.Spacing.lg)
@@ -208,7 +229,7 @@ struct CollectionManagerView: View {
     }
 
     private func collectionBrowserCard(_ collection: Collection) -> some View {
-        VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
+        VStack(alignment: .leading, spacing: Theme.Spacing.xs) {
             Group {
                 if let artworkID = collection.coverArtworkID
                     ?? collection.artworkReferences.first?.artworkID
@@ -219,7 +240,7 @@ struct CollectionManagerView: View {
                         RoundedRectangle(cornerRadius: Theme.CornerRadius.md)
                             .fill(Theme.Colors.placeholderFill)
                         Image(systemName: "rectangle.stack")
-                            .font(.system(size: 28, weight: .light))
+                            .font(.system(size: 24, weight: .light))
                             .foregroundStyle(Theme.Colors.subtleText)
                     }
                     .clipShape(RoundedRectangle(cornerRadius: Theme.CornerRadius.md))
@@ -227,21 +248,19 @@ struct CollectionManagerView: View {
             }
             .aspectRatio(4 / 3, contentMode: .fit)
 
-            Text(collection.title)
-                .font(Typography.sectionTitle)
-                .lineLimit(1)
+            VStack(alignment: .leading, spacing: Theme.Spacing.xxs) {
+                Text(collection.title)
+                    .font(Typography.sectionTitle)
+                    .foregroundStyle(.primary)
+                    .lineLimit(1)
 
-            Text("\(collection.artworkCount) of \(Collection.completeArtworkCount)")
-                .font(Typography.caption)
-                .foregroundStyle(Theme.Colors.subtleText)
+                Text("\(collection.artworkCount) of \(Collection.completeArtworkCount)")
+                    .font(Typography.caption)
+                    .foregroundStyle(Theme.Colors.subtleText)
+            }
         }
-        .padding(Theme.Spacing.sm)
-        .background(Theme.Colors.panelBackground)
-        .clipShape(RoundedRectangle(cornerRadius: Theme.CornerRadius.panel))
-        .overlay {
-            RoundedRectangle(cornerRadius: Theme.CornerRadius.panel)
-                .strokeBorder(Theme.Colors.panelBorder, lineWidth: Theme.Layout.panelBorderWidth)
-        }
+        .studioCardChrome(isSelected: false)
+        .accessibilityLabel("\(collection.title), \(collection.artworkCount) of \(Collection.completeArtworkCount) artworks")
     }
 
     private var collectionDetail: some View {
@@ -281,6 +300,12 @@ struct CollectionManagerView: View {
                 placeholderSymbolSize: 28
             )
             .frame(width: 120, height: 90)
+            .shadow(
+                color: .black.opacity(Theme.Elevation.cardShadowOpacity),
+                radius: Theme.Elevation.cardShadowRadius,
+                x: 0,
+                y: Theme.Elevation.cardShadowY
+            )
 
             VStack(alignment: .leading, spacing: Theme.Spacing.xs) {
                 Text(viewModel.selectedCollection?.title ?? "")
@@ -310,13 +335,19 @@ struct CollectionManagerView: View {
 
             Spacer(minLength: 0)
         }
-        .padding(Theme.Spacing.md)
+        .padding(Theme.Spacing.lg)
         .background(Theme.Colors.panelBackground)
         .clipShape(RoundedRectangle(cornerRadius: Theme.CornerRadius.panel))
         .overlay {
             RoundedRectangle(cornerRadius: Theme.CornerRadius.panel)
                 .strokeBorder(Theme.Colors.panelBorder, lineWidth: Theme.Layout.panelBorderWidth)
         }
+        .shadow(
+            color: .black.opacity(Theme.Elevation.cardShadowOpacity),
+            radius: Theme.Elevation.cardShadowRadius,
+            x: 0,
+            y: Theme.Elevation.cardShadowY
+        )
     }
 
     private var coverOptions: [(id: UUID, title: String)] {

@@ -13,37 +13,31 @@ struct ArtworkCardView: View {
     let isSelected: Bool
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
+        VStack(alignment: .leading, spacing: Theme.Spacing.xs) {
             ArtworkThumbnailView(artworkID: artwork.id)
                 .aspectRatio(4 / 3, contentMode: .fit)
                 .accessibilityHidden(true)
 
-            Text(artwork.name)
-                .font(Typography.sectionTitle)
-                .foregroundStyle(.primary)
-                .lineLimit(1)
-                .truncationMode(.tail)
+            VStack(alignment: .leading, spacing: Theme.Spacing.xxs) {
+                Text(artwork.name)
+                    .font(Typography.sectionTitle)
+                    .foregroundStyle(.primary)
+                    .lineLimit(1)
+                    .truncationMode(.tail)
 
-            Text(statusLabel)
-                .font(Typography.captionMedium)
-                .foregroundStyle(Theme.Colors.subtleText)
+                Text(statusLabel)
+                    .font(Typography.captionMedium)
+                    .foregroundStyle(Theme.Colors.subtleText)
 
-            Text(modifiedLabel)
-                .font(Typography.caption)
-                .foregroundStyle(Theme.Colors.subtleText)
+                Text(modifiedLabel)
+                    .font(Typography.caption)
+                    .foregroundStyle(Theme.Colors.subtleText)
+            }
         }
-        .padding(Theme.Spacing.sm)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Theme.Colors.panelBackground)
-        .clipShape(RoundedRectangle(cornerRadius: Theme.CornerRadius.panel))
-        .overlay {
-            RoundedRectangle(cornerRadius: Theme.CornerRadius.panel)
-                .strokeBorder(
-                    isSelected ? Color.accentColor.opacity(0.85) : Theme.Colors.panelBorder,
-                    lineWidth: isSelected ? 2 : Theme.Layout.panelBorderWidth
-                )
-        }
-        .contentShape(RoundedRectangle(cornerRadius: Theme.CornerRadius.panel))
+        .studioCardChrome(isSelected: isSelected)
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
+        .accessibilityLabel("\(artwork.name), \(statusLabel)")
     }
 
     private var statusLabel: String {

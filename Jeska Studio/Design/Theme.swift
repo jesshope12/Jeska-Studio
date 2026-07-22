@@ -36,16 +36,44 @@ enum Theme {
     enum CornerRadius {
         static let sm: CGFloat = 6
         static let md: CGFloat = 10
-        static let lg: CGFloat = 14
+        /// Cards, inspector panels, and primary chrome.
         static let panel: CGFloat = 12
+        static let lg: CGFloat = 14
     }
 
     // MARK: - Layout
 
     enum Layout {
         static let panelBorderWidth: CGFloat = 1
+        static let selectionBorderWidth: CGFloat = 2
         static let toolbarHeight: CGFloat = 52
         static let inspectorWidth: CGFloat = 280
+        static let searchFieldMaxWidth: CGFloat = 240
+
+        static let sidebarMinWidth: CGFloat = 180
+        static let sidebarIdealWidth: CGFloat = 220
+        static let sidebarMaxWidth: CGFloat = 280
+    }
+
+    // MARK: - Elevation
+
+    /// Very soft card lift — barely perceptible at rest, slightly stronger on hover.
+    enum Elevation {
+        static let cardShadowRadius: CGFloat = 4
+        static let cardShadowY: CGFloat = 1
+        static let cardShadowOpacity: Double = 0.05
+
+        static let cardHoverShadowRadius: CGFloat = 7
+        static let cardHoverShadowY: CGFloat = 2
+        static let cardHoverShadowOpacity: Double = 0.08
+    }
+
+    // MARK: - Motion
+
+    enum Animation {
+        static let selection = SwiftUI.Animation.easeInOut(duration: 0.15)
+        static let hover = SwiftUI.Animation.easeInOut(duration: 0.12)
+        static let content = SwiftUI.Animation.easeInOut(duration: 0.18)
     }
 
     // MARK: - Colors
@@ -56,6 +84,16 @@ enum Theme {
         static let panelBorder = Color.primary.opacity(0.08)
         static let subtleText = Color.secondary
         static let placeholderFill = Color.primary.opacity(0.04)
+
+        /// Soft accent stroke for selected cards and slots.
+        static let selectionStroke = Color.accentColor.opacity(0.75)
+        /// Quiet fill so selection reads without a loud border alone.
+        static let selectionFill = Color.accentColor.opacity(0.05)
+        /// Subtle hover wash over panel chrome.
+        static let hoverFill = Color.primary.opacity(0.035)
+        /// Slightly stronger border on hover when not selected.
+        static let hoverBorder = Color.primary.opacity(0.14)
+
         /// Subtle accent for highlighting the longest stage in diagnostics.
         static let diagnosticsAccent = Color.orange.opacity(0.85)
     }

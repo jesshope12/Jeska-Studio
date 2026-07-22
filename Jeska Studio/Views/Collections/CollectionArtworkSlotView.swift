@@ -17,6 +17,8 @@ struct CollectionArtworkSlotView: View {
     let onAdd: () -> Void
     let onDropArtwork: (UUID) -> Void
 
+    @State private var isHovered = false
+
     var body: some View {
         Group {
             if slot.isEmpty {
@@ -30,9 +32,13 @@ struct CollectionArtworkSlotView: View {
             if slot.isEmpty {
                 onAdd()
             } else {
-                onSelect()
+                withAnimation(Theme.Animation.selection) {
+                    onSelect()
+                }
             }
         }
+        .onHover { isHovered = $0 }
+        .animation(Theme.Animation.hover, value: isHovered)
         .onDrag {
             guard let artworkID = slot.artworkID else {
                 return NSItemProvider()
@@ -53,35 +59,40 @@ struct CollectionArtworkSlotView: View {
             }
             return true
         }
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 
     private var emptySlot: some View {
         VStack(spacing: Theme.Spacing.sm) {
             Image(systemName: "plus")
-                .font(.system(size: 28, weight: .light))
-            Text("+ Add Artwork")
+                .font(.system(size: 22, weight: .light))
+            Text("Add Artwork")
                 .font(Typography.sectionTitle)
         }
         .foregroundStyle(Theme.Colors.subtleText)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .aspectRatio(1, contentMode: .fit)
-        .background(
+        .background {
+            RoundedRectangle(cornerRadius: Theme.CornerRadius.panel)
+                .fill(isHovered ? Theme.Colors.hoverFill : Theme.Colors.placeholderFill)
+        }
+        .overlay {
             RoundedRectangle(cornerRadius: Theme.CornerRadius.panel)
                 .strokeBorder(
-                    style: StrokeStyle(lineWidth: 1.5, dash: [6, 4])
+                    isHovered ? Theme.Colors.hoverBorder : Theme.Colors.panelBorder,
+                    style: StrokeStyle(lineWidth: Theme.Layout.panelBorderWidth, dash: [5, 5])
                 )
-                .foregroundStyle(Theme.Colors.panelBorder)
-        )
-        .background(Theme.Colors.placeholderFill)
+        }
         .clipShape(RoundedRectangle(cornerRadius: Theme.CornerRadius.panel))
         .overlay(alignment: .topLeading) {
             positionBadge
                 .padding(Theme.Spacing.xs)
         }
+        .accessibilityLabel("Empty slot \(slot.position). Add artwork.")
     }
 
     private var filledSlot: some View {
-        VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
+        VStack(alignment: .leading, spacing: Theme.Spacing.xs) {
             ArtworkThumbnailView(artworkID: slot.artworkID)
                 .aspectRatio(4 / 3, contentMode: .fit)
                 .overlay(alignment: .topLeading) {
@@ -100,25 +111,18 @@ struct CollectionArtworkSlotView: View {
                     }
                 }
 
-            Text(slot.artwork?.name ?? slot.reference?.displayName ?? "Artwork")
-                .font(Typography.sectionTitle)
-                .lineLimit(1)
+            VStack(alignment: .leading, spacing: Theme.Spacing.xxs) {
+                Text(slot.artwork?.name ?? slot.reference?.displayName ?? "Artwork")
+                    .font(Typography.sectionTitle)
+                    .lineLimit(1)
 
-            Text(statusLabel)
-                .font(Typography.captionMedium)
-                .foregroundStyle(Theme.Colors.subtleText)
+                Text(statusLabel)
+                    .font(Typography.captionMedium)
+                    .foregroundStyle(Theme.Colors.subtleText)
+            }
         }
-        .padding(Theme.Spacing.sm)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Theme.Colors.panelBackground)
-        .clipShape(RoundedRectangle(cornerRadius: Theme.CornerRadius.panel))
-        .overlay {
-            RoundedRectangle(cornerRadius: Theme.CornerRadius.panel)
-                .strokeBorder(
-                    isSelected ? Color.accentColor.opacity(0.85) : Theme.Colors.panelBorder,
-                    lineWidth: isSelected ? 2 : Theme.Layout.panelBorderWidth
-                )
-        }
+        .studioCardChrome(isSelected: isSelected)
+        .accessibilityLabel(accessibilityLabel)
     }
 
     private var positionBadge: some View {
@@ -132,6 +136,7 @@ struct CollectionArtworkSlotView: View {
                 Circle()
                     .strokeBorder(Theme.Colors.panelBorder, lineWidth: 1)
             }
+            .accessibilityHidden(true)
     }
 
     private var statusLabel: String {
@@ -146,5 +151,11 @@ struct CollectionArtworkSlotView: View {
         case .published:
             return "Published"
         }
+    }
+
+    private var accessibilityLabel: String {
+        let name = slot.artwork?.name ?? slot.reference?.displayName ?? "Artwork"
+        let cover = isCover ? ", Cover" : ""
+        return "\(name), \(statusLabel), slot \(slot.position)\(cover)"
     }
 }

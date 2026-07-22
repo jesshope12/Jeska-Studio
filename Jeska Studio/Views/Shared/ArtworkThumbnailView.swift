@@ -32,6 +32,7 @@ struct ArtworkThumbnailView: View {
                     .aspectRatio(contentMode: contentMode)
                     .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity)
                     .clipped()
+                    .transition(.opacity)
             } else {
                 Image(systemName: "photo")
                     .font(.system(size: placeholderSymbolSize, weight: .light))
@@ -40,6 +41,7 @@ struct ArtworkThumbnailView: View {
             }
         }
         .clipShape(RoundedRectangle(cornerRadius: cornerRadius))
+        .animation(Theme.Animation.content, value: image != nil)
         .task(id: taskIdentity) {
             await loadThumbnail()
         }
@@ -65,8 +67,10 @@ struct ArtworkThumbnailView: View {
         )
 
         guard !Task.isCancelled else { return }
-        image = loaded
-        didFinishLoading = true
+        withAnimation(Theme.Animation.content) {
+            image = loaded
+            didFinishLoading = true
+        }
     }
 }
 

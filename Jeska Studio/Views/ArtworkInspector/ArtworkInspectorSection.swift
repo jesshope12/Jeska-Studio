@@ -7,7 +7,7 @@
 
 import SwiftUI
 
-/// Labeled section container used by the Artwork Inspector.
+/// Labeled section container used by Studio inspectors.
 struct ArtworkInspectorSection<Content: View>: View {
     let title: String
     @ViewBuilder private let content: () -> Content
@@ -18,14 +18,14 @@ struct ArtworkInspectorSection<Content: View>: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
+        VStack(alignment: .leading, spacing: Theme.Spacing.xs) {
             Text(title)
                 .font(Typography.panelLabel)
                 .foregroundStyle(Theme.Colors.subtleText)
                 .textCase(.uppercase)
-                .tracking(0.4)
+                .tracking(0.6)
 
-            VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
+            VStack(alignment: .leading, spacing: Theme.Spacing.md) {
                 content()
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -36,6 +36,12 @@ struct ArtworkInspectorSection<Content: View>: View {
                 RoundedRectangle(cornerRadius: Theme.CornerRadius.panel)
                     .strokeBorder(Theme.Colors.panelBorder, lineWidth: Theme.Layout.panelBorderWidth)
             }
+            .shadow(
+                color: .black.opacity(Theme.Elevation.cardShadowOpacity * 0.6),
+                radius: Theme.Elevation.cardShadowRadius,
+                x: 0,
+                y: Theme.Elevation.cardShadowY
+            )
         }
     }
 }
@@ -46,7 +52,7 @@ struct ArtworkInspectorInfoRow: View {
     let value: String
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Theme.Spacing.xxs) {
+        VStack(alignment: .leading, spacing: 2) {
             Text(label)
                 .font(Typography.caption)
                 .foregroundStyle(Theme.Colors.subtleText)
@@ -57,6 +63,8 @@ struct ArtworkInspectorInfoRow: View {
                 .textSelection(.enabled)
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("\(label): \(value)")
     }
 }
 

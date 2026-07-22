@@ -14,19 +14,25 @@ struct ArtworkLibraryToolbar: View {
     let onGenerateArtwork: () -> Void
 
     var body: some View {
-        HStack(spacing: Theme.Spacing.sm) {
-            Button("Import Image", action: onImportImage)
-                .font(Typography.toolbarButton())
+        HStack(spacing: Theme.Spacing.xs) {
+            HStack(spacing: Theme.Spacing.xxs) {
+                Button("Import Image", action: onImportImage)
+                    .buttonStyle(.studioToolbar)
+                    .help("Import a PNG or JPG into the Artwork Library")
 
-            Button("Generate Artwork", action: onGenerateArtwork)
-                .font(Typography.toolbarButton())
+                Button("Generate Artwork", action: onGenerateArtwork)
+                    .buttonStyle(.studioToolbar)
+                    .help("Open the generator for the selected artwork")
+            }
+            .font(Typography.toolbarButton())
 
             Spacer(minLength: Theme.Spacing.md)
 
-            TextField("Search", text: $searchText)
+            TextField("Search artwork", text: $searchText)
                 .textFieldStyle(.roundedBorder)
-                .frame(maxWidth: 260)
+                .frame(maxWidth: Theme.Layout.searchFieldMaxWidth)
                 .font(Typography.body)
+                .help("Filter artwork by name")
         }
         .padding(.horizontal, Theme.Spacing.md)
         .padding(.vertical, Theme.Spacing.sm)

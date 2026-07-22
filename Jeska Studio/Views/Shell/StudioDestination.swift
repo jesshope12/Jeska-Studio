@@ -51,4 +51,15 @@ enum CollectionSidebarFilter: String, Hashable, Identifiable, CaseIterable {
             return "Published Collections"
         }
     }
+
+    var systemImage: String {
+        switch self {
+        case .all:
+            return "rectangle.stack"
+        case .drafts:
+            return "doc"
+        case .published:
+            return "checkmark.seal"
+        }
+    }
 }

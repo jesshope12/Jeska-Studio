@@ -18,27 +18,31 @@ struct CollectionInspectorView: View {
         Group {
             if let collection {
                 ScrollView {
-                    VStack(alignment: .leading, spacing: Theme.Spacing.lg) {
+                    VStack(alignment: .leading, spacing: Theme.Spacing.xl) {
                         metadataSection(collection)
                         coverSection
                         countSection
                         publishingSection
                         versionSection(collection)
                     }
-                    .padding(Theme.Spacing.md)
+                    .padding(Theme.Spacing.lg)
                     .frame(maxWidth: .infinity, alignment: .leading)
+                    .id(collection.id)
                 }
+                .transition(.opacity)
             } else {
                 ContentUnavailableView {
                     Label("No Collection Selected", systemImage: "sidebar.right")
                 } description: {
-                    Text("Select a collection to inspect.")
+                    Text("Select a collection to inspect its details.")
                 }
+                .transition(.opacity)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Theme.Colors.workspaceBackground)
         .navigationTitle("Inspector")
+        .animation(Theme.Animation.content, value: collection?.id)
     }
 
     private func metadataSection(_ collection: Collection) -> some View {
@@ -76,6 +80,7 @@ struct CollectionInspectorView: View {
 
                     Text(coverArtwork.name)
                         .font(Typography.body)
+                        .lineLimit(2)
                 }
             } else {
                 Text("No cover selected")
