@@ -7,6 +7,7 @@
 
 import Foundation
 import Observation
+import AppKit
 
 /// Slot in the fixed 2×2 collection grid.
 struct CollectionArtworkSlot: Identifiable, Hashable {
@@ -33,6 +34,9 @@ final class CollectionManagerViewModel {
     private(set) var loadErrorMessage: String?
     private(set) var actionErrorMessage: String?
     private(set) var lastPublishResult: CollectionPublishResult?
+    /// Relative path shown after a successful user-facing publish.
+    private(set) var publishSuccessLocationLabel: String?
+    var isShowingPublishSuccess = false
 
     var selectedCollectionID: UUID?
     var selectedSlotPosition: Int?
@@ -54,7 +58,6 @@ final class CollectionManagerViewModel {
     private let imageImportService = ImageImportService()
     private let publisher: CollectionPublisher
     private let publishedRegistry: PublishedCollectionRegistry
-    private let publishDestinationURL: URL
 
     // MARK: - Derived
 
@@ -127,8 +130,7 @@ final class CollectionManagerViewModel {
     init(
         collectionRepository: (any CollectionRepository)? = nil,
         artworkRepository: (any ArtworkRepository)? = nil,
-        publishedRegistry: PublishedCollectionRegistry = .shared,
-        publishDestinationURL: URL = StudioRepositories.publishedRootURL
+        publishedRegistry: PublishedCollectionRegistry = .shared
     ) {
         let collections = collectionRepository ?? StudioRepositories.makeCollectionRepository()
         let artworks = artworkRepository ?? StudioRepositories.makeArtworkRepository()
@@ -139,7 +141,6 @@ final class CollectionManagerViewModel {
             artworkRepository: artworks
         )
         self.publishedRegistry = publishedRegistry
-        self.publishDestinationURL = publishDestinationURL
     }
 
     // MARK: - Loading
@@ -466,25 +467,67 @@ final class CollectionManagerViewModel {
     func confirmPublish() {
         guard let collection = selectedCollection, canPublish else { return }
         actionErrorMessage = nil
+        isShowingPublishSheet = false
+
+        switch CollectionPublishDestinationPicker.choosePackageURL(
+            collectionTitle: collection.title
+        ) {
+        case .cancelled:
+            return
+        case .selected(let packageURL):
+            publish(collection: collection, to: packageURL)
+        }
+    }
+
+    func revealLastPublishedPackageInFinder() {
+        guard let packageURL = lastPublishResult?.packageURL else { return }
+        NSWorkspace.shared.activateFileViewerSelecting([packageURL])
+    }
+
+    func dismissPublishSuccess() {
+        isShowingPublishSuccess = false
+        publishSuccessLocationLabel = nil
+    }
+
+    // MARK: - Private
+
+    private func publish(collection: Collection, to packageURL: URL) {
+        let accessed = packageURL.startAccessingSecurityScopedResource()
+        defer {
+            if accessed {
+                packageURL.stopAccessingSecurityScopedResource()
+            }
+        }
+
+        // Also scope the parent directory when overwriting / creating inside it.
+        let directoryURL = packageURL.deletingLastPathComponent()
+        let directoryAccessed = directoryURL.startAccessingSecurityScopedResource()
+        defer {
+            if directoryAccessed {
+                directoryURL.stopAccessingSecurityScopedResource()
+            }
+        }
 
         do {
             let result = try publisher.publish(
                 context: CollectionPublishContext(
                     collectionID: collection.id,
-                    destinationDirectoryURL: publishDestinationURL
+                    destinationPackageURL: packageURL
                 )
             )
+            JeskaExportLocation.rememberDirectory(containingPackageAt: result.packageURL)
             publishedRegistry.markPublished(collection.id)
             lastPublishResult = result
-            isShowingPublishSheet = false
+            publishSuccessLocationLabel = JeskaExportLocation.displayPath(
+                for: result.packageURL
+            )
+            isShowingPublishSuccess = true
             loadCollections()
             selectCollection(collections.first { $0.id == collection.id })
         } catch {
             actionErrorMessage = error.localizedDescription
         }
     }
-
-    // MARK: - Private
 
     private func reloadMemberArtworks() throws {
         guard let collection = selectedCollection else {

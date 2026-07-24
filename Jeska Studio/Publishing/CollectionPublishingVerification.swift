@@ -76,7 +76,10 @@ enum CollectionPublishingVerification {
         let result = try publisher.publish(
             context: CollectionPublishContext(
                 collectionID: collection.id,
-                destinationDirectoryURL: publishRoot
+                destinationPackageURL: publishRoot.appendingPathComponent(
+                    CollectionJeskaPackageWriter.packageDirectoryName(for: collection),
+                    isDirectory: true
+                )
             )
         )
 
@@ -137,7 +140,10 @@ enum CollectionPublishingVerification {
             _ = try publisher.publish(
                 context: CollectionPublishContext(
                     collectionID: collection.id,
-                    destinationDirectoryURL: publishRoot
+                    destinationPackageURL: publishRoot.appendingPathComponent(
+                        "Missing Runtime.jeska",
+                        isDirectory: true
+                    )
                 )
             )
             throw VerificationError.expectedMissingRuntimeFailure

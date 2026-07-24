@@ -44,12 +44,12 @@ struct CollectionPublisher {
         return CollectionPublishPlan(collection: collection, payloads: payloads)
     }
 
-    /// Publishes the collection to a `.jeska` package under the context destination.
+    /// Publishes the collection to the `.jeska` package URL in the context.
     func publish(context: CollectionPublishContext) throws -> CollectionPublishResult {
         let publishPlan = try plan(context: context)
         let packageURL = try packageWriter.write(
             plan: publishPlan,
-            toDestinationDirectory: context.destinationDirectoryURL
+            toPackageURL: context.destinationPackageURL
         )
         return CollectionPublishResult(
             collectionID: publishPlan.collection.id,

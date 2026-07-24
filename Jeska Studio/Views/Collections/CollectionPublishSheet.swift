@@ -31,7 +31,7 @@ struct CollectionPublishSheet: View {
                             .font(Typography.sectionTitle)
                             .foregroundStyle(.primary)
 
-                        Text("Ready to publish as a Jeska package.")
+                        Text("Choose a destination, then publish as a Jeska package.")
                             .font(Typography.callout)
                             .foregroundStyle(Theme.Colors.subtleText)
                     }

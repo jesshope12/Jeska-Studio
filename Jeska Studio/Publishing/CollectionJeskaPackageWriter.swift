@@ -29,16 +29,20 @@ struct CollectionJeskaPackageWriter {
         self.fileManager = fileManager
     }
 
-    /// Writes the `.jeska` package for `plan` into `destinationDirectoryURL`.
-    /// - Returns: URL of the created `<Name>.jeska` directory.
+    /// Writes the `.jeska` package for `plan` to `packageURL`.
+    ///
+    /// - Parameter packageURL: Full destination ending in `.jeska` (directory package).
+    /// - Returns: The same `packageURL` after a successful write.
     func write(
         plan: CollectionPublishPlan,
-        toDestinationDirectory destinationDirectoryURL: URL
+        toPackageURL packageURL: URL
     ) throws -> URL {
-        let packageURL = destinationDirectoryURL.appendingPathComponent(
-            Self.packageDirectoryName(for: plan.collection),
-            isDirectory: true
-        )
+        guard packageURL.pathExtension.lowercased() == "jeska",
+              !packageURL.lastPathComponent.isEmpty,
+              packageURL.lastPathComponent != ".jeska"
+        else {
+            throw CollectionPublisherError.failedToWritePackage
+        }
 
         do {
             try preparePackageDirectory(at: packageURL)

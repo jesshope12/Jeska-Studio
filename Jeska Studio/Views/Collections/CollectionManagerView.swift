@@ -122,11 +122,30 @@ struct CollectionManagerView: View {
         } message: {
             Text(viewModel.actionErrorMessage ?? "")
         }
+        .alert(
+            "✓ Collection published successfully",
+            isPresented: $viewModel.isShowingPublishSuccess
+        ) {
+            Button("Reveal in Finder") {
+                viewModel.revealLastPublishedPackageInFinder()
+                viewModel.dismissPublishSuccess()
+            }
+            Button("Done", role: .cancel) {
+                viewModel.dismissPublishSuccess()
+            }
+        } message: {
+            Text(publishSuccessMessage)
+        }
         .onChange(of: viewModel.isRenamingInline) { _, isRenaming in
             if isRenaming {
                 isRenameFocused = true
             }
         }
+    }
+
+    private var publishSuccessMessage: String {
+        let location = viewModel.publishSuccessLocationLabel ?? "Unknown location"
+        return "Location:\n\(location)"
     }
 
     // MARK: - Sidebar

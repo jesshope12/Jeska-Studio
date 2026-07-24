@@ -29,7 +29,8 @@ enum StudioRepositories {
         studioSupportURL.appendingPathComponent("Collections", isDirectory: true)
     }
 
-    /// Default destination for `.jeska` packages produced by CollectionPublisher.
+    /// Legacy internal Application Support folder for published packages.
+    /// User-facing publish now uses `NSSavePanel` via `JeskaExportLocation`.
     static var publishedRootURL: URL {
         studioSupportURL.appendingPathComponent("Published", isDirectory: true)
     }
