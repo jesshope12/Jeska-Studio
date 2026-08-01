@@ -548,6 +548,8 @@ Paintability is too important to discover only after users struggle. It must be 
 
 ### Geometry Refinement
 
+**Authoritative definition:** `Documentation/GEOMETRY_REFINEMENT_ARCHITECTURE.md` (Milestone E3.14).
+
 #### Responsibility
 
 Improve region geometry and boundaries in response to paintability findings and authorship goals, while preserving artistic intent and plan.
@@ -999,6 +1001,7 @@ If a proposed change violates these rules, redesign the change — do not carve 
 - `Documentation/IMPORT_ARCHITECTURE.md` — Authoritative Import architecture (Milestone E3.11).
 - `Documentation/REGION_MODEL_ARCHITECTURE.md` — Authoritative Region Model architecture (Milestone E3.12).
 - `Documentation/REGION_CONSTRUCTION_ARCHITECTURE.md` — Authoritative Region Construction architecture (Milestone E3.13).
+- `Documentation/GEOMETRY_REFINEMENT_ARCHITECTURE.md` — Authoritative Geometry Refinement architecture (Milestone E3.14).
 - `Documentation/DESIGN_PRINCIPLE_FREEHAND_FIRST.md` — Official Freehand First principle; painting must not compensate for generation.
 - `Documentation/PROJECT_RULES.md` — Mandatory project rules elevating both principles.
 - `Documentation/EXPORT_FORMAT.md` — Shared `.jeska` package contract for published artwork.

@@ -692,6 +692,7 @@ If a proposed change violates these rules, redesign the change — do not collap
 - `Documentation/IMPORT_ARCHITECTURE.md` — Authoritative Import architecture (Milestone E3.11); establishes Generation Run identity/provenance planning may read.
 - `Documentation/REGION_MODEL_ARCHITECTURE.md` — Authoritative Region Model architecture (Milestone E3.12); planning constrains and authorises regions without creating them.
 - `Documentation/REGION_CONSTRUCTION_ARCHITECTURE.md` — Authoritative Region Construction architecture (Milestone E3.13); realises the Artwork Plan as Paintable Regions.
+- `Documentation/GEOMETRY_REFINEMENT_ARCHITECTURE.md` — Authoritative Geometry Refinement architecture (Milestone E3.14); improves geometry while the Artwork Plan remains binding.
 - `Documentation/EXPORT_FORMAT.md` — Publication contract; the plan is generation-internal unless a future format opts in.
 - `Documentation/DESIGN_PRINCIPLE_FREEHAND_FIRST.md` — Painting must not compensate for generation defects.
 - `Documentation/PAINTING_ENGINE_ARCHITECTURE.md` — Consume-only relationship to published artwork.

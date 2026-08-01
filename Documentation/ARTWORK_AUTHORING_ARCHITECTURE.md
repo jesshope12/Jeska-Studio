@@ -225,7 +225,7 @@ Artwork Authoring must **never**:
 | Override quality objectives to force success | Nobody — re-plan or fail/review |
 | Modify source / visual evidence | Scene Understanding / Visual Analysis |
 | Define region-construction algorithms | Future Region Construction architecture / implementation milestones |
-| Define geometry-generation techniques | Future Geometry Refinement architecture / implementation milestones |
+| Define geometry-generation techniques | Geometry Refinement (`Documentation/GEOMETRY_REFINEMENT_ARCHITECTURE.md`) / implementation milestones |
 | Perform Painting Engine responsibilities | Painting Engine / Jeska app |
 | Weaken Freehand First to hide authorship defects | Nobody — fix generation |
 | Publish without readiness | Quality Validation / Export gate |
@@ -548,7 +548,7 @@ See [Guarantees](#guarantees).
 | Artistic Findings / Intent | Artistic Interpretation |
 | Artwork Plan creation | Artwork Planning |
 | Specific region-construction methods | Region Construction (`Documentation/REGION_CONSTRUCTION_ARCHITECTURE.md`) |
-| Specific geometry techniques | Geometry Refinement (future specialised architecture / implementation) |
+| Specific geometry techniques | Geometry Refinement (`Documentation/GEOMETRY_REFINEMENT_ARCHITECTURE.md`) |
 | Final quality judgement contents | Quality Validation |
 | Package format contract | `EXPORT_FORMAT.md` / Export |
 | Painting behaviour | Painting Engine / Jeska app |
@@ -667,6 +667,7 @@ If a proposed change violates these rules, redesign the change — do not let ex
 - `Documentation/IMPORT_ARCHITECTURE.md` — Authoritative Import architecture (Milestone E3.11); Source Identity provenance authoring must not rewrite or re-admit as a shortcut.
 - `Documentation/REGION_MODEL_ARCHITECTURE.md` — Authoritative Region Model architecture (Milestone E3.12); shared Paintable Region definition authoring subsystems create and enrich.
 - `Documentation/REGION_CONSTRUCTION_ARCHITECTURE.md` — Authoritative Region Construction architecture (Milestone E3.13); first structural authoring subsystem under this execution domain.
+- `Documentation/GEOMETRY_REFINEMENT_ARCHITECTURE.md` — Authoritative Geometry Refinement architecture (Milestone E3.14); improves authored geometry under controlled refinement discipline.
 - `Documentation/EXPORT_FORMAT.md` — Publication contract for validated authorship projection.
 - `Documentation/DESIGN_PRINCIPLE_FREEHAND_FIRST.md` — Painting must not compensate for authorship defects.
 - `Documentation/PAINTING_ENGINE_ARCHITECTURE.md` — Consume-only relationship to published artwork.

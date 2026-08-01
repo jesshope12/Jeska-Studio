@@ -697,6 +697,7 @@ If a proposed change violates these rules, redesign the change — do not let co
 - `Documentation/ARTWORK_QUALITY_MODEL.md` — Quality posture construction should honour without emitting final quality judgement.
 - `Documentation/ARTWORK_PLANNING_ARCHITECTURE.md` — Artwork Plan that construction realises.
 - `Documentation/ARTWORK_AUTHORING_ARCHITECTURE.md` — Execution domain and Authoring Contract under which construction operates.
+- `Documentation/GEOMETRY_REFINEMENT_ARCHITECTURE.md` — Authoritative Geometry Refinement architecture (Milestone E3.14); improves constructed geometry without replacing construction.
 - `Documentation/IMPORT_ARCHITECTURE.md` — Run admission/identity; Import does not construct regions.
 - `Documentation/EXPORT_FORMAT.md` — Publication contract; construction does not publish.
 - `Documentation/DESIGN_PRINCIPLE_FREEHAND_FIRST.md` — Painting must not compensate for construction defects.
