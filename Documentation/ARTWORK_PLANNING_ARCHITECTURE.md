@@ -60,6 +60,7 @@ Governing documents:
 - `Documentation/VISUAL_EVIDENCE_MODEL.md`
 - `Documentation/VISUAL_ANALYSIS_ARCHITECTURE.md`
 - `Documentation/ARTISTIC_INTERPRETATION_ARCHITECTURE.md`
+- `Documentation/ARTWORK_AUTHORING_ARCHITECTURE.md` — execution domain that carries out the Artwork Plan
 
 ---
 
@@ -83,11 +84,13 @@ It does **not** answer:
 | Structured evidence | What can we confidently observe? | Visual Analysis → Visual Evidence Model |
 | Artistic interpretation | What matters artistically? | Artistic Interpretation |
 | Artwork planning | What will be created, and under what generation blueprint? | **Artwork Planning** |
-| Region / geometry authorship | What paintable units realise the plan? | Region Construction / Geometry Refinement |
+| Artwork authoring | How is the plan executed into authored artwork? | Artwork Authoring |
+| Region / geometry authorship | What paintable units realise the plan? | Region Construction / Geometry Refinement (under Artwork Authoring) |
 
 Observation determines what exists.  
 Interpretation determines what matters.  
-Artwork Planning determines what will be created.
+Artwork Planning determines what will be created.  
+Artwork Authoring carries out that plan.
 
 It behaves like an experienced paint-by-number designer deciding how a finished painting page should look before drawing the first region.
 
@@ -685,6 +688,7 @@ If a proposed change violates these rules, redesign the change — do not collap
 - `Documentation/VISUAL_EVIDENCE_MODEL.md` — Evidence vocabulary available as supporting context.
 - `Documentation/VISUAL_ANALYSIS_ARCHITECTURE.md` — Produces structured evidence planning may consult.
 - `Documentation/ARTISTIC_INTERPRETATION_ARCHITECTURE.md` — Produces Artistic Findings / Intent that planning realises.
+- `Documentation/ARTWORK_AUTHORING_ARCHITECTURE.md` — Authoritative Artwork Authoring architecture (Milestone E3.9); executes the Artwork Plan through coordinated authoring subsystems.
 - `Documentation/EXPORT_FORMAT.md` — Publication contract; the plan is generation-internal unless a future format opts in.
 - `Documentation/DESIGN_PRINCIPLE_FREEHAND_FIRST.md` — Painting must not compensate for generation defects.
 - `Documentation/PAINTING_ENGINE_ARCHITECTURE.md` — Consume-only relationship to published artwork.

@@ -91,20 +91,18 @@ Artistic Interpretation
         ↓
 Artwork Planning
         ↓
-Region Construction
-        ↓
-Paintability Evaluation
-        ↓
-Geometry Refinement
-        ↓
-Label Planning
-        ↓
-Quality Validation
-        ↓
-Export
+Artwork Authoring          ← plan execution framework (E3.9)
+        ├── Region Construction
+        ├── Paintability Evaluation
+        ├── Geometry Refinement
+        ├── Label Planning
+        ├── Quality Validation
+        └── Export
 ```
 
 The downward arrow means **authoring progression and dependency direction**. It does **not** mean a single opaque, tightly coupled processing chain.
+
+**Artwork Authoring** (`Documentation/ARTWORK_AUTHORING_ARCHITECTURE.md`, Milestone E3.9) is the execution domain that governs how post-plan subsystems realise the Artwork Plan as one coherent authored artwork. It does not replace those subsystems; it defines the contract and lifecycle they execute under.
 
 Each named stage is an **independent domain** that:
 
@@ -124,6 +122,7 @@ Domains communicate through the Canonical Artwork Model and explicit contracts. 
 | Scene Understanding | What is structurally and visually present in the scene? |
 | Artistic Interpretation | What should this artwork emphasise, simplify, or preserve as art? |
 | Artwork Planning | What overall paint-by-number design will we author? |
+| Artwork Authoring | How is the Artwork Plan executed into one coherent authored artwork? |
 | Region Construction | What paintable regions and relationships realise that plan? |
 | Paintability Evaluation | Are those regions fair, readable, and enjoyable to paint? |
 | Geometry Refinement | How do we improve geometry without abandoning artistic intent? |
@@ -989,6 +988,7 @@ If a proposed change violates these rules, redesign the change — do not carve 
 - `Documentation/VISUAL_ANALYSIS_ARCHITECTURE.md` — Authoritative Visual Analysis architecture (Milestone E3.6).
 - `Documentation/ARTISTIC_INTERPRETATION_ARCHITECTURE.md` — Authoritative Artistic Interpretation architecture (Milestone E3.7).
 - `Documentation/ARTWORK_PLANNING_ARCHITECTURE.md` — Authoritative Artwork Planning architecture (Milestone E3.8).
+- `Documentation/ARTWORK_AUTHORING_ARCHITECTURE.md` — Authoritative Artwork Authoring architecture (Milestone E3.9).
 - `Documentation/DESIGN_PRINCIPLE_FREEHAND_FIRST.md` — Official Freehand First principle; painting must not compensate for generation.
 - `Documentation/PROJECT_RULES.md` — Mandatory project rules elevating both principles.
 - `Documentation/EXPORT_FORMAT.md` — Shared `.jeska` package contract for published artwork.

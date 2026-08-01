@@ -631,6 +631,7 @@ If a proposed change violates these rules, redesign the change — do not collap
 - `Documentation/VISUAL_EVIDENCE_MODEL.md` — Observational evidence vocabulary interpretation judges.
 - `Documentation/VISUAL_ANALYSIS_ARCHITECTURE.md` — Produces structured evidence consumed by interpretation.
 - `Documentation/ARTWORK_PLANNING_ARCHITECTURE.md` — Authoritative Artwork Planning architecture (Milestone E3.8); consumes Artistic Findings / Intent as the generation blueprint input.
+- `Documentation/ARTWORK_AUTHORING_ARCHITECTURE.md` — Authoritative Artwork Authoring architecture (Milestone E3.9); must preserve Artistic Intent while executing the plan.
 - `Documentation/EXPORT_FORMAT.md` — Publication contract; intent is generation-internal unless a future format opts in.
 - `Documentation/DESIGN_PRINCIPLE_FREEHAND_FIRST.md` — Painting must not compensate for generation defects.
 - `Documentation/PAINTING_ENGINE_ARCHITECTURE.md` — Consume-only relationship to published artwork.
