@@ -777,6 +777,10 @@ Generation Engine 3 is the authorship engine. Jeska Studio (or equivalent toolin
 
 ## Quality Philosophy
 
+**Authoritative definition:** `Documentation/ARTWORK_QUALITY_MODEL.md` (Milestone E3.3).
+
+That document defines quality dimensions, trade-off reasoning, pipeline contribution, ownership of quality evidence and final assessment, and publication-gate meaning. The summary below exists for orientation inside this master architecture; if anything conflicts on quality-dimension definition, `ARTWORK_QUALITY_MODEL.md` wins.
+
 ### Quality is first-class architecture
 
 Artwork quality is not a final optimisation pass bolted onto a segmentation pipeline.
@@ -969,6 +973,7 @@ If a proposed change violates these rules, redesign the change — do not carve 
 - `Documentation/DESIGN_PRINCIPLE_GENERATION_ENGINE_3.md` — Official Generation Engine 3 design principle.
 - `Documentation/CANONICAL_ARTWORK_MODEL.md` — Authoritative Canonical Artwork Model definition (Milestone E3.1).
 - `Documentation/ARTWORK_GRAPH_ARCHITECTURE.md` — Authoritative Artwork Graph architecture (Milestone E3.2).
+- `Documentation/ARTWORK_QUALITY_MODEL.md` — Authoritative Artwork Quality Model (Milestone E3.3).
 - `Documentation/DESIGN_PRINCIPLE_FREEHAND_FIRST.md` — Official Freehand First principle; painting must not compensate for generation.
 - `Documentation/PROJECT_RULES.md` — Mandatory project rules elevating both principles.
 - `Documentation/EXPORT_FORMAT.md` — Shared `.jeska` package contract for published artwork.

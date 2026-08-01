@@ -614,6 +614,8 @@ Conceptually includes judgements across at least:
 
 The quality record is explainable architecture-level judgement data, not a vanity score that hides unfair geometry.
 
+Quality dimensions and trade-off meaning are defined authoritatively in `Documentation/ARTWORK_QUALITY_MODEL.md`.
+
 #### Primary writer
 
 Quality Validation (with contributing evaluators feeding evidence)
@@ -949,6 +951,7 @@ If a proposed feature cannot express its results in this model, redesign the fea
 - `Documentation/DESIGN_PRINCIPLE_GENERATION_ENGINE_3.md` — Official Generation Engine 3 design principle.
 - `Documentation/GENERATION_ENGINE_3_ARCHITECTURE.md` — Master architectural specification; this document specialises its Canonical Artwork Model chapter.
 - `Documentation/ARTWORK_GRAPH_ARCHITECTURE.md` — Authoritative Artwork Graph architecture (Milestone E3.2); relational organisation of this model.
+- `Documentation/ARTWORK_QUALITY_MODEL.md` — Authoritative Artwork Quality Model (Milestone E3.3); shared quality target for findings and Quality Record.
 - `Documentation/EXPORT_FORMAT.md` — Shared `.jeska` publication contract projected from a validated model.
 - `Documentation/DESIGN_PRINCIPLE_FREEHAND_FIRST.md` — Painting must not compensate for generation defects.
 - `Documentation/PAINTING_ENGINE_ARCHITECTURE.md` — Consume-only relationship to published artwork.
