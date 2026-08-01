@@ -636,6 +636,8 @@ Numbers are part of the authored experience. Placement quality affects readabili
 
 ### Quality Validation
 
+**Authoritative definition:** `Documentation/QUALITY_VALIDATION_ARCHITECTURE.md` (Milestone E3.16).
+
 #### Responsibility
 
 Judge whether the authored artwork meets Jeska’s quality bar across paintability, geometry, boundaries, visual fidelity-to-intent, detail preservation, region balance, number placement, and completion fairness — and record that judgement as a first-class quality record.
@@ -1005,6 +1007,7 @@ If a proposed change violates these rules, redesign the change — do not carve 
 - `Documentation/REGION_CONSTRUCTION_ARCHITECTURE.md` — Authoritative Region Construction architecture (Milestone E3.13).
 - `Documentation/GEOMETRY_REFINEMENT_ARCHITECTURE.md` — Authoritative Geometry Refinement architecture (Milestone E3.14).
 - `Documentation/PAINTABILITY_EVALUATION_ARCHITECTURE.md` — Authoritative Paintability Evaluation architecture (Milestone E3.15).
+- `Documentation/QUALITY_VALIDATION_ARCHITECTURE.md` — Authoritative Quality Validation architecture (Milestone E3.16).
 - `Documentation/DESIGN_PRINCIPLE_FREEHAND_FIRST.md` — Official Freehand First principle; painting must not compensate for generation.
 - `Documentation/PROJECT_RULES.md` — Mandatory project rules elevating both principles.
 - `Documentation/EXPORT_FORMAT.md` — Shared `.jeska` package contract for published artwork.

@@ -722,6 +722,7 @@ If a proposed change violates these rules, redesign the change — do not let re
 - `Documentation/ARTWORK_PLANNING_ARCHITECTURE.md` — Artwork Plan that remains binding during refinement.
 - `Documentation/ARTWORK_AUTHORING_ARCHITECTURE.md` — Execution domain, Authoring Contract, and controlled refinement-loop discipline.
 - `Documentation/PAINTABILITY_EVALUATION_ARCHITECTURE.md` — Authoritative Paintability Evaluation architecture (Milestone E3.15); supplies findings refinement may lawfully act on.
+- `Documentation/QUALITY_VALIDATION_ARCHITECTURE.md` — Authoritative Quality Validation architecture (Milestone E3.16); may demand refine without performing refinement.
 - `Documentation/EXPORT_FORMAT.md` — Publication contract; refinement does not publish.
 - `Documentation/DESIGN_PRINCIPLE_FREEHAND_FIRST.md` — Painting must not compensate for geometric defects.
 - `Documentation/PAINTING_ENGINE_ARCHITECTURE.md` — Consume-only relationship to published artwork.

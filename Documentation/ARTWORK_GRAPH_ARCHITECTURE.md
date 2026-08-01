@@ -590,6 +590,8 @@ If topology changes, candidate markers and findings that depend on old structure
 
 ### Quality Validation
 
+**Domain architecture:** `Documentation/QUALITY_VALIDATION_ARCHITECTURE.md` (Milestone E3.16).
+
 **Adds**
 
 - Quality annotations on Artwork and relevant subgraphs
@@ -816,6 +818,7 @@ If a proposed feature cannot express its relational needs in the Artwork Graph, 
 - `Documentation/REGION_CONSTRUCTION_ARCHITECTURE.md` — Authoritative Region Construction architecture (Milestone E3.13); creates the structural heart of the graph.
 - `Documentation/GEOMETRY_REFINEMENT_ARCHITECTURE.md` — Authoritative Geometry Refinement architecture (Milestone E3.14); updates geometric/structural currency on the current graph.
 - `Documentation/PAINTABILITY_EVALUATION_ARCHITECTURE.md` — Authoritative Paintability Evaluation architecture (Milestone E3.15); attaches findings and advisory candidates without mutating structure.
+- `Documentation/QUALITY_VALIDATION_ARCHITECTURE.md` — Authoritative Quality Validation architecture (Milestone E3.16); attaches quality/readiness closure without mutating structure.
 - `Documentation/EXPORT_FORMAT.md` — Shared `.jeska` publication contract projected from validated authorship.
 - `Documentation/DESIGN_PRINCIPLE_FREEHAND_FIRST.md` — Painting must not compensate for generation defects.
 - `Documentation/PAINTING_ENGINE_ARCHITECTURE.md` — Consume-only relationship to published artwork.
