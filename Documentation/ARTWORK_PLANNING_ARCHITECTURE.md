@@ -689,6 +689,7 @@ If a proposed change violates these rules, redesign the change — do not collap
 - `Documentation/VISUAL_ANALYSIS_ARCHITECTURE.md` — Produces structured evidence planning may consult.
 - `Documentation/ARTISTIC_INTERPRETATION_ARCHITECTURE.md` — Produces Artistic Findings / Intent that planning realises.
 - `Documentation/ARTWORK_AUTHORING_ARCHITECTURE.md` — Authoritative Artwork Authoring architecture (Milestone E3.9); executes the Artwork Plan through coordinated authoring subsystems.
+- `Documentation/IMPORT_ARCHITECTURE.md` — Authoritative Import architecture (Milestone E3.11); establishes Generation Run identity/provenance planning may read.
 - `Documentation/EXPORT_FORMAT.md` — Publication contract; the plan is generation-internal unless a future format opts in.
 - `Documentation/DESIGN_PRINCIPLE_FREEHAND_FIRST.md` — Painting must not compensate for generation defects.
 - `Documentation/PAINTING_ENGINE_ARCHITECTURE.md` — Consume-only relationship to published artwork.

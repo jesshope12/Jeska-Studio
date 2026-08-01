@@ -277,6 +277,8 @@ Every subsystem below has a single responsibility, deterministic behaviour, defi
 
 ### Import
 
+**Authoritative definition:** `Documentation/IMPORT_ARCHITECTURE.md` (Milestone E3.11).
+
 #### Responsibility
 
 Admit source material into an authoring run and establish a stable source identity for the Canonical Artwork Model.
@@ -991,6 +993,7 @@ If a proposed change violates these rules, redesign the change — do not carve 
 - `Documentation/ARTWORK_PLANNING_ARCHITECTURE.md` — Authoritative Artwork Planning architecture (Milestone E3.8).
 - `Documentation/ARTWORK_AUTHORING_ARCHITECTURE.md` — Authoritative Artwork Authoring architecture (Milestone E3.9).
 - `Documentation/GENERATION_ENGINE_3_ARCHITECTURE_REVIEW.md` — Foundational architecture review (Milestone E3.10).
+- `Documentation/IMPORT_ARCHITECTURE.md` — Authoritative Import architecture (Milestone E3.11).
 - `Documentation/DESIGN_PRINCIPLE_FREEHAND_FIRST.md` — Official Freehand First principle; painting must not compensate for generation.
 - `Documentation/PROJECT_RULES.md` — Mandatory project rules elevating both principles.
 - `Documentation/EXPORT_FORMAT.md` — Shared `.jeska` package contract for published artwork.

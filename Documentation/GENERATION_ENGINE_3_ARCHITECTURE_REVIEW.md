@@ -276,9 +276,10 @@ Authoring uses “Export Preparation / Export”; most earlier docs say “Expor
 
 **Severity:** Observation (expected gap)  
 
-Import is defined in the master architecture and Canonical Artwork Model as Source Identity owner, but has no E3.x specialised architecture document comparable to Scene Understanding or Planning.
+Import is defined in the master architecture and Canonical Artwork Model as Source Identity owner, but at E3.10 review time had no specialised architecture document comparable to Scene Understanding or Planning.
 
-**Impact:** Not a foundational contradiction. Becomes important before Import implementation or complex admission rules.
+**Impact:** Not a foundational contradiction. Becomes important before Import implementation or complex admission rules.  
+**Resolution:** Addressed by `Documentation/IMPORT_ARCHITECTURE.md` (Milestone E3.11).
 
 ---
 
@@ -517,7 +518,7 @@ These are required before coding the affected area, not before continuing archit
 
 ### Future considerations
 
-1. Import architecture milestone.
+1. ~~Import architecture milestone.~~ Completed in E3.11 (`IMPORT_ARCHITECTURE.md`).
 2. Authoring configuration / difficulty-collection posture catalogue.
 3. Studio orchestration architecture for runs, overrides, and reopen.
 4. Alignment of legacy `PROJECT_RULES.md` / roadmap language with Engine 3 domains when implementation becomes active.

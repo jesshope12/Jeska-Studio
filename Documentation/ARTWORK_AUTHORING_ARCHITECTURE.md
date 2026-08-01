@@ -664,6 +664,7 @@ If a proposed change violates these rules, redesign the change — do not let ex
 - `Documentation/VISUAL_ANALYSIS_ARCHITECTURE.md` — Upstream structured evidence production.
 - `Documentation/ARTISTIC_INTERPRETATION_ARCHITECTURE.md` — Artistic Intent constraints authoring must preserve.
 - `Documentation/ARTWORK_PLANNING_ARCHITECTURE.md` — Artwork Plan that authoring executes.
+- `Documentation/IMPORT_ARCHITECTURE.md` — Authoritative Import architecture (Milestone E3.11); Source Identity provenance authoring must not rewrite or re-admit as a shortcut.
 - `Documentation/EXPORT_FORMAT.md` — Publication contract for validated authorship projection.
 - `Documentation/DESIGN_PRINCIPLE_FREEHAND_FIRST.md` — Painting must not compensate for authorship defects.
 - `Documentation/PAINTING_ENGINE_ARCHITECTURE.md` — Consume-only relationship to published artwork.

@@ -54,6 +54,7 @@ Governing documents:
 - `Documentation/CANONICAL_ARTWORK_MODEL.md`
 - `Documentation/ARTWORK_GRAPH_ARCHITECTURE.md`
 - `Documentation/ARTWORK_QUALITY_MODEL.md`
+- `Documentation/IMPORT_ARCHITECTURE.md` — admission domain that provides Source Identity and admitted source access
 - `Documentation/VISUAL_EVIDENCE_MODEL.md` — authoritative catalogue of visual evidence categories this domain writes
 - `Documentation/VISUAL_ANALYSIS_ARCHITECTURE.md` — analytical subsystem that populates structured evidence under this domain
 
@@ -556,6 +557,7 @@ If a proposed change violates these rules, redesign the change — do not weaken
 - `Documentation/ARTISTIC_INTERPRETATION_ARCHITECTURE.md` — Authoritative Artistic Interpretation architecture (Milestone E3.7); consumes understanding as evidence for artistic significance.
 - `Documentation/ARTWORK_PLANNING_ARCHITECTURE.md` — Authoritative Artwork Planning architecture (Milestone E3.8); may consult understanding as supporting planning context.
 - `Documentation/ARTWORK_AUTHORING_ARCHITECTURE.md` — Authoritative Artwork Authoring architecture (Milestone E3.9); must not re-observe as an authoring shortcut.
+- `Documentation/IMPORT_ARCHITECTURE.md` — Authoritative Import architecture (Milestone E3.11); provides Source Identity and admitted source access this domain requires.
 - `Documentation/EXPORT_FORMAT.md` — Publication contract; understanding is not consumer painting authority.
 - `Documentation/DESIGN_PRINCIPLE_FREEHAND_FIRST.md` — Painting must not compensate for generation defects.
 - `Documentation/PAINTING_ENGINE_ARCHITECTURE.md` — Consume-only relationship to published artwork.

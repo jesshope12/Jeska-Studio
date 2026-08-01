@@ -227,6 +227,8 @@ Exact encodings are out of scope. Each facet below defines meaning, ownership, r
 
 ### 1. Source Identity
 
+**Domain architecture:** `Documentation/IMPORT_ARCHITECTURE.md` (Milestone E3.11).
+
 #### Meaning
 
 Provenance and admitted characteristics of the source material for this authoring run.
@@ -966,6 +968,7 @@ If a proposed feature cannot express its results in this model, redesign the fea
 - `Documentation/ARTISTIC_INTERPRETATION_ARCHITECTURE.md` — Authoritative Artistic Interpretation architecture (Milestone E3.7); primary writer of the Artistic Intent facet.
 - `Documentation/ARTWORK_PLANNING_ARCHITECTURE.md` — Authoritative Artwork Planning architecture (Milestone E3.8); primary writer of the Artwork Plan facet.
 - `Documentation/ARTWORK_AUTHORING_ARCHITECTURE.md` — Authoritative Artwork Authoring architecture (Milestone E3.9); governs progressive enrichment of authored facets after planning.
+- `Documentation/IMPORT_ARCHITECTURE.md` — Authoritative Import architecture (Milestone E3.11); primary writer of Source Identity and run start-state initialisation.
 - `Documentation/EXPORT_FORMAT.md` — Shared `.jeska` publication contract projected from a validated model.
 - `Documentation/DESIGN_PRINCIPLE_FREEHAND_FIRST.md` — Painting must not compensate for generation defects.
 - `Documentation/PAINTING_ENGINE_ARCHITECTURE.md` — Consume-only relationship to published artwork.
