@@ -587,6 +587,7 @@ If a proposed feature cannot explain which quality dimensions it improves — or
 - `Documentation/GENERATION_ENGINE_3_ARCHITECTURE.md` — Master architecture; quality philosophy summarised there defers to this document for dimension definition.
 - `Documentation/CANONICAL_ARTWORK_MODEL.md` — Stores Paintability Findings, Quality Record, and Publication Readiness.
 - `Documentation/ARTWORK_GRAPH_ARCHITECTURE.md` — Relational structure on which localised quality findings hang.
+- `Documentation/SCENE_UNDERSTANDING_ARCHITECTURE.md` — Authoritative Scene Understanding architecture (Milestone E3.4); provides observational evidence that later quality-capable authorship builds on.
 - `Documentation/EXPORT_FORMAT.md` — Publication contract; projection must not reinterpret quality.
 - `Documentation/DESIGN_PRINCIPLE_FREEHAND_FIRST.md` — Painting must not compensate for generation quality defects.
 - `Documentation/PAINTING_ENGINE_ARCHITECTURE.md` — Consume-only relationship to published artwork.

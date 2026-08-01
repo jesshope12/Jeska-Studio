@@ -99,6 +99,7 @@ Every architectural decision should support this long-term vision.
 - `Documentation/CANONICAL_ARTWORK_MODEL.md` — Authoritative Canonical Artwork Model definition (Milestone E3.1).
 - `Documentation/ARTWORK_GRAPH_ARCHITECTURE.md` — Authoritative Artwork Graph architecture (Milestone E3.2).
 - `Documentation/ARTWORK_QUALITY_MODEL.md` — Authoritative Artwork Quality Model (Milestone E3.3).
+- `Documentation/SCENE_UNDERSTANDING_ARCHITECTURE.md` — Authoritative Scene Understanding architecture (Milestone E3.4).
 - `Documentation/PROJECT_RULES.md` — Core architectural guidelines; Generation Engine 3 responsibilities and Painting Engine boundaries are mandatory.
 - `Documentation/DESIGN_PRINCIPLE_FREEHAND_FIRST.md` — Painting freedom; the Painting Engine must not compensate for generation quality.
 - `Documentation/PAINTING_SYSTEM.md` — Authoritative painting behaviour specification.

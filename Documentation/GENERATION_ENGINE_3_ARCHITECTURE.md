@@ -322,6 +322,8 @@ Authoring must begin from an explicit, admissible source. Import prevents later 
 
 ### Scene Understanding
 
+**Authoritative definition:** `Documentation/SCENE_UNDERSTANDING_ARCHITECTURE.md` (Milestone E3.4).
+
 #### Responsibility
 
 Analyse what is structurally and visually present in the admitted source — forms, separations, major colour masses, depth/layering cues, and other scene facts needed for artistic decisions.
@@ -974,6 +976,7 @@ If a proposed change violates these rules, redesign the change — do not carve 
 - `Documentation/CANONICAL_ARTWORK_MODEL.md` — Authoritative Canonical Artwork Model definition (Milestone E3.1).
 - `Documentation/ARTWORK_GRAPH_ARCHITECTURE.md` — Authoritative Artwork Graph architecture (Milestone E3.2).
 - `Documentation/ARTWORK_QUALITY_MODEL.md` — Authoritative Artwork Quality Model (Milestone E3.3).
+- `Documentation/SCENE_UNDERSTANDING_ARCHITECTURE.md` — Authoritative Scene Understanding architecture (Milestone E3.4).
 - `Documentation/DESIGN_PRINCIPLE_FREEHAND_FIRST.md` — Official Freehand First principle; painting must not compensate for generation.
 - `Documentation/PROJECT_RULES.md` — Mandatory project rules elevating both principles.
 - `Documentation/EXPORT_FORMAT.md` — Shared `.jeska` package contract for published artwork.
