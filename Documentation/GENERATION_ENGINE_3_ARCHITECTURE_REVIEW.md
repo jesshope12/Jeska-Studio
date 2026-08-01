@@ -497,8 +497,8 @@ The correct next move is specialised architecture for the next implementation-fa
 
 These are required before coding the affected area, not before continuing architecture sprints.
 
-1. **Write specialised architecture for each subsystem before implementing it**  
-   Especially: Import, Region Construction, Paintability Evaluation, Geometry Refinement, Label Planning, Quality Validation, Export.
+1. ~~**Write specialised architecture for each subsystem before implementing it**~~  
+   **Status after Architecture v1.0:** Completed through E3.18. Follow `Documentation/GENERATION_ENGINE_3_IMPLEMENTATION_ROADMAP.md` (E3.19) for engineering sequence. Architecture is frozen.
 
 2. **Keep Canonical Artwork Model facet ownership unchanged unless a future sprint explicitly revises it**  
    Implementation must not invent alternate writers.
@@ -533,6 +533,7 @@ These are required before coding the affected area, not before continuing archit
 
 - `Documentation/DESIGN_PRINCIPLE_GENERATION_ENGINE_3.md`
 - `Documentation/GENERATION_ENGINE_3_ARCHITECTURE.md`
+- `Documentation/GENERATION_ENGINE_3_IMPLEMENTATION_ROADMAP.md` — Master engineering implementation roadmap (Milestone E3.19); Architecture v1.0 frozen.
 - `Documentation/CANONICAL_ARTWORK_MODEL.md`
 - `Documentation/ARTWORK_GRAPH_ARCHITECTURE.md`
 - `Documentation/ARTWORK_QUALITY_MODEL.md`
