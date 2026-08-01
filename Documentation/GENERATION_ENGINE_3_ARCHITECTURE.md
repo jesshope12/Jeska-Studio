@@ -505,6 +505,8 @@ This is where the artwork becomes a set of paintable regions. It is the heart of
 
 ### Paintability Evaluation
 
+**Authoritative definition:** `Documentation/PAINTABILITY_EVALUATION_ARCHITECTURE.md` (Milestone E3.15).
+
 #### Responsibility
 
 Evaluate whether constructed regions are fair, readable, and enjoyable to paint — producing structured findings the refinement and validation domains can act on.
@@ -1002,6 +1004,7 @@ If a proposed change violates these rules, redesign the change — do not carve 
 - `Documentation/REGION_MODEL_ARCHITECTURE.md` — Authoritative Region Model architecture (Milestone E3.12).
 - `Documentation/REGION_CONSTRUCTION_ARCHITECTURE.md` — Authoritative Region Construction architecture (Milestone E3.13).
 - `Documentation/GEOMETRY_REFINEMENT_ARCHITECTURE.md` — Authoritative Geometry Refinement architecture (Milestone E3.14).
+- `Documentation/PAINTABILITY_EVALUATION_ARCHITECTURE.md` — Authoritative Paintability Evaluation architecture (Milestone E3.15).
 - `Documentation/DESIGN_PRINCIPLE_FREEHAND_FIRST.md` — Official Freehand First principle; painting must not compensate for generation.
 - `Documentation/PROJECT_RULES.md` — Mandatory project rules elevating both principles.
 - `Documentation/EXPORT_FORMAT.md` — Shared `.jeska` package contract for published artwork.

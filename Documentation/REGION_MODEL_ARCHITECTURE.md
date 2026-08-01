@@ -70,6 +70,7 @@ Governing documents:
 - `Documentation/IMPORT_ARCHITECTURE.md`
 - `Documentation/REGION_CONSTRUCTION_ARCHITECTURE.md`
 - `Documentation/GEOMETRY_REFINEMENT_ARCHITECTURE.md`
+- `Documentation/PAINTABILITY_EVALUATION_ARCHITECTURE.md`
 
 ---
 
@@ -620,7 +621,7 @@ Artwork Planning may define targets and constraints. It does not create Paintabl
 |-----------|-----------------|
 | Region Topology (structural relationship authorship within/alongside construction and lawful refinement) | Keeps adjacency/hierarchy/grouping/boundary relationships coherent with authored structure |
 | Geometry Refinement | Improves geometry and may lawfully update topology/shape-driven region relationships under intent/plan constraints — see `Documentation/GEOMETRY_REFINEMENT_ARCHITECTURE.md` (Milestone E3.14) |
-| Paintability Evaluation | Attaches paintability findings and advisory candidate markers |
+| Paintability Evaluation | Attaches paintability findings and advisory candidate markers — see `Documentation/PAINTABILITY_EVALUATION_ARCHITECTURE.md` (Milestone E3.15) |
 | Label Planning | Attaches label / guidance assignment |
 | Quality Validation | Attaches quality annotations and contributes to publication readiness judgement |
 | Studio guided overrides | May enrich only by writing through owning domains and model ownership rules |
@@ -788,6 +789,7 @@ If a proposed feature cannot express its needs in this Region Model, redesign th
 - `Documentation/IMPORT_ARCHITECTURE.md` — Generation Run admission and identity initialisation; Import does not create regions.
 - `Documentation/REGION_CONSTRUCTION_ARCHITECTURE.md` — Authoritative Region Construction architecture (Milestone E3.13); primary creator of Paintable Regions under this model.
 - `Documentation/GEOMETRY_REFINEMENT_ARCHITECTURE.md` — Authoritative Geometry Refinement architecture (Milestone E3.14); improves region geometry while preserving identity and intent.
+- `Documentation/PAINTABILITY_EVALUATION_ARCHITECTURE.md` — Authoritative Paintability Evaluation architecture (Milestone E3.15); measures paintability without mutating regions.
 - `Documentation/EXPORT_FORMAT.md` — Shared `.jeska` publication contract projected from validated region-bearing authorship.
 - `Documentation/DESIGN_PRINCIPLE_FREEHAND_FIRST.md` — Painting must not compensate for hostile or unfair regions.
 - `Documentation/PAINTING_ENGINE_ARCHITECTURE.md` — Consume-only relationship to published artwork.

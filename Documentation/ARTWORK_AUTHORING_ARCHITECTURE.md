@@ -668,6 +668,7 @@ If a proposed change violates these rules, redesign the change — do not let ex
 - `Documentation/REGION_MODEL_ARCHITECTURE.md` — Authoritative Region Model architecture (Milestone E3.12); shared Paintable Region definition authoring subsystems create and enrich.
 - `Documentation/REGION_CONSTRUCTION_ARCHITECTURE.md` — Authoritative Region Construction architecture (Milestone E3.13); first structural authoring subsystem under this execution domain.
 - `Documentation/GEOMETRY_REFINEMENT_ARCHITECTURE.md` — Authoritative Geometry Refinement architecture (Milestone E3.14); improves authored geometry under controlled refinement discipline.
+- `Documentation/PAINTABILITY_EVALUATION_ARCHITECTURE.md` — Authoritative Paintability Evaluation architecture (Milestone E3.15); non-mutating paintability evidence under the Authoring Contract.
 - `Documentation/EXPORT_FORMAT.md` — Publication contract for validated authorship projection.
 - `Documentation/DESIGN_PRINCIPLE_FREEHAND_FIRST.md` — Painting must not compensate for authorship defects.
 - `Documentation/PAINTING_ENGINE_ARCHITECTURE.md` — Consume-only relationship to published artwork.

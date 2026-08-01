@@ -534,6 +534,8 @@ Carries the painter-facing form of the artwork. This is the geometric authority 
 
 ### 8. Paintability Findings
 
+**Domain architecture:** `Documentation/PAINTABILITY_EVALUATION_ARCHITECTURE.md` (Milestone E3.15).
+
 #### Meaning
 
 Structured evaluation of whether regions are fair, readable, and enjoyable to paint.
@@ -977,6 +979,7 @@ If a proposed feature cannot express its results in this model, redesign the fea
 - `Documentation/REGION_MODEL_ARCHITECTURE.md` — Authoritative Region Model architecture (Milestone E3.12); defines Paintable Region meaning hosted by Region Design and related facets.
 - `Documentation/REGION_CONSTRUCTION_ARCHITECTURE.md` — Authoritative Region Construction architecture (Milestone E3.13); primary writer of Region Design and initial Geometry.
 - `Documentation/GEOMETRY_REFINEMENT_ARCHITECTURE.md` — Authoritative Geometry Refinement architecture (Milestone E3.14); primary writer of Geometry after construction.
+- `Documentation/PAINTABILITY_EVALUATION_ARCHITECTURE.md` — Authoritative Paintability Evaluation architecture (Milestone E3.15); primary writer of Paintability Findings.
 - `Documentation/EXPORT_FORMAT.md` — Shared `.jeska` publication contract projected from a validated model.
 - `Documentation/DESIGN_PRINCIPLE_FREEHAND_FIRST.md` — Painting must not compensate for generation defects.
 - `Documentation/PAINTING_ENGINE_ARCHITECTURE.md` — Consume-only relationship to published artwork.
