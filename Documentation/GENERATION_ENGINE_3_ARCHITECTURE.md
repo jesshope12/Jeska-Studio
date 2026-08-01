@@ -194,6 +194,12 @@ It does not redefine the package contract. Export is an authorship publication s
 
 ## Canonical Artwork Model
 
+The Canonical Artwork Model is the persistent authored representation that carries meaning through the generation process.
+
+**Authoritative definition:** `Documentation/CANONICAL_ARTWORK_MODEL.md` (Milestone E3.1).
+
+That document defines facet meaning, ownership, lifecycle presence, mutation laws, coherence rules, publication projection, Studio interaction, and extensibility. The summary below exists for orientation inside this master architecture; if anything conflicts, `CANONICAL_ARTWORK_MODEL.md` wins.
+
 ### Why this model exists
 
 Generation Engine 3 must stop thinking primarily in pixels as soon as authoring begins.
@@ -205,9 +211,7 @@ Pixels are a convenient source medium. They are a poor long-term representation 
 - Export consumers need geometry and palette guidance, not a regenerated segmentation of a preview image
 - Maintainability requires one evolving authored truth rather than a chain of incompatible intermediate images
 
-The **Canonical Artwork Model** is the persistent authored representation that carries meaning through the generation process.
-
-### What it represents
+### Facet summary
 
 Conceptually, the Canonical Artwork Model accumulates facets of authorship. Exact encodings are out of scope for this document. Architecturally, it represents at least:
 
@@ -227,7 +231,7 @@ Conceptually, the Canonical Artwork Model accumulates facets of authorship. Exac
 
 Not every facet exists at every moment. The model grows and is refined as domains complete their work.
 
-### Ownership of the model
+### Ownership summary
 
 | Facet | Primary writer | Typical readers |
 |-------|----------------|-----------------|
@@ -961,6 +965,7 @@ If a proposed change violates these rules, redesign the change — do not carve 
 ## Related Documents
 
 - `Documentation/DESIGN_PRINCIPLE_GENERATION_ENGINE_3.md` — Official Generation Engine 3 design principle.
+- `Documentation/CANONICAL_ARTWORK_MODEL.md` — Authoritative Canonical Artwork Model definition (Milestone E3.1).
 - `Documentation/DESIGN_PRINCIPLE_FREEHAND_FIRST.md` — Official Freehand First principle; painting must not compensate for generation.
 - `Documentation/PROJECT_RULES.md` — Mandatory project rules elevating both principles.
 - `Documentation/EXPORT_FORMAT.md` — Shared `.jeska` package contract for published artwork.

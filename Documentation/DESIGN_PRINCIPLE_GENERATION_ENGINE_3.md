@@ -96,6 +96,7 @@ Every architectural decision should support this long-term vision.
 ## Related Documents
 
 - `Documentation/GENERATION_ENGINE_3_ARCHITECTURE.md` — Master architectural specification for Generation Engine 3.
+- `Documentation/CANONICAL_ARTWORK_MODEL.md` — Authoritative Canonical Artwork Model definition (Milestone E3.1).
 - `Documentation/PROJECT_RULES.md` — Core architectural guidelines; Generation Engine 3 responsibilities and Painting Engine boundaries are mandatory.
 - `Documentation/DESIGN_PRINCIPLE_FREEHAND_FIRST.md` — Painting freedom; the Painting Engine must not compensate for generation quality.
 - `Documentation/PAINTING_SYSTEM.md` — Authoritative painting behaviour specification.
