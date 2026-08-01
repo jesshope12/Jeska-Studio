@@ -358,9 +358,11 @@ Changing artistic intent is an intentional re-interpretation. Dependent facets (
 
 ### 4. Artwork Plan
 
+**Domain architecture:** `Documentation/ARTWORK_PLANNING_ARCHITECTURE.md` (Milestone E3.8).
+
 #### Meaning
 
-The overall paint-by-number design strategy for the artwork.
+The overall paint-by-number design strategy for the artwork — the authoritative generation blueprint before regions or geometry are authored.
 
 Conceptually includes:
 
@@ -962,6 +964,7 @@ If a proposed feature cannot express its results in this model, redesign the fea
 - `Documentation/VISUAL_EVIDENCE_MODEL.md` — Authoritative Visual Evidence Model (Milestone E3.5); catalogue of evidence categories stored in the Scene Understanding facet.
 - `Documentation/VISUAL_ANALYSIS_ARCHITECTURE.md` — Authoritative Visual Analysis architecture (Milestone E3.6); produces structured evidence into the Scene Understanding facet.
 - `Documentation/ARTISTIC_INTERPRETATION_ARCHITECTURE.md` — Authoritative Artistic Interpretation architecture (Milestone E3.7); primary writer of the Artistic Intent facet.
+- `Documentation/ARTWORK_PLANNING_ARCHITECTURE.md` — Authoritative Artwork Planning architecture (Milestone E3.8); primary writer of the Artwork Plan facet.
 - `Documentation/EXPORT_FORMAT.md` — Shared `.jeska` publication contract projected from a validated model.
 - `Documentation/DESIGN_PRINCIPLE_FREEHAND_FIRST.md` — Painting must not compensate for generation defects.
 - `Documentation/PAINTING_ENGINE_ARCHITECTURE.md` — Consume-only relationship to published artwork.

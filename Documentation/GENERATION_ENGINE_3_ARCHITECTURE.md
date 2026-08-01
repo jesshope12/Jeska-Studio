@@ -412,6 +412,8 @@ Without a dedicated interpretation domain, generation collapses into mechanical 
 
 ### Artwork Planning
 
+**Authoritative definition:** `Documentation/ARTWORK_PLANNING_ARCHITECTURE.md` (Milestone E3.8).
+
 #### Responsibility
 
 Translate artistic intent into an overall paint-by-number plan: complexity posture, palette strategy, composition priorities, region-budget thinking, and difficulty posture.
@@ -986,6 +988,7 @@ If a proposed change violates these rules, redesign the change — do not carve 
 - `Documentation/VISUAL_EVIDENCE_MODEL.md` — Authoritative Visual Evidence Model (Milestone E3.5).
 - `Documentation/VISUAL_ANALYSIS_ARCHITECTURE.md` — Authoritative Visual Analysis architecture (Milestone E3.6).
 - `Documentation/ARTISTIC_INTERPRETATION_ARCHITECTURE.md` — Authoritative Artistic Interpretation architecture (Milestone E3.7).
+- `Documentation/ARTWORK_PLANNING_ARCHITECTURE.md` — Authoritative Artwork Planning architecture (Milestone E3.8).
 - `Documentation/DESIGN_PRINCIPLE_FREEHAND_FIRST.md` — Official Freehand First principle; painting must not compensate for generation.
 - `Documentation/PROJECT_RULES.md` — Mandatory project rules elevating both principles.
 - `Documentation/EXPORT_FORMAT.md` — Shared `.jeska` package contract for published artwork.

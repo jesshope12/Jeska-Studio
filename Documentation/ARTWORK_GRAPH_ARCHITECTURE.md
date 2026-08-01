@@ -502,10 +502,11 @@ Artist-first constraints and significance. Still not an artwork plan or final re
 - Plan-level constraints on the Artwork
 - Grouping / region-budget / difficulty posture as relational targets
 - Palette strategy anchors
+- Quality-objective / generation-constraint relationships for later domains
 
 **Enrichment style**
 
-Planning contracts that construction must respect. May identify intended groups without constructing final region geometry.
+Authoritative planning contracts that construction must respect. May identify intended groups without constructing final region geometry.
 
 ---
 
@@ -798,6 +799,7 @@ If a proposed feature cannot express its relational needs in the Artwork Graph, 
 - `Documentation/VISUAL_EVIDENCE_MODEL.md` — Authoritative Visual Evidence Model (Milestone E3.5); evidence categories expressed through descriptive graph enrichment.
 - `Documentation/VISUAL_ANALYSIS_ARCHITECTURE.md` — Authoritative Visual Analysis architecture (Milestone E3.6); produces descriptive analysis entities/relationships from structured evidence.
 - `Documentation/ARTISTIC_INTERPRETATION_ARCHITECTURE.md` — Authoritative Artistic Interpretation architecture (Milestone E3.7); adds intent anchors and interpretive relationships.
+- `Documentation/ARTWORK_PLANNING_ARCHITECTURE.md` — Authoritative Artwork Planning architecture (Milestone E3.8); adds plan anchors, grouping targets, and generation constraints.
 - `Documentation/EXPORT_FORMAT.md` — Shared `.jeska` publication contract projected from validated authorship.
 - `Documentation/DESIGN_PRINCIPLE_FREEHAND_FIRST.md` — Painting must not compensate for generation defects.
 - `Documentation/PAINTING_ENGINE_ARCHITECTURE.md` — Consume-only relationship to published artwork.
