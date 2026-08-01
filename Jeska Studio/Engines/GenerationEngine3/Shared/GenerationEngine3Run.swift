@@ -97,13 +97,12 @@ nonisolated struct GenerationEngine3Run: GenerationEngine3Context, Sendable, Has
         )
     }
 
-    /// Records an architecture lifecycle stage for this run and its model.
+    /// Applies a policy-validated lifecycle transition to this run and its model.
     ///
-    /// Ownership of lifecycle state only. Does not validate Canonical Artwork
-    /// Model facet completeness and does not execute domain work.
-    mutating func updateLifecycle(to stage: GenerationEngine3LifecycleStage) {
-        lifecycleStage = stage
-        canonicalArtwork.updateLifecycle(to: stage)
+    /// Fails closed on illegal transitions. Does not execute domain work.
+    mutating func transitionLifecycle(to stage: GenerationEngine3LifecycleStage) throws {
+        try canonicalArtwork.transitionLifecycle(to: stage)
+        lifecycleStage = canonicalArtwork.lifecycleStage
     }
 
     /// Records a subsystem progress contribution.
@@ -133,17 +132,19 @@ nonisolated struct GenerationEngine3Run: GenerationEngine3Context, Sendable, Has
 
     /// Binds admitted source-identity linkage into run provenance and model.
     ///
-    /// Execution-state and model provenance only. Does not write Source Identity facet content.
-    mutating func bindSourceIdentityLinkage(_ linkage: GenerationEngine3SourceIdentityLinkage) {
+    /// Execution-state and model provenance only. Fails closed if source identity
+    /// would be replaced. Does not write Source Identity facet content.
+    mutating func bindSourceIdentityLinkage(_ linkage: GenerationEngine3SourceIdentityLinkage) throws {
+        try canonicalArtwork.bindSourceIdentityLinkage(linkage)
         provenance.sourceIdentityLinkage = linkage
-        canonicalArtwork.bindSourceIdentityLinkage(linkage)
     }
 
     /// Binds admitted Source Identity into run provenance and model via linkage.
     ///
-    /// Execution-state and model provenance only. Does not write Source Identity facet content.
-    mutating func bindSourceIdentity(_ sourceIdentity: GenerationEngine3SourceIdentity) {
-        bindSourceIdentityLinkage(GenerationEngine3SourceIdentityLinkage(sourceIdentity))
+    /// Execution-state and model provenance only. Fails closed if source identity
+    /// would be replaced. Does not write Source Identity facet content.
+    mutating func bindSourceIdentity(_ sourceIdentity: GenerationEngine3SourceIdentity) throws {
+        try bindSourceIdentityLinkage(GenerationEngine3SourceIdentityLinkage(sourceIdentity))
     }
 
     /// Marks the run cancelled. No cancellation behaviour is performed.

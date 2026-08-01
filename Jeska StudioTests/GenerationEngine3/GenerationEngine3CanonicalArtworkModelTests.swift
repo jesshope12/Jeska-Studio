@@ -91,11 +91,11 @@ final class GenerationEngine3CanonicalArtworkModelTests: XCTestCase {
         XCTAssertTrue(model.identity.authors(artworkIdentity: GenerationEngine3ArtworkIdentity("artwork-stable")))
     }
 
-    func testSourceBindingUpdatesIdentityAndProvenanceLinkage() {
+    func testSourceBindingUpdatesIdentityAndProvenanceLinkage() throws {
         var model = GenerationEngine3CanonicalArtworkModel(identity: makeIdentity())
         let source = GenerationEngine3SourceIdentity("source-1")
 
-        model.bindSourceIdentity(source)
+        try model.bindSourceIdentity(source)
 
         XCTAssertEqual(model.identity.sourceIdentity, source)
         XCTAssertEqual(
@@ -109,27 +109,26 @@ final class GenerationEngine3CanonicalArtworkModelTests: XCTestCase {
 
     // MARK: - Lifecycle storage
 
-    func testLifecycleStorageRecordsArchitectureStages() {
+    func testLifecycleStorageRecordsArchitectureStages() throws {
         var model = GenerationEngine3CanonicalArtworkModel(identity: makeIdentity())
 
-        model.updateLifecycle(to: .admitted)
+        try model.transitionLifecycle(to: .admitted)
         XCTAssertEqual(model.lifecycleStage, .admitted)
 
-        model.updateLifecycle(to: .planned)
+        try model.transitionLifecycle(to: .understood)
+        try model.transitionLifecycle(to: .interpreted)
+        try model.transitionLifecycle(to: .planned)
         XCTAssertEqual(model.lifecycleStage, .planned)
-
-        model.updateLifecycle(to: .validated)
-        XCTAssertEqual(model.lifecycleStage, .validated)
     }
 
-    func testRunLifecycleUpdateKeepsModelInSync() {
+    func testRunLifecycleUpdateKeepsModelInSync() throws {
         var run = makeRun()
 
-        run.updateLifecycle(to: .admitted)
+        try run.transitionLifecycle(to: .admitted)
         XCTAssertEqual(run.lifecycleStage, .admitted)
         XCTAssertEqual(run.canonicalArtwork.lifecycleStage, .admitted)
 
-        run.updateLifecycle(to: .understood)
+        try run.transitionLifecycle(to: .understood)
         XCTAssertEqual(run.lifecycleStage, .understood)
         XCTAssertEqual(run.canonicalArtwork.lifecycleStage, .understood)
     }
@@ -168,17 +167,17 @@ final class GenerationEngine3CanonicalArtworkModelTests: XCTestCase {
         XCTAssertEqual(left, right)
     }
 
-    func testEqualityDistinguishesLifecycleAndProvenance() {
+    func testEqualityDistinguishesLifecycleAndProvenance() throws {
         var left = GenerationEngine3CanonicalArtworkModel(identity: makeIdentity())
         var right = GenerationEngine3CanonicalArtworkModel(identity: makeIdentity())
 
-        left.updateLifecycle(to: .admitted)
+        try left.transitionLifecycle(to: .admitted)
         XCTAssertNotEqual(left, right)
 
-        right.updateLifecycle(to: .admitted)
+        try right.transitionLifecycle(to: .admitted)
         XCTAssertEqual(left, right)
 
-        left.bindSourceIdentity(GenerationEngine3SourceIdentity("source-a"))
+        try left.bindSourceIdentity(GenerationEngine3SourceIdentity("source-a"))
         XCTAssertNotEqual(left, right)
     }
 
@@ -203,13 +202,13 @@ final class GenerationEngine3CanonicalArtworkModelTests: XCTestCase {
                 postureID: "posture-persist"
             )
         )
-        model.updateLifecycle(to: .planned)
-        model.bindSourceIdentity(GenerationEngine3SourceIdentity("source-persist"))
+        try model.bindSourceIdentity(GenerationEngine3SourceIdentity("source-persist"))
+        try model.transitionLifecycle(to: .admitted)
 
         let decoded = try roundTrip(model)
 
         XCTAssertEqual(decoded, model)
-        XCTAssertEqual(decoded.lifecycleStage, .planned)
+        XCTAssertEqual(decoded.lifecycleStage, .admitted)
         XCTAssertEqual(decoded.identity.sourceIdentity, GenerationEngine3SourceIdentity("source-persist"))
         XCTAssertEqual(type(of: decoded.artworkPlan).owningDomain, .artworkPlanning)
         XCTAssertEqual(type(of: decoded.quality).owningDomain, .qualityValidation)
@@ -235,11 +234,11 @@ final class GenerationEngine3CanonicalArtworkModelTests: XCTestCase {
 
     // MARK: - Run integration
 
-    func testRunSourceBindingKeepsModelProvenanceInSync() {
+    func testRunSourceBindingKeepsModelProvenanceInSync() throws {
         var run = makeRun()
         let source = GenerationEngine3SourceIdentity("source-sync")
 
-        run.bindSourceIdentity(source)
+        try run.bindSourceIdentity(source)
 
         XCTAssertEqual(run.provenance.sourceIdentity, source)
         XCTAssertEqual(run.canonicalArtwork.identity.sourceIdentity, source)

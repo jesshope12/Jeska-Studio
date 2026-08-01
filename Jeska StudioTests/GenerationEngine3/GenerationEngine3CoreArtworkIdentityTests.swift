@@ -290,7 +290,7 @@ final class GenerationEngine3CoreArtworkIdentityTests: XCTestCase {
         XCTAssertTrue(runA.authors(artworkIdentity: runB.artworkIdentity))
     }
 
-    func testRunIntegrationPreservesCoreArtworkIdentityRelationships() {
+    func testRunIntegrationPreservesCoreArtworkIdentityRelationships() throws {
         var run = GenerationEngine3Run(
             runIdentity: GenerationEngine3RunIdentity("run-integration"),
             configuration: GenerationEngine3RunConfiguration(
@@ -306,7 +306,7 @@ final class GenerationEngine3CoreArtworkIdentityTests: XCTestCase {
         XCTAssertFalse(run.coreArtworkIdentity.hasSourceIdentity)
 
         let source = GenerationEngine3SourceIdentity("source-integration")
-        run.bindSourceIdentity(source)
+        try run.bindSourceIdentity(source)
 
         XCTAssertTrue(run.coreArtworkIdentity.hasSourceIdentity)
         XCTAssertTrue(run.coreArtworkIdentity.isLinked(to: source))

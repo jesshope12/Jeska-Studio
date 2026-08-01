@@ -57,17 +57,17 @@ final class GenerationEngine3RunTests: XCTestCase {
         )
     }
 
-    func testLifecycleTransitionsRecordArchitectureStages() {
+    func testLifecycleTransitionsRecordArchitectureStages() throws {
         var run = makeRun()
 
-        run.updateLifecycle(to: .admitted)
+        try run.transitionLifecycle(to: .admitted)
         XCTAssertEqual(run.lifecycleStage, .admitted)
 
-        run.updateLifecycle(to: .understood)
+        try run.transitionLifecycle(to: .understood)
         XCTAssertEqual(run.lifecycleStage, .understood)
 
         // Intentional re-entry remains representable as execution state.
-        run.updateLifecycle(to: .admitted)
+        try run.transitionLifecycle(to: .admitted)
         XCTAssertEqual(run.lifecycleStage, .admitted)
     }
 
@@ -122,7 +122,7 @@ final class GenerationEngine3RunTests: XCTestCase {
         }
     }
 
-    func testCancellationAndTimingAreExecutionStateOnly() {
+    func testCancellationAndTimingAreExecutionStateOnly() throws {
         var run = makeRun()
         let start = Date(timeIntervalSince1970: 100)
         let end = Date(timeIntervalSince1970: 130)
@@ -130,7 +130,7 @@ final class GenerationEngine3RunTests: XCTestCase {
         run.recordTimingStart(at: start)
         run.recordTimingEnd(at: end)
         run.markCancelled()
-        run.bindSourceIdentity(GenerationEngine3SourceIdentity("source-1"))
+        try run.bindSourceIdentity(GenerationEngine3SourceIdentity("source-1"))
 
         XCTAssertEqual(run.timing.startedAt, start)
         XCTAssertEqual(run.timing.endedAt, end)

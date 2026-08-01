@@ -6,18 +6,17 @@
 //
 //  Single authoritative authored representation for one authoring run.
 //  Owns identity, lifecycle, provenance linkage, and strongly typed facets.
-//  Does not own generation behaviour, facet content population, graph structure,
-//  mutation rules, or validation logic.
+//  Mutation and lifecycle evolution are gated by policy. Does not perform
+//  subsystem work or populate facet content.
 //
 
 import Foundation
 
 /// The Canonical Artwork Model — single authored truth for one Generation Run.
 ///
-/// One run owns exactly one model evolution. Identity is stable; authored
-/// lifecycle and provenance linkage may advance under controlled mutation.
-/// Facets are strongly typed ownership boundaries; content remains absent until
-/// owning domains write meaning in later sprints.
+/// One run owns exactly one model evolution. Identity is immutable except for
+/// lawful one-time source binding. Authored lifecycle and facet presence evolve
+/// only through fail-closed mutation policy.
 nonisolated struct GenerationEngine3CanonicalArtworkModel: Sendable, Hashable, Codable {
     /// Core Artwork Identity for this model evolution.
     private(set) var identity: GenerationEngine3CoreArtworkIdentity
@@ -71,30 +70,165 @@ nonisolated struct GenerationEngine3CanonicalArtworkModel: Sendable, Hashable, C
     /// Publication Readiness facet (owned by Publication / Export).
     var publication: GenerationEngine3PublicationFacet { facets.publication }
 
-    // MARK: - Controlled state
+    // MARK: - Lifecycle mutation
 
-    /// Records an architecture lifecycle stage for this model.
+    /// Applies a policy-validated lifecycle transition.
     ///
-    /// Storage only. Does not validate facet completeness or execute domain work.
-    mutating func updateLifecycle(to stage: GenerationEngine3LifecycleStage) {
+    /// Forward progress advances exactly one stage. Intentional re-entry may
+    /// return to an earlier stage and invalidates dependent facet presence.
+    /// Does not execute domain work.
+    mutating func transitionLifecycle(to stage: GenerationEngine3LifecycleStage) throws {
+        let from = lifecycleStage
+        try GenerationEngine3LifecycleTransitionPolicy.validate(from: from, to: stage)
+
+        let identityBefore = identity
+        let provenanceBefore = provenanceLinkage
+
         lifecycleStage = stage
+
+        if GenerationEngine3LifecycleTransitionPolicy.isReentry(from: from, to: stage) {
+            try invalidateFacetsAfterReentry(to: stage)
+        }
+
+        try GenerationEngine3IdentityPreservationPolicy.validate(before: identityBefore, after: identity)
+        guard provenanceLinkage == provenanceBefore else {
+            throw GenerationEngine3ContractError(
+                domain: .artworkAuthoring,
+                kind: .illegalMutation,
+                detail: "Lifecycle transition must preserve provenance linkage."
+            )
+        }
     }
+
+    // MARK: - Facet presence mutation
+
+    /// Applies a policy-validated facet presence transition under ownership rules.
+    ///
+    /// State container update only. Does not populate facet content or perform
+    /// subsystem behaviour.
+    mutating func transitionFacetPresence(
+        _ slot: GenerationEngine3FacetSlot,
+        to presence: GenerationEngine3FacetPresence,
+        by domain: GenerationEngine3Domain
+    ) throws {
+        try GenerationEngine3FacetOwnershipPolicy.validateWrite(slot: slot, by: domain)
+
+        let from = facetPresence(for: slot)
+        try GenerationEngine3FacetPresenceTransitionPolicy.validate(from: from, to: presence)
+
+        let identityBefore = identity
+        let provenanceBefore = provenanceLinkage
+        let lifecycleBefore = lifecycleStage
+
+        setFacetPresence(presence, for: slot)
+
+        try GenerationEngine3IdentityPreservationPolicy.validate(before: identityBefore, after: identity)
+        guard provenanceLinkage == provenanceBefore else {
+            throw GenerationEngine3ContractError(
+                domain: domain,
+                kind: .illegalMutation,
+                detail: "Facet presence transition must preserve provenance linkage."
+            )
+        }
+        guard lifecycleStage == lifecycleBefore else {
+            throw GenerationEngine3ContractError(
+                domain: domain,
+                kind: .illegalMutation,
+                detail: "Facet presence transition must not alter lifecycle stage."
+            )
+        }
+    }
+
+    // MARK: - Source binding
 
     /// Binds admitted Source Identity into model identity and provenance linkage.
     ///
-    /// Provenance / identity storage only. Does not write Source Identity facet content.
-    mutating func bindSourceIdentity(_ sourceIdentity: GenerationEngine3SourceIdentity) {
-        identity = identity.binding(sourceIdentity: sourceIdentity)
+    /// Lawful once while unbound. Does not write Source Identity facet content.
+    /// Does not replace an existing source identity.
+    mutating func bindSourceIdentity(_ sourceIdentity: GenerationEngine3SourceIdentity) throws {
+        let proposed = identity.binding(sourceIdentity: sourceIdentity)
+        try GenerationEngine3IdentityPreservationPolicy.validate(before: identity, after: proposed)
+
+        identity = proposed
         provenanceLinkage = GenerationEngine3SourceIdentityLinkage(sourceIdentity)
     }
 
     /// Binds admitted source-identity linkage into model identity and provenance.
-    mutating func bindSourceIdentityLinkage(_ linkage: GenerationEngine3SourceIdentityLinkage) {
-        bindSourceIdentity(linkage.sourceIdentity)
+    mutating func bindSourceIdentityLinkage(_ linkage: GenerationEngine3SourceIdentityLinkage) throws {
+        try bindSourceIdentity(linkage.sourceIdentity)
     }
 
     /// Whether this model is owned by the given Generation Run identity.
     func isOwnedBy(runIdentity candidate: GenerationEngine3RunIdentity) -> Bool {
         identity.isOwnedBy(runIdentity: candidate)
+    }
+
+    /// Current presence for a facet slot.
+    func facetPresence(for slot: GenerationEngine3FacetSlot) -> GenerationEngine3FacetPresence {
+        switch slot {
+        case .sourceIdentity: return facets.sourceIdentity.presence
+        case .sceneUnderstanding: return facets.sceneUnderstanding.presence
+        case .artisticIntent: return facets.artisticIntent.presence
+        case .artworkPlan: return facets.artworkPlan.presence
+        case .paletteDesign: return facets.paletteDesign.presence
+        case .regionDesign: return facets.region.presence
+        case .geometry: return facets.geometry.presence
+        case .paintabilityFindings: return facets.paintabilityFindings.presence
+        case .labelPlan: return facets.annotation.presence
+        case .qualityRecord: return facets.quality.presence
+        case .publicationReadiness: return facets.publication.presence
+        }
+    }
+
+    // MARK: - Private mutation primitives
+
+    private mutating func setFacetPresence(
+        _ presence: GenerationEngine3FacetPresence,
+        for slot: GenerationEngine3FacetSlot
+    ) {
+        switch slot {
+        case .sourceIdentity:
+            facets.sourceIdentity.presence = presence
+        case .sceneUnderstanding:
+            facets.sceneUnderstanding.presence = presence
+        case .artisticIntent:
+            facets.artisticIntent.presence = presence
+        case .artworkPlan:
+            facets.artworkPlan.presence = presence
+        case .paletteDesign:
+            facets.paletteDesign.presence = presence
+        case .regionDesign:
+            facets.region.presence = presence
+        case .geometry:
+            facets.geometry.presence = presence
+        case .paintabilityFindings:
+            facets.paintabilityFindings.presence = presence
+        case .labelPlan:
+            facets.annotation.presence = presence
+        case .qualityRecord:
+            facets.quality.presence = presence
+        case .publicationReadiness:
+            facets.publication.presence = presence
+        }
+    }
+
+    /// Invalidates dependent facet presence after intentional lifecycle re-entry.
+    private mutating func invalidateFacetsAfterReentry(to stage: GenerationEngine3LifecycleStage) throws {
+        let slots = GenerationEngine3LifecycleFacetIntroduction.slotsIntroducedAfter(stage)
+        for slot in slots {
+            let from = facetPresence(for: slot)
+            switch from {
+            case .absent:
+                continue
+            case .provisional, .current, .supersededWithinRun:
+                try GenerationEngine3FacetPresenceTransitionPolicy.validate(
+                    from: from,
+                    to: .invalidatedByReentry
+                )
+                setFacetPresence(.invalidatedByReentry, for: slot)
+            case .invalidatedByReentry:
+                continue
+            }
+        }
     }
 }

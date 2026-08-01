@@ -23,6 +23,9 @@ nonisolated enum GenerationEngine3FailureKind: String, Sendable, Hashable, CaseI
 
     /// Publication readiness was not established.
     case notPublicationReady
+
+    /// A Canonical Artwork Model lifecycle or facet mutation violated policy.
+    case illegalMutation
 }
 
 /// Fail-closed error surface for Generation Engine 3.
