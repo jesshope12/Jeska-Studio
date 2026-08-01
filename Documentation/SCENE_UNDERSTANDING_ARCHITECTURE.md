@@ -55,6 +55,7 @@ Governing documents:
 - `Documentation/ARTWORK_GRAPH_ARCHITECTURE.md`
 - `Documentation/ARTWORK_QUALITY_MODEL.md`
 - `Documentation/VISUAL_EVIDENCE_MODEL.md` — authoritative catalogue of visual evidence categories this domain writes
+- `Documentation/VISUAL_ANALYSIS_ARCHITECTURE.md` — analytical subsystem that populates structured evidence under this domain
 
 ---
 
@@ -121,6 +122,7 @@ Scene Understanding should:
 Import
     ↓
 Scene Understanding     ← this domain
+    └── Visual Analysis  ← structures observations into Visual Evidence
     ↓
 Artistic Interpretation
     ↓
@@ -129,6 +131,8 @@ Artwork Planning
 Region Construction
     …
 ```
+
+**Analytical subsystem:** `Documentation/VISUAL_ANALYSIS_ARCHITECTURE.md` (Milestone E3.6) defines Visual Analysis — the subsystem that organises, validates, and enriches observations into the Visual Evidence Model under this domain’s ownership.
 
 ### Pipeline role
 
@@ -389,9 +393,12 @@ Each step adds authored meaning. Scene Understanding is the first enrichment aft
 ### What Scene Understanding owns
 
 - The Scene Understanding facet of the Canonical Artwork Model
-- Descriptive analysis entities and descriptive relationships it creates in the Artwork Graph
-- Observation integrity signalling for its own outputs
+- The observation domain and lifecycle stage in which Visual Analysis operates
+- Descriptive analysis entities and descriptive relationships created for understanding
+- Observation integrity signalling for domain success
 - Deterministic observational behaviour for the same admitted source and configuration
+
+Structured evidence production inside this ownership is defined by `Documentation/VISUAL_ANALYSIS_ARCHITECTURE.md`.
 
 ### What it contributes
 
@@ -545,6 +552,7 @@ If a proposed change violates these rules, redesign the change — do not weaken
 - `Documentation/ARTWORK_GRAPH_ARCHITECTURE.md` — Defines descriptive analysis entities/relationships this domain enriches.
 - `Documentation/ARTWORK_QUALITY_MODEL.md` — Shared quality target; understanding supports later quality-capable authorship but does not score finished artwork.
 - `Documentation/VISUAL_EVIDENCE_MODEL.md` — Authoritative Visual Evidence Model (Milestone E3.5); defines what evidence categories this domain may write.
+- `Documentation/VISUAL_ANALYSIS_ARCHITECTURE.md` — Authoritative Visual Analysis architecture (Milestone E3.6); produces structured evidence under this domain.
 - `Documentation/EXPORT_FORMAT.md` — Publication contract; understanding is not consumer painting authority.
 - `Documentation/DESIGN_PRINCIPLE_FREEHAND_FIRST.md` — Painting must not compensate for generation defects.
 - `Documentation/PAINTING_ENGINE_ARCHITECTURE.md` — Consume-only relationship to published artwork.

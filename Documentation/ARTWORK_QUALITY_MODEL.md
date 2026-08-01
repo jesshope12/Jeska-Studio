@@ -589,6 +589,7 @@ If a proposed feature cannot explain which quality dimensions it improves — or
 - `Documentation/ARTWORK_GRAPH_ARCHITECTURE.md` — Relational structure on which localised quality findings hang.
 - `Documentation/SCENE_UNDERSTANDING_ARCHITECTURE.md` — Authoritative Scene Understanding architecture (Milestone E3.4); provides observational evidence that later quality-capable authorship builds on.
 - `Documentation/VISUAL_EVIDENCE_MODEL.md` — Authoritative Visual Evidence Model (Milestone E3.5); structured evidence vocabulary supporting later quality-capable authorship.
+- `Documentation/VISUAL_ANALYSIS_ARCHITECTURE.md` — Authoritative Visual Analysis architecture (Milestone E3.6); produces trustworthy observational evidence for later authorship.
 - `Documentation/EXPORT_FORMAT.md` — Publication contract; projection must not reinterpret quality.
 - `Documentation/DESIGN_PRINCIPLE_FREEHAND_FIRST.md` — Painting must not compensate for generation quality defects.
 - `Documentation/PAINTING_ENGINE_ARCHITECTURE.md` — Consume-only relationship to published artwork.

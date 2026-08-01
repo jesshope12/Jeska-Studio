@@ -56,6 +56,7 @@ Governing documents:
 - `Documentation/ARTWORK_GRAPH_ARCHITECTURE.md`
 - `Documentation/ARTWORK_QUALITY_MODEL.md`
 - `Documentation/SCENE_UNDERSTANDING_ARCHITECTURE.md`
+- `Documentation/VISUAL_ANALYSIS_ARCHITECTURE.md` — subsystem that populates these evidence categories
 
 ---
 
@@ -167,7 +168,8 @@ Source Identity (Import)
 | Canonical Artwork Model | Stores evidence inside the Scene Understanding facet |
 | Artwork Graph | Holds analysis entities and descriptive relationships expressing evidence |
 | Artwork Quality Model | Uses evidence indirectly; does not treat evidence as finished quality |
-| Scene Understanding Architecture | Domain that creates and owns observational evidence writing |
+| Scene Understanding Architecture | Domain that owns observation and the Scene Understanding facet |
+| Visual Analysis Architecture | Subsystem that organises, validates, and enriches observations into evidence categories |
 | Visual Evidence Model | Authoritative catalogue of evidence categories (what may exist) |
 
 ### Authority rule
@@ -560,7 +562,8 @@ Painters do not need the Visual Evidence Model to paint. They need projected geo
 | Party | Creates evidence | Enriches evidence | Consumes evidence | Validates evidence |
 |-------|------------------|-------------------|-------------------|--------------------|
 | Import | No (creates Source Identity only) | No | Provides admitted source for observation | Source admission suitability |
-| Scene Understanding | **Yes — primary creator** | **Yes — within observation ownership** | Admitted source / Source Identity | Observational integrity of its outputs |
+| Scene Understanding | **Yes — domain owner of observational evidence** | **Yes — via Visual Analysis under domain ownership** | Admitted source / Source Identity | Domain-level observational success |
+| Visual Analysis | **Yes — analytical producer of structured evidence** | **Yes — within observation pass** | Admitted source / Source Identity / evidence contracts | Observational integrity, consistency, lineage of evidence body |
 | Artistic Interpretation | No | No | **Primary consumer** for intent decisions | May require integrity sufficiency before interpreting |
 | Artwork Planning | No | No | Supporting consumer | May require usable evidence context |
 | Region Construction | No | No | Supporting evidence consumer | Must not treat evidence as final regions |
@@ -576,7 +579,7 @@ Painters do not need the Visual Evidence Model to paint. They need projected geo
 
 | Party | May alter current visual evidence? |
 |-------|------------------------------------|
-| Scene Understanding (owning observation pass / intentional re-run) | **Yes** |
+| Scene Understanding / Visual Analysis (owning observation pass / intentional re-run) | **Yes** |
 | Artistic Interpretation and all later generation domains | **No** |
 | Export | **No** |
 | Painting Engine | **No** |
@@ -585,7 +588,7 @@ Painters do not need the Visual Evidence Model to paint. They need projected geo
 
 ### Ownership laws
 
-1. Scene Understanding owns creation and observational enrichment of visual evidence.
+1. Scene Understanding owns the observational domain and facet; Visual Analysis owns analytical production of structured evidence into that facet.
 2. Later domains consume evidence; they do not become alternate evidence authors.
 3. Citing evidence in intent/plan/region provenance is allowed; overwriting evidence is not.
 4. Paintability findings and quality records are **not** visual evidence categories. They are evaluative authorship artefacts defined elsewhere.
@@ -685,7 +688,8 @@ If a proposed feature cannot express its observations in this model, redesign th
 - `Documentation/CANONICAL_ARTWORK_MODEL.md` — Stores visual evidence inside the Scene Understanding facet.
 - `Documentation/ARTWORK_GRAPH_ARCHITECTURE.md` — Descriptive analysis entities/relationships that express evidence.
 - `Documentation/ARTWORK_QUALITY_MODEL.md` — Shared quality target; evidence supports later quality-capable authorship.
-- `Documentation/SCENE_UNDERSTANDING_ARCHITECTURE.md` — Domain that creates visual evidence; observation catalogue defers to this document for category authority.
+- `Documentation/SCENE_UNDERSTANDING_ARCHITECTURE.md` — Domain that owns observational evidence; observation catalogue defers to this document for category authority.
+- `Documentation/VISUAL_ANALYSIS_ARCHITECTURE.md` — Authoritative Visual Analysis architecture (Milestone E3.6); populates and validates evidence under Scene Understanding.
 - `Documentation/EXPORT_FORMAT.md` — Publication contract; evidence is not required consumer painting data.
 - `Documentation/DESIGN_PRINCIPLE_FREEHAND_FIRST.md` — Painting must not compensate for generation defects.
 - `Documentation/PAINTING_ENGINE_ARCHITECTURE.md` — Consume-only relationship to published artwork.

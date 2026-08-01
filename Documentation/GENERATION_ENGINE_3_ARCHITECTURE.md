@@ -322,7 +322,9 @@ Authoring must begin from an explicit, admissible source. Import prevents later 
 
 ### Scene Understanding
 
-**Authoritative definition:** `Documentation/SCENE_UNDERSTANDING_ARCHITECTURE.md` (Milestone E3.4).
+**Authoritative definition:** `Documentation/SCENE_UNDERSTANDING_ARCHITECTURE.md` (Milestone E3.4).  
+**Structured evidence production:** `Documentation/VISUAL_ANALYSIS_ARCHITECTURE.md` (Milestone E3.6).  
+**Evidence categories:** `Documentation/VISUAL_EVIDENCE_MODEL.md` (Milestone E3.5).
 
 #### Responsibility
 
@@ -978,6 +980,7 @@ If a proposed change violates these rules, redesign the change — do not carve 
 - `Documentation/ARTWORK_QUALITY_MODEL.md` — Authoritative Artwork Quality Model (Milestone E3.3).
 - `Documentation/SCENE_UNDERSTANDING_ARCHITECTURE.md` — Authoritative Scene Understanding architecture (Milestone E3.4).
 - `Documentation/VISUAL_EVIDENCE_MODEL.md` — Authoritative Visual Evidence Model (Milestone E3.5).
+- `Documentation/VISUAL_ANALYSIS_ARCHITECTURE.md` — Authoritative Visual Analysis architecture (Milestone E3.6).
 - `Documentation/DESIGN_PRINCIPLE_FREEHAND_FIRST.md` — Official Freehand First principle; painting must not compensate for generation.
 - `Documentation/PROJECT_RULES.md` — Mandatory project rules elevating both principles.
 - `Documentation/EXPORT_FORMAT.md` — Shared `.jeska` package contract for published artwork.
