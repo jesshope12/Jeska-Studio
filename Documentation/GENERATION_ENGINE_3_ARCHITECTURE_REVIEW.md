@@ -411,6 +411,8 @@ Keep specialised documents as winners on conflict.
 
 In the next Region Construction architecture sprint, state explicitly that region topology is a structural concern owned primarily by Region Construction (with lawful refinement updates), not a separate peer domain unless a future milestone proves necessity.
 
+**Status after E3.13:** Addressed by `Documentation/REGION_CONSTRUCTION_ARCHITECTURE.md` (Region Topology concern section and architectural rule 6).
+
 ### R3 — Standardise Export naming
 
 Prefer **Export** as the domain name; use “publication preparation” only as a descriptive phrase for pre-projection checks if needed.

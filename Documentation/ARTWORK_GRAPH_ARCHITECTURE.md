@@ -516,6 +516,8 @@ Authoritative planning contracts that construction must respect. May identify in
 
 ### Region Construction
 
+**Domain architecture:** `Documentation/REGION_CONSTRUCTION_ARCHITECTURE.md` (Milestone E3.13).
+
 **Creates the structural heart of the graph**
 
 - Region nodes
@@ -807,6 +809,7 @@ If a proposed feature cannot express its relational needs in the Artwork Graph, 
 - `Documentation/ARTWORK_AUTHORING_ARCHITECTURE.md` — Authoritative Artwork Authoring architecture (Milestone E3.9); governs progressive structural/geometric graph enrichment under the plan.
 - `Documentation/IMPORT_ARCHITECTURE.md` — Authoritative Import architecture (Milestone E3.11); initialises the Artwork root and source-identity linkage.
 - `Documentation/REGION_MODEL_ARCHITECTURE.md` — Authoritative Region Model architecture (Milestone E3.12); defines Paintable Region entities that are primary graph nodes.
+- `Documentation/REGION_CONSTRUCTION_ARCHITECTURE.md` — Authoritative Region Construction architecture (Milestone E3.13); creates the structural heart of the graph.
 - `Documentation/EXPORT_FORMAT.md` — Shared `.jeska` publication contract projected from validated authorship.
 - `Documentation/DESIGN_PRINCIPLE_FREEHAND_FIRST.md` — Painting must not compensate for generation defects.
 - `Documentation/PAINTING_ENGINE_ARCHITECTURE.md` — Consume-only relationship to published artwork.

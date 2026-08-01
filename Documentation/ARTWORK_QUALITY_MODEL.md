@@ -595,6 +595,7 @@ If a proposed feature cannot explain which quality dimensions it improves — or
 - `Documentation/ARTWORK_AUTHORING_ARCHITECTURE.md` — Authoritative Artwork Authoring architecture (Milestone E3.9); keeps planned quality objectives binding during plan execution.
 - `Documentation/IMPORT_ARCHITECTURE.md` — Authoritative Import architecture (Milestone E3.11); admits sources into quality-capable generation runs without scoring finished artwork.
 - `Documentation/REGION_MODEL_ARCHITECTURE.md` — Authoritative Region Model architecture (Milestone E3.12); Paintable Regions are primary subjects of quality judgement.
+- `Documentation/REGION_CONSTRUCTION_ARCHITECTURE.md` — Authoritative Region Construction architecture (Milestone E3.13); creates the region foundation quality later judges.
 - `Documentation/EXPORT_FORMAT.md` — Publication contract; projection must not reinterpret quality.
 - `Documentation/DESIGN_PRINCIPLE_FREEHAND_FIRST.md` — Painting must not compensate for generation quality defects.
 - `Documentation/PAINTING_ENGINE_ARCHITECTURE.md` — Consume-only relationship to published artwork.

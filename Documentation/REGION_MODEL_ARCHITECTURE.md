@@ -68,6 +68,7 @@ Governing documents:
 - `Documentation/ARTWORK_PLANNING_ARCHITECTURE.md`
 - `Documentation/ARTWORK_AUTHORING_ARCHITECTURE.md`
 - `Documentation/IMPORT_ARCHITECTURE.md`
+- `Documentation/REGION_CONSTRUCTION_ARCHITECTURE.md`
 
 ---
 
@@ -608,7 +609,7 @@ Clear ownership protects the Region Model from silent divergence.
 
 | Subsystem | Ownership role |
 |-----------|----------------|
-| Region Construction | **Primary creator** of Paintable Regions, initial geometry, topology/boundary participation, and realised palette assignments |
+| Region Construction | **Primary creator** of Paintable Regions, initial geometry, topology/boundary participation, and realised palette assignments — see `Documentation/REGION_CONSTRUCTION_ARCHITECTURE.md` (Milestone E3.13) |
 
 Artwork Planning may define targets and constraints. It does not create Paintable Regions.
 
@@ -784,6 +785,7 @@ If a proposed feature cannot express its needs in this Region Model, redesign th
 - `Documentation/ARTWORK_PLANNING_ARCHITECTURE.md` — Artwork Plan constrains and authorises region authorship without creating regions.
 - `Documentation/ARTWORK_AUTHORING_ARCHITECTURE.md` — Plan execution framework under which region creation and enrichment proceed.
 - `Documentation/IMPORT_ARCHITECTURE.md` — Generation Run admission and identity initialisation; Import does not create regions.
+- `Documentation/REGION_CONSTRUCTION_ARCHITECTURE.md` — Authoritative Region Construction architecture (Milestone E3.13); primary creator of Paintable Regions under this model.
 - `Documentation/EXPORT_FORMAT.md` — Shared `.jeska` publication contract projected from validated region-bearing authorship.
 - `Documentation/DESIGN_PRINCIPLE_FREEHAND_FIRST.md` — Painting must not compensate for hostile or unfair regions.
 - `Documentation/PAINTING_ENGINE_ARCHITECTURE.md` — Consume-only relationship to published artwork.

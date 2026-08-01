@@ -446,7 +446,8 @@ Ensures colour identity is an authored concern, not an export-time renumbering a
 
 ### 6. Region Design
 
-**Region Model architecture:** `Documentation/REGION_MODEL_ARCHITECTURE.md` (Milestone E3.12).
+**Region Model architecture:** `Documentation/REGION_MODEL_ARCHITECTURE.md` (Milestone E3.12).  
+**Domain architecture:** `Documentation/REGION_CONSTRUCTION_ARCHITECTURE.md` (Milestone E3.13).
 
 #### Meaning
 
@@ -972,6 +973,7 @@ If a proposed feature cannot express its results in this model, redesign the fea
 - `Documentation/ARTWORK_AUTHORING_ARCHITECTURE.md` — Authoritative Artwork Authoring architecture (Milestone E3.9); governs progressive enrichment of authored facets after planning.
 - `Documentation/IMPORT_ARCHITECTURE.md` — Authoritative Import architecture (Milestone E3.11); primary writer of Source Identity and run start-state initialisation.
 - `Documentation/REGION_MODEL_ARCHITECTURE.md` — Authoritative Region Model architecture (Milestone E3.12); defines Paintable Region meaning hosted by Region Design and related facets.
+- `Documentation/REGION_CONSTRUCTION_ARCHITECTURE.md` — Authoritative Region Construction architecture (Milestone E3.13); primary writer of Region Design and initial Geometry.
 - `Documentation/EXPORT_FORMAT.md` — Shared `.jeska` publication contract projected from a validated model.
 - `Documentation/DESIGN_PRINCIPLE_FREEHAND_FIRST.md` — Painting must not compensate for generation defects.
 - `Documentation/PAINTING_ENGINE_ARCHITECTURE.md` — Consume-only relationship to published artwork.

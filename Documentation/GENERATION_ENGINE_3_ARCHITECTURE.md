@@ -458,6 +458,7 @@ Region construction without a plan produces local shapes without global authorsh
 
 ### Region Construction
 
+**Authoritative definition:** `Documentation/REGION_CONSTRUCTION_ARCHITECTURE.md` (Milestone E3.13).  
 **Region Model definition:** `Documentation/REGION_MODEL_ARCHITECTURE.md` (Milestone E3.12).
 
 #### Responsibility
@@ -997,6 +998,7 @@ If a proposed change violates these rules, redesign the change — do not carve 
 - `Documentation/GENERATION_ENGINE_3_ARCHITECTURE_REVIEW.md` — Foundational architecture review (Milestone E3.10).
 - `Documentation/IMPORT_ARCHITECTURE.md` — Authoritative Import architecture (Milestone E3.11).
 - `Documentation/REGION_MODEL_ARCHITECTURE.md` — Authoritative Region Model architecture (Milestone E3.12).
+- `Documentation/REGION_CONSTRUCTION_ARCHITECTURE.md` — Authoritative Region Construction architecture (Milestone E3.13).
 - `Documentation/DESIGN_PRINCIPLE_FREEHAND_FIRST.md` — Official Freehand First principle; painting must not compensate for generation.
 - `Documentation/PROJECT_RULES.md` — Mandatory project rules elevating both principles.
 - `Documentation/EXPORT_FORMAT.md` — Shared `.jeska` package contract for published artwork.

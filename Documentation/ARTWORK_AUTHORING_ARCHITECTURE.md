@@ -547,7 +547,7 @@ See [Guarantees](#guarantees).
 | Visual evidence | Scene Understanding / Visual Analysis |
 | Artistic Findings / Intent | Artistic Interpretation |
 | Artwork Plan creation | Artwork Planning |
-| Specific region-construction methods | Region Construction (future specialised architecture / implementation) |
+| Specific region-construction methods | Region Construction (`Documentation/REGION_CONSTRUCTION_ARCHITECTURE.md`) |
 | Specific geometry techniques | Geometry Refinement (future specialised architecture / implementation) |
 | Final quality judgement contents | Quality Validation |
 | Package format contract | `EXPORT_FORMAT.md` / Export |
@@ -666,6 +666,7 @@ If a proposed change violates these rules, redesign the change — do not let ex
 - `Documentation/ARTWORK_PLANNING_ARCHITECTURE.md` — Artwork Plan that authoring executes.
 - `Documentation/IMPORT_ARCHITECTURE.md` — Authoritative Import architecture (Milestone E3.11); Source Identity provenance authoring must not rewrite or re-admit as a shortcut.
 - `Documentation/REGION_MODEL_ARCHITECTURE.md` — Authoritative Region Model architecture (Milestone E3.12); shared Paintable Region definition authoring subsystems create and enrich.
+- `Documentation/REGION_CONSTRUCTION_ARCHITECTURE.md` — Authoritative Region Construction architecture (Milestone E3.13); first structural authoring subsystem under this execution domain.
 - `Documentation/EXPORT_FORMAT.md` — Publication contract for validated authorship projection.
 - `Documentation/DESIGN_PRINCIPLE_FREEHAND_FIRST.md` — Painting must not compensate for authorship defects.
 - `Documentation/PAINTING_ENGINE_ARCHITECTURE.md` — Consume-only relationship to published artwork.
