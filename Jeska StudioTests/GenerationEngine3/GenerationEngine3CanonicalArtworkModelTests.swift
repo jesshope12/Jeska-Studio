@@ -53,12 +53,12 @@ final class GenerationEngine3CanonicalArtworkModelTests: XCTestCase {
 
     // MARK: - Model creation
 
-    func testModelCreationStartsSourcedWithArchitecturalPlaceholders() {
+    func testModelCreationStartsSourcedWithAbsentFacets() {
         let model = GenerationEngine3CanonicalArtworkModel(identity: makeIdentity())
 
         XCTAssertEqual(model.lifecycleStage, .sourced)
         XCTAssertNil(model.provenanceLinkage)
-        XCTAssertEqual(model.facets.all.count, GenerationEngine3FacetSlot.allCases.count)
+        XCTAssertEqual(model.facets, GenerationEngine3CanonicalArtworkFacets())
         XCTAssertFalse(model.identity.hasSourceIdentity)
     }
 
@@ -103,6 +103,8 @@ final class GenerationEngine3CanonicalArtworkModelTests: XCTestCase {
             GenerationEngine3SourceIdentityLinkage(source)
         )
         XCTAssertTrue(model.identity.isLinked(to: source))
+        // Source Identity facet content remains unpopulated; presence stays absent.
+        XCTAssertEqual(model.facets.sourceIdentity.presence, .absent)
     }
 
     // MARK: - Lifecycle storage
@@ -132,52 +134,28 @@ final class GenerationEngine3CanonicalArtworkModelTests: XCTestCase {
         XCTAssertEqual(run.canonicalArtwork.lifecycleStage, .understood)
     }
 
-    // MARK: - Placeholder ownership
+    // MARK: - Typed facet ownership
 
-    func testNamedPlaceholdersMatchArchitecturalOwnership() {
+    func testNamedFacetsMatchArchitecturalOwnership() {
         let model = GenerationEngine3CanonicalArtworkModel(identity: makeIdentity())
 
-        XCTAssertEqual(model.artworkPlan.slot, .artworkPlan)
-        XCTAssertEqual(model.artworkPlan.owningDomain, .artworkPlanning)
+        XCTAssertEqual(type(of: model.artworkPlan).slot, .artworkPlan)
+        XCTAssertEqual(type(of: model.artworkPlan).owningDomain, .artworkPlanning)
 
-        XCTAssertEqual(model.qualityRecord.slot, .qualityRecord)
-        XCTAssertEqual(model.qualityRecord.owningDomain, .qualityValidation)
+        XCTAssertEqual(type(of: model.quality).slot, .qualityRecord)
+        XCTAssertEqual(type(of: model.quality).owningDomain, .qualityValidation)
 
-        XCTAssertEqual(model.regionModel.slot, .regionDesign)
-        XCTAssertEqual(model.regionModel.owningDomain, .regionConstruction)
+        XCTAssertEqual(type(of: model.region).slot, .regionDesign)
+        XCTAssertEqual(type(of: model.region).owningDomain, .regionConstruction)
 
-        XCTAssertEqual(model.annotation.slot, .labelPlan)
-        XCTAssertEqual(model.annotation.owningDomain, .labelPlanning)
+        XCTAssertEqual(type(of: model.annotation).slot, .labelPlan)
+        XCTAssertEqual(type(of: model.annotation).owningDomain, .labelPlanning)
 
-        XCTAssertEqual(model.publication.slot, .publicationReadiness)
-        XCTAssertEqual(model.publication.owningDomain, .publication)
-    }
+        XCTAssertEqual(type(of: model.publication).slot, .publicationReadiness)
+        XCTAssertEqual(type(of: model.publication).owningDomain, .publication)
 
-    func testFacetCatalogueCoversEveryArchitecturalSlotExactlyOnce() {
-        let placeholders = GenerationEngine3CanonicalArtworkFacetPlaceholders.architecturalDefaults()
-        let slots = placeholders.all.map(\.slot)
-
-        XCTAssertEqual(Set(slots).count, GenerationEngine3FacetSlot.allCases.count)
-        XCTAssertEqual(slots, GenerationEngine3FacetSlot.allCases)
-    }
-
-    func testPlaceholderLookupBySlotAndOwner() {
-        let placeholders = GenerationEngine3CanonicalArtworkFacetPlaceholders.architecturalDefaults()
-
-        XCTAssertEqual(
-            placeholders.placeholder(for: .sourceIdentity).owningDomain,
-            .import
-        )
-        XCTAssertEqual(
-            placeholders.placeholder(ownedBy: .sceneUnderstanding)?.slot,
-            .sceneUnderstanding
-        )
-        XCTAssertEqual(
-            placeholders.placeholder(ownedBy: .geometryRefinement)?.slot,
-            .geometry
-        )
-        XCTAssertNil(placeholders.placeholder(ownedBy: .visualAnalysis))
-        XCTAssertNil(placeholders.placeholder(ownedBy: .artworkAuthoring))
+        XCTAssertEqual(type(of: model.sceneUnderstanding).owningDomain, .sceneUnderstanding)
+        XCTAssertEqual(type(of: model.artisticIntent).owningDomain, .artisticInterpretation)
     }
 
     // MARK: - Equality
@@ -233,19 +211,12 @@ final class GenerationEngine3CanonicalArtworkModelTests: XCTestCase {
         XCTAssertEqual(decoded, model)
         XCTAssertEqual(decoded.lifecycleStage, .planned)
         XCTAssertEqual(decoded.identity.sourceIdentity, GenerationEngine3SourceIdentity("source-persist"))
-        XCTAssertEqual(decoded.artworkPlan.owningDomain, .artworkPlanning)
-        XCTAssertEqual(decoded.qualityRecord.owningDomain, .qualityValidation)
-        XCTAssertEqual(decoded.regionModel.owningDomain, .regionConstruction)
-        XCTAssertEqual(decoded.annotation.owningDomain, .labelPlanning)
-        XCTAssertEqual(decoded.publication.owningDomain, .publication)
-    }
-
-    func testFacetPlaceholdersCodableRoundTrip() throws {
-        let original = GenerationEngine3CanonicalArtworkFacetPlaceholders.architecturalDefaults()
-        let decoded = try roundTrip(original)
-
-        XCTAssertEqual(decoded, original)
-        XCTAssertEqual(decoded.all.count, GenerationEngine3FacetSlot.allCases.count)
+        XCTAssertEqual(type(of: decoded.artworkPlan).owningDomain, .artworkPlanning)
+        XCTAssertEqual(type(of: decoded.quality).owningDomain, .qualityValidation)
+        XCTAssertEqual(type(of: decoded.region).owningDomain, .regionConstruction)
+        XCTAssertEqual(type(of: decoded.annotation).owningDomain, .labelPlanning)
+        XCTAssertEqual(type(of: decoded.publication).owningDomain, .publication)
+        XCTAssertEqual(decoded.facets.artworkPlan.presence, .absent)
     }
 
     func testLifecycleStageCodableRoundTrip() throws {

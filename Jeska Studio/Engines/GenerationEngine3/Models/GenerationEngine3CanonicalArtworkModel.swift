@@ -5,8 +5,8 @@
 //  Generation Engine 3 — Canonical Artwork Model core.
 //
 //  Single authoritative authored representation for one authoring run.
-//  Owns identity, lifecycle, provenance linkage, and facet placeholders.
-//  Does not own generation behaviour, facet content, graph structure,
+//  Owns identity, lifecycle, provenance linkage, and strongly typed facets.
+//  Does not own generation behaviour, facet content population, graph structure,
 //  mutation rules, or validation logic.
 //
 
@@ -16,8 +16,8 @@ import Foundation
 ///
 /// One run owns exactly one model evolution. Identity is stable; authored
 /// lifecycle and provenance linkage may advance under controlled mutation.
-/// Facet slots exist as ownership-shaped placeholders only until later sprints
-/// introduce facet content.
+/// Facets are strongly typed ownership boundaries; content remains absent until
+/// owning domains write meaning in later sprints.
 nonisolated struct GenerationEngine3CanonicalArtworkModel: Sendable, Hashable, Codable {
     /// Core Artwork Identity for this model evolution.
     private(set) var identity: GenerationEngine3CoreArtworkIdentity
@@ -28,19 +28,19 @@ nonisolated struct GenerationEngine3CanonicalArtworkModel: Sendable, Hashable, C
     /// Provenance linkage to admitted Source Identity, when present.
     private(set) var provenanceLinkage: GenerationEngine3SourceIdentityLinkage?
 
-    /// Architectural facet placeholders (shape and ownership only).
-    let facets: GenerationEngine3CanonicalArtworkFacetPlaceholders
+    /// Strongly typed architectural facets owned by this model.
+    private(set) var facets: GenerationEngine3CanonicalArtworkFacets
 
     /// Creates a Canonical Artwork Model for the given core identity.
     ///
     /// Starts in the architectural `sourced` lifecycle stage with empty
-    /// provenance linkage and the full architectural placeholder catalogue.
-    /// Performs no admission, facet writing, or generation work.
+    /// provenance linkage and absent facets. Performs no admission, facet
+    /// writing, or generation work.
     init(identity: GenerationEngine3CoreArtworkIdentity) {
         self.identity = identity
         self.lifecycleStage = .sourced
         self.provenanceLinkage = identity.sourceIdentity.map(GenerationEngine3SourceIdentityLinkage.init)
-        self.facets = .architecturalDefaults()
+        self.facets = GenerationEngine3CanonicalArtworkFacets()
     }
 
     /// Creates a model from a Generation Run’s ownership relationships.
@@ -48,22 +48,28 @@ nonisolated struct GenerationEngine3CanonicalArtworkModel: Sendable, Hashable, C
         self.init(identity: run.coreArtworkIdentity)
     }
 
-    // MARK: - Named placeholder surfaces
+    // MARK: - Named facet surfaces
 
-    /// Artwork Plan placeholder (owned by Artwork Planning).
-    var artworkPlan: GenerationEngine3FacetPlaceholder { facets.artworkPlan }
+    /// Scene Understanding facet (owned by Scene Understanding).
+    var sceneUnderstanding: GenerationEngine3SceneUnderstandingFacet { facets.sceneUnderstanding }
 
-    /// Quality Record placeholder (owned by Quality Validation).
-    var qualityRecord: GenerationEngine3FacetPlaceholder { facets.qualityRecord }
+    /// Artistic Intent facet (owned by Artistic Interpretation).
+    var artisticIntent: GenerationEngine3ArtisticIntentFacet { facets.artisticIntent }
 
-    /// Region Model placeholder (hosted by Region Design; owned by Region Construction).
-    var regionModel: GenerationEngine3FacetPlaceholder { facets.regionModel }
+    /// Artwork Plan facet (owned by Artwork Planning).
+    var artworkPlan: GenerationEngine3ArtworkPlanFacet { facets.artworkPlan }
 
-    /// Annotation / Label Plan placeholder (owned by Label Planning).
-    var annotation: GenerationEngine3FacetPlaceholder { facets.annotation }
+    /// Region Design facet / Region Model host (owned by Region Construction).
+    var region: GenerationEngine3RegionFacet { facets.region }
 
-    /// Publication placeholder (owned by Publication / Export).
-    var publication: GenerationEngine3FacetPlaceholder { facets.publication }
+    /// Quality Record facet (owned by Quality Validation).
+    var quality: GenerationEngine3QualityFacet { facets.quality }
+
+    /// Annotation / Label Plan facet (owned by Label Planning).
+    var annotation: GenerationEngine3AnnotationFacet { facets.annotation }
+
+    /// Publication Readiness facet (owned by Publication / Export).
+    var publication: GenerationEngine3PublicationFacet { facets.publication }
 
     // MARK: - Controlled state
 
