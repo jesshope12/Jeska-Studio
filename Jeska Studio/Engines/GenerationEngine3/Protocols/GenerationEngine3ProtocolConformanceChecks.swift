@@ -47,6 +47,17 @@ enum GenerationEngine3ProtocolConformanceChecks {
         let detail: String
     }
 
+    /// Compile-time check that alternate source families can conform without
+    /// changing the Source Provider contract (no decoding behaviour).
+    struct SampleVectorSourceProvider: GenerationEngine3SourceProvider {
+        let sourceIdentity: GenerationEngine3SourceIdentity
+        let sourceType: GenerationEngine3SourceType
+        let metadata: GenerationEngine3SourceMetadata
+        let characteristics: GenerationEngine3SourceCharacteristics
+        let capabilities: GenerationEngine3SourceCapabilities
+        let content: GenerationEngine3SourceContent
+    }
+
     typealias SampleResult = GenerationEngine3Result<Bool, GenerationEngine3ContractError>
     typealias SampleProgress = GenerationEngine3ProgressSnapshot
 }
