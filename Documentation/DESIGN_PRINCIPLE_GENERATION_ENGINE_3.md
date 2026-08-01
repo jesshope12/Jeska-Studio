@@ -107,6 +107,7 @@ Every architectural decision should support this long-term vision.
 - `Documentation/ARTWORK_AUTHORING_ARCHITECTURE.md` — Authoritative Artwork Authoring architecture (Milestone E3.9).
 - `Documentation/GENERATION_ENGINE_3_ARCHITECTURE_REVIEW.md` — Foundational architecture review (Milestone E3.10).
 - `Documentation/IMPORT_ARCHITECTURE.md` — Authoritative Import architecture (Milestone E3.11).
+- `Documentation/REGION_MODEL_ARCHITECTURE.md` — Authoritative Region Model architecture (Milestone E3.12).
 - `Documentation/PROJECT_RULES.md` — Core architectural guidelines; Generation Engine 3 responsibilities and Painting Engine boundaries are mandatory.
 - `Documentation/DESIGN_PRINCIPLE_FREEHAND_FIRST.md` — Painting freedom; the Painting Engine must not compensate for generation quality.
 - `Documentation/PAINTING_SYSTEM.md` — Authoritative painting behaviour specification.
