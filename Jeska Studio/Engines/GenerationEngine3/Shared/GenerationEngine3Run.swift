@@ -1,0 +1,122 @@
+//
+//  GenerationEngine3Run.swift
+//  Jeska Studio
+//
+//  Generation Engine 3 — Generation Run execution state.
+//
+//  One deterministic authorship attempt for one Artwork under an explicit
+//  configuration posture. Owns execution state only; performs no generation.
+//
+
+import Foundation
+
+/// One complete Generation Engine 3 authorship attempt.
+///
+/// Authoritative owner of run identity, configuration, lifecycle state, timing,
+/// diagnostics ownership, provenance, cancellation state, and progress ownership.
+///
+/// Does not perform Import, observation, planning, construction, validation,
+/// publication, or pipeline execution.
+nonisolated struct GenerationEngine3Run: GenerationEngine3Context, Sendable, Hashable {
+    /// Identity of this authorship attempt / revision.
+    let runIdentity: GenerationEngine3RunIdentity
+
+    /// Explicit authoring/admission configuration posture for the run.
+    let configuration: GenerationEngine3RunConfiguration
+
+    /// Architecture lifecycle stage currently recorded for the run.
+    private(set) var lifecycleStage: GenerationEngine3LifecycleStage
+
+    /// Diagnostic timing for the run.
+    private(set) var timing: GenerationEngine3RunTiming
+
+    /// Diagnostics contributed by subsystems; owned, not interpreted, by the run.
+    private(set) var diagnostics: [GenerationEngine3DiagnosticRecord]
+
+    /// Provenance linking artwork, engine posture, and optional source identity.
+    private(set) var provenance: GenerationEngine3Provenance
+
+    /// Cancellation execution state.
+    private(set) var cancellation: GenerationEngine3CancellationState
+
+    /// Progress reports contributed by subsystems; owned by the run.
+    private(set) var progressReports: [GenerationEngine3ProgressSnapshot]
+
+    /// Creates a Generation Run in the architectural `sourced` lifecycle stage.
+    ///
+    /// Import (later) admits source material and advances the run toward
+    /// `admitted`. This initialiser performs no admission or generation work.
+    init(
+        runIdentity: GenerationEngine3RunIdentity,
+        configuration: GenerationEngine3RunConfiguration,
+        provenance: GenerationEngine3Provenance
+    ) {
+        self.runIdentity = runIdentity
+        self.configuration = configuration
+        self.lifecycleStage = .sourced
+        self.timing = GenerationEngine3RunTiming()
+        self.diagnostics = []
+        self.provenance = provenance
+        self.cancellation = .notCancelled
+        self.progressReports = []
+    }
+
+    /// Latest progress report owned by the run, if any.
+    var currentProgress: GenerationEngine3ProgressSnapshot? {
+        progressReports.last
+    }
+
+    /// Whether the run has been marked cancelled.
+    var isCancelled: Bool {
+        cancellation.isCancelled
+    }
+
+    /// Records an architecture lifecycle stage for this run.
+    ///
+    /// Ownership of lifecycle state only. Does not validate Canonical Artwork
+    /// Model facet completeness and does not execute domain work.
+    mutating func updateLifecycle(to stage: GenerationEngine3LifecycleStage) {
+        lifecycleStage = stage
+    }
+
+    /// Records a subsystem progress contribution.
+    mutating func recordProgress(_ progress: GenerationEngine3ProgressSnapshot) {
+        progressReports.append(progress)
+    }
+
+    /// Accepts a subsystem diagnostic contribution into run-owned storage.
+    ///
+    /// Rejects contributions that do not match this run’s identity.
+    mutating func appendDiagnostic(_ diagnostic: GenerationEngine3DiagnosticRecord) throws {
+        guard diagnostic.runIdentity == runIdentity else {
+            throw GenerationEngine3ContractError(
+                domain: diagnostic.domain,
+                kind: .ownershipViolation,
+                detail: "Diagnostic run identity does not match Generation Run identity."
+            )
+        }
+        diagnostics.append(diagnostic)
+    }
+
+    /// Binds admitted source-identity linkage into run provenance.
+    ///
+    /// Execution-state provenance only. Does not write Canonical Artwork Model facets.
+    mutating func bindSourceIdentityLinkage(_ linkage: GenerationEngine3SourceIdentityLinkage) {
+        provenance.sourceIdentityLinkage = linkage
+    }
+
+    /// Marks the run cancelled. No cancellation behaviour is performed.
+    mutating func markCancelled() {
+        cancellation = .cancelled
+    }
+
+    /// Records a start instant for diagnostic timing.
+    mutating func recordTimingStart(at instant: Date) {
+        timing.startedAt = instant
+    }
+
+    /// Records an end instant for diagnostic timing.
+    mutating func recordTimingEnd(at instant: Date) {
+        timing.endedAt = instant
+    }
+}

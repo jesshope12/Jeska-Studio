@@ -29,3 +29,33 @@ nonisolated struct GenerationEngine3ConfigurationIdentity: Hashable, Sendable, C
         self.rawValue = rawValue
     }
 }
+
+/// Stable identity of the Artwork being authored.
+nonisolated struct GenerationEngine3ArtworkIdentity: Hashable, Sendable, Codable {
+    let rawValue: String
+
+    init(_ rawValue: String) {
+        self.rawValue = rawValue
+    }
+}
+
+/// Conceptual engine / version / posture identity used for the run.
+nonisolated struct GenerationEngine3EnginePostureIdentity: Hashable, Sendable, Codable {
+    let rawValue: String
+
+    init(_ rawValue: String) {
+        self.rawValue = rawValue
+    }
+}
+
+/// Opaque linkage to admitted source identity for the run.
+///
+/// Import writes Source Identity into the Canonical Artwork Model; the run
+/// retains this linkage as execution-state provenance only.
+nonisolated struct GenerationEngine3SourceIdentityLinkage: Hashable, Sendable, Codable {
+    let rawValue: String
+
+    init(_ rawValue: String) {
+        self.rawValue = rawValue
+    }
+}

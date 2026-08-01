@@ -6,8 +6,19 @@
 	objectVersion = 77;
 	objects = {
 
+/* Begin PBXContainerItemProxy section */
+		8B22E0D62FFEE07C002A22CC /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 8B22E09E2FFEE07B002A22CC /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 8B22E0A52FFEE07C002A22CC;
+			remoteInfo = "Jeska Studio";
+		};
+/* End PBXContainerItemProxy section */
+
 /* Begin PBXFileReference section */
 		8B22E0A62FFEE07C002A22CC /* Jeska Studio.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "Jeska Studio.app"; sourceTree = BUILT_PRODUCTS_DIR; };
+		8B22E0D02FFEE07C002A22CC /* Jeska StudioTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = "Jeska StudioTests.xctest"; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
@@ -19,7 +30,6 @@
 				"Engines/GenerationEngine3/ArtisticInterpretation/.gitkeep",
 				"Engines/GenerationEngine3/ArtworkAuthoring/.gitkeep",
 				"Engines/GenerationEngine3/ArtworkPlanning/.gitkeep",
-				"Engines/GenerationEngine3/Diagnostics/.gitkeep",
 				"Engines/GenerationEngine3/GeometryRefinement/.gitkeep",
 				"Engines/GenerationEngine3/Import/.gitkeep",
 				"Engines/GenerationEngine3/PaintabilityEvaluation/.gitkeep",
@@ -27,7 +37,6 @@
 				"Engines/GenerationEngine3/QualityValidation/.gitkeep",
 				"Engines/GenerationEngine3/RegionConstruction/.gitkeep",
 				"Engines/GenerationEngine3/SceneUnderstanding/.gitkeep",
-				"Engines/GenerationEngine3/Shared/.gitkeep",
 				"Engines/GenerationEngine3/VisualAnalysis/.gitkeep",
 			);
 			target = 8B22E0A52FFEE07C002A22CC /* Jeska Studio */;
@@ -43,10 +52,22 @@
 			path = "Jeska Studio";
 			sourceTree = "<group>";
 		};
+		8B22E0D22FFEE07C002A22CC /* Jeska StudioTests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = "Jeska StudioTests";
+			sourceTree = "<group>";
+		};
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
 		8B22E0A32FFEE07C002A22CC /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		8B22E0D42FFEE07C002A22CC /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -60,6 +81,7 @@
 			isa = PBXGroup;
 			children = (
 				8B22E0A82FFEE07C002A22CC /* Jeska Studio */,
+				8B22E0D22FFEE07C002A22CC /* Jeska StudioTests */,
 				8B22E0A72FFEE07C002A22CC /* Products */,
 			);
 			sourceTree = "<group>";
@@ -68,6 +90,7 @@
 			isa = PBXGroup;
 			children = (
 				8B22E0A62FFEE07C002A22CC /* Jeska Studio.app */,
+				8B22E0D02FFEE07C002A22CC /* Jeska StudioTests.xctest */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -97,6 +120,28 @@
 			productReference = 8B22E0A62FFEE07C002A22CC /* Jeska Studio.app */;
 			productType = "com.apple.product-type.application";
 		};
+		8B22E0D12FFEE07C002A22CC /* Jeska StudioTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 8B22E0D92FFEE07C002A22CC /* Build configuration list for PBXNativeTarget "Jeska StudioTests" */;
+			buildPhases = (
+				8B22E0D32FFEE07C002A22CC /* Sources */,
+				8B22E0D42FFEE07C002A22CC /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				8B22E0D52FFEE07C002A22CC /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				8B22E0D22FFEE07C002A22CC /* Jeska StudioTests */,
+			);
+			name = "Jeska StudioTests";
+			packageProductDependencies = (
+			);
+			productName = "Jeska StudioTests";
+			productReference = 8B22E0D02FFEE07C002A22CC /* Jeska StudioTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -109,6 +154,10 @@
 				TargetAttributes = {
 					8B22E0A52FFEE07C002A22CC = {
 						CreatedOnToolsVersion = 26.6;
+					};
+					8B22E0D12FFEE07C002A22CC = {
+						CreatedOnToolsVersion = 26.6;
+						TestTargetID = 8B22E0A52FFEE07C002A22CC;
 					};
 				};
 			};
@@ -127,6 +176,7 @@
 			projectRoot = "";
 			targets = (
 				8B22E0A52FFEE07C002A22CC /* Jeska Studio */,
+				8B22E0D12FFEE07C002A22CC /* Jeska StudioTests */,
 			);
 		};
 /* End PBXProject section */
@@ -149,7 +199,22 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		8B22E0D32FFEE07C002A22CC /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		8B22E0D52FFEE07C002A22CC /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 8B22E0A52FFEE07C002A22CC /* Jeska Studio */;
+			targetProxy = 8B22E0D62FFEE07C002A22CC /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
 
 /* Begin XCBuildConfiguration section */
 		8B22E0AF2FFEE07E002A22CC /* Debug */ = {
@@ -332,6 +397,50 @@
 			};
 			name = Release;
 		};
+		8B22E0D72FFEE07C002A22CC /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				MACOSX_DEPLOYMENT_TARGET = 26.5;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = "com.jeska.Jeska-StudioTests";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = macosx;
+				SUPPORTED_PLATFORMS = macosx;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Jeska Studio.app/Contents/MacOS/Jeska Studio";
+			};
+			name = Debug;
+		};
+		8B22E0D82FFEE07C002A22CC /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				MACOSX_DEPLOYMENT_TARGET = 26.5;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = "com.jeska.Jeska-StudioTests";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = macosx;
+				SUPPORTED_PLATFORMS = macosx;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Jeska Studio.app/Contents/MacOS/Jeska Studio";
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -349,6 +458,15 @@
 			buildConfigurations = (
 				8B22E0B22FFEE07E002A22CC /* Debug */,
 				8B22E0B32FFEE07E002A22CC /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		8B22E0D92FFEE07C002A22CC /* Build configuration list for PBXNativeTarget "Jeska StudioTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				8B22E0D72FFEE07C002A22CC /* Debug */,
+				8B22E0D82FFEE07C002A22CC /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
