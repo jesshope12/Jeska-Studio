@@ -1,0 +1,104 @@
+# Generation Engine 3 – Core Design Principle
+
+**Status:** Official Design Principle  
+**Applies to:** All artwork generation, region construction, and export-geometry decisions  
+**Last updated:** 2026-08-01
+
+---
+
+## Mission
+
+Generation Engine 3 is **not** an image segmentation engine.
+
+It is a deterministic **paint-by-number artwork authoring system** whose purpose is to transform a source image into premium-quality paint-by-number artwork that is beautiful, enjoyable to paint, fair to complete, and faithful to the artistic intent of the original image.
+
+The engine must think like an artist first and a segmentation algorithm second.
+
+---
+
+## Fundamental Philosophy
+
+The goal of Generation Engine 3 is **not** to reproduce every pixel of the source image.
+
+Its goal is to design an artwork that a human would naturally choose to paint.
+
+Every decision made by the engine should improve one or more of the following:
+
+* Visual quality
+* Paintability
+* Readability
+* Artistic composition
+* Completion satisfaction
+* Long-term maintainability
+
+Implementation convenience must never take priority over artwork quality.
+
+---
+
+## Responsibilities
+
+Generation Engine 3 owns every aspect of artwork creation, including:
+
+* Visual scene analysis
+* Artistic interpretation
+* Detail adaptation
+* Colour simplification
+* Region construction
+* Region topology
+* Boundary generation
+* Paintable geometry
+* Region refinement
+* Paintability validation
+* Number placement preparation
+* Export geometry
+
+The Painting Engine deliberately owns none of these responsibilities.
+
+---
+
+## Separation of Concerns
+
+The Painting Engine exists solely to render and observe painting.
+
+It must remain deterministic, predictable, and freehand-first.
+
+It must never compensate for poor artwork generation by:
+
+* Clipping brush strokes
+* Snapping painting to regions
+* Locking colours
+* Automatically correcting user input
+* Expanding painted areas
+* Weakening completion rules to hide generation errors
+
+If artwork is difficult or unfair to paint, the problem belongs to the Generation Engine, not the Painting Engine.
+
+---
+
+## Guiding Principle
+
+Every generated region should feel as though it was intentionally designed by a professional paint-by-number artist rather than mechanically extracted from an image.
+
+Generation Engine 3 should create paintable regions—not merely segmented regions.
+
+---
+
+## Long-Term Vision
+
+Generation Engine 3 is intended to become one of the highest-quality automatic paint-by-number generation systems available.
+
+Success will be measured not by algorithmic complexity, but by the quality of the finished artwork and the enjoyment of the painting experience.
+
+Every architectural decision should support this long-term vision.
+
+---
+
+## Related Documents
+
+- `Documentation/GENERATION_ENGINE_3_ARCHITECTURE.md` — Master architectural specification for Generation Engine 3.
+- `Documentation/PROJECT_RULES.md` — Core architectural guidelines; Generation Engine 3 responsibilities and Painting Engine boundaries are mandatory.
+- `Documentation/DESIGN_PRINCIPLE_FREEHAND_FIRST.md` — Painting freedom; the Painting Engine must not compensate for generation quality.
+- `Documentation/PAINTING_SYSTEM.md` — Authoritative painting behaviour specification.
+- `Documentation/PAINTING_ENGINE_ARCHITECTURE.md` — Painting Engine ownership and non-ownership boundaries.
+- `Documentation/EXPORT_FORMAT.md` — Published `.jeska` package contract for generated artwork.
+- `Documentation/ROADMAP.md` — Development roadmap and guiding principles.
