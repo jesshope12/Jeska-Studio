@@ -120,7 +120,7 @@ Domains communicate through the Canonical Artwork Model and explicit contracts. 
 |--------|-----------------------------|
 | Import | What source material are we authoring from, and is it admissible? |
 | Scene Understanding | What is structurally and visually present in the scene? |
-| Artistic Interpretation | What should this artwork emphasise, simplify, or preserve as art? |
+| Artistic Interpretation | What matters artistically in this scene as paint-by-number authorship? |
 | Artwork Planning | What overall paint-by-number design will we author? |
 | Artwork Authoring | How is the Artwork Plan executed into one coherent authored artwork? |
 | Region Construction | What paintable regions and relationships realise that plan? |
@@ -710,15 +710,16 @@ Authoring is incomplete until the artwork can be published into the shared Jeska
 ### Primary flow
 
 1. **Import** admits source material and writes source identity.
-2. **Scene Understanding** analyses the source and writes scene understanding.
-3. **Artistic Interpretation** writes artistic intent.
+2. **Scene Understanding** observes the source; **Visual Analysis** structures observations into the Visual Evidence Model / Scene Understanding facet.
+3. **Artistic Interpretation** writes artistic intent / findings.
 4. **Artwork Planning** writes the artwork plan and palette strategy.
-5. **Region Construction** writes region design and initial geometry.
-6. **Paintability Evaluation** writes paintability findings (no silent geometry mutation).
-7. **Geometry Refinement** updates geometry (and lawful region design changes) using findings + intent/plan constraints.
-8. **Label Planning** writes the label plan against refined geometry.
-9. **Quality Validation** writes the quality record and publication readiness.
-10. **Export** publishes only when readiness allows.
+5. **Artwork Authoring** begins plan execution through the following subsystems:
+6. **Region Construction** writes region design and initial geometry.
+7. **Paintability Evaluation** writes paintability findings (no silent geometry mutation).
+8. **Geometry Refinement** updates geometry (and lawful region design changes) using findings + intent/plan constraints.
+9. **Label Planning** writes the label plan against refined geometry.
+10. **Quality Validation** writes the quality record and publication readiness.
+11. **Export** publishes only when readiness allows.
 
 ### Feedback within generation
 
@@ -989,6 +990,7 @@ If a proposed change violates these rules, redesign the change — do not carve 
 - `Documentation/ARTISTIC_INTERPRETATION_ARCHITECTURE.md` — Authoritative Artistic Interpretation architecture (Milestone E3.7).
 - `Documentation/ARTWORK_PLANNING_ARCHITECTURE.md` — Authoritative Artwork Planning architecture (Milestone E3.8).
 - `Documentation/ARTWORK_AUTHORING_ARCHITECTURE.md` — Authoritative Artwork Authoring architecture (Milestone E3.9).
+- `Documentation/GENERATION_ENGINE_3_ARCHITECTURE_REVIEW.md` — Foundational architecture review (Milestone E3.10).
 - `Documentation/DESIGN_PRINCIPLE_FREEHAND_FIRST.md` — Official Freehand First principle; painting must not compensate for generation.
 - `Documentation/PROJECT_RULES.md` — Mandatory project rules elevating both principles.
 - `Documentation/EXPORT_FORMAT.md` — Shared `.jeska` package contract for published artwork.
