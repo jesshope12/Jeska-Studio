@@ -794,6 +794,7 @@ If a proposed feature cannot express its relational needs in the Artwork Graph, 
 - `Documentation/CANONICAL_ARTWORK_MODEL.md` — Authoritative Canonical Artwork Model; the Artwork Graph organises this model relationally.
 - `Documentation/ARTWORK_QUALITY_MODEL.md` — Authoritative Artwork Quality Model (Milestone E3.3); quality findings attach to graph entities.
 - `Documentation/SCENE_UNDERSTANDING_ARCHITECTURE.md` — Authoritative Scene Understanding architecture (Milestone E3.4); creates descriptive analysis entities and relationships.
+- `Documentation/VISUAL_EVIDENCE_MODEL.md` — Authoritative Visual Evidence Model (Milestone E3.5); evidence categories expressed through descriptive graph enrichment.
 - `Documentation/EXPORT_FORMAT.md` — Shared `.jeska` publication contract projected from validated authorship.
 - `Documentation/DESIGN_PRINCIPLE_FREEHAND_FIRST.md` — Painting must not compensate for generation defects.
 - `Documentation/PAINTING_ENGINE_ARCHITECTURE.md` — Consume-only relationship to published artwork.

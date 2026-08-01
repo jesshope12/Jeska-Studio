@@ -54,6 +54,7 @@ Governing documents:
 - `Documentation/CANONICAL_ARTWORK_MODEL.md`
 - `Documentation/ARTWORK_GRAPH_ARCHITECTURE.md`
 - `Documentation/ARTWORK_QUALITY_MODEL.md`
+- `Documentation/VISUAL_EVIDENCE_MODEL.md` — authoritative catalogue of visual evidence categories this domain writes
 
 ---
 
@@ -294,9 +295,11 @@ Exact encoding is out of scope. Architecturally, outputs must be stable enough f
 
 ## Observation Catalogue
 
+**Authoritative evidence categories:** `Documentation/VISUAL_EVIDENCE_MODEL.md` (Milestone E3.5).
+
 Observations are architectural categories of evidence. They are not algorithms or feature lists in code.
 
-Scene Understanding may record evidence such as the following. Future techniques may deepen these categories; they should not change the domain’s observational role.
+Scene Understanding may record evidence such as the following. The summary below is orientation only; if anything conflicts on evidence-category definition, `VISUAL_EVIDENCE_MODEL.md` wins. Future techniques may deepen these categories; they should not change the domain’s observational role.
 
 ### Structural observations
 
@@ -541,6 +544,7 @@ If a proposed change violates these rules, redesign the change — do not weaken
 - `Documentation/CANONICAL_ARTWORK_MODEL.md` — Defines the Scene Understanding facet this domain writes.
 - `Documentation/ARTWORK_GRAPH_ARCHITECTURE.md` — Defines descriptive analysis entities/relationships this domain enriches.
 - `Documentation/ARTWORK_QUALITY_MODEL.md` — Shared quality target; understanding supports later quality-capable authorship but does not score finished artwork.
+- `Documentation/VISUAL_EVIDENCE_MODEL.md` — Authoritative Visual Evidence Model (Milestone E3.5); defines what evidence categories this domain may write.
 - `Documentation/EXPORT_FORMAT.md` — Publication contract; understanding is not consumer painting authority.
 - `Documentation/DESIGN_PRINCIPLE_FREEHAND_FIRST.md` — Painting must not compensate for generation defects.
 - `Documentation/PAINTING_ENGINE_ARCHITECTURE.md` — Consume-only relationship to published artwork.

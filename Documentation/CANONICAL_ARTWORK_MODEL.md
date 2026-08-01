@@ -266,11 +266,12 @@ Establishes that authoring has a lawful starting point.
 
 ### 2. Scene Understanding
 
-**Domain architecture:** `Documentation/SCENE_UNDERSTANDING_ARCHITECTURE.md` (Milestone E3.4).
+**Domain architecture:** `Documentation/SCENE_UNDERSTANDING_ARCHITECTURE.md` (Milestone E3.4).  
+**Evidence categories:** `Documentation/VISUAL_EVIDENCE_MODEL.md` (Milestone E3.5).
 
 #### Meaning
 
-Structural and visual analysis of what is present in the admitted source.
+Structural and visual analysis of what is present in the admitted source — stored as visual evidence categories, not raw pixels alone.
 
 Conceptually includes facts such as:
 
@@ -955,6 +956,7 @@ If a proposed feature cannot express its results in this model, redesign the fea
 - `Documentation/ARTWORK_GRAPH_ARCHITECTURE.md` — Authoritative Artwork Graph architecture (Milestone E3.2); relational organisation of this model.
 - `Documentation/ARTWORK_QUALITY_MODEL.md` — Authoritative Artwork Quality Model (Milestone E3.3); shared quality target for findings and Quality Record.
 - `Documentation/SCENE_UNDERSTANDING_ARCHITECTURE.md` — Authoritative Scene Understanding architecture (Milestone E3.4); primary writer of the Scene Understanding facet.
+- `Documentation/VISUAL_EVIDENCE_MODEL.md` — Authoritative Visual Evidence Model (Milestone E3.5); catalogue of evidence categories stored in the Scene Understanding facet.
 - `Documentation/EXPORT_FORMAT.md` — Shared `.jeska` publication contract projected from a validated model.
 - `Documentation/DESIGN_PRINCIPLE_FREEHAND_FIRST.md` — Painting must not compensate for generation defects.
 - `Documentation/PAINTING_ENGINE_ARCHITECTURE.md` — Consume-only relationship to published artwork.
