@@ -130,7 +130,7 @@ final class GenerationEngine3RunTests: XCTestCase {
         run.recordTimingStart(at: start)
         run.recordTimingEnd(at: end)
         run.markCancelled()
-        run.bindSourceIdentityLinkage(GenerationEngine3SourceIdentityLinkage("source-1"))
+        run.bindSourceIdentity(GenerationEngine3SourceIdentity("source-1"))
 
         XCTAssertEqual(run.timing.startedAt, start)
         XCTAssertEqual(run.timing.endedAt, end)
@@ -138,7 +138,27 @@ final class GenerationEngine3RunTests: XCTestCase {
         XCTAssertTrue(run.isCancelled)
         XCTAssertEqual(
             run.provenance.sourceIdentityLinkage,
-            GenerationEngine3SourceIdentityLinkage("source-1")
+            GenerationEngine3SourceIdentityLinkage(GenerationEngine3SourceIdentity("source-1"))
         )
+        XCTAssertEqual(
+            run.coreArtworkIdentity.sourceIdentity,
+            GenerationEngine3SourceIdentity("source-1")
+        )
+    }
+
+    func testCoreArtworkIdentityReflectsRunOwnership() {
+        let run = makeRun(runID: "run-core", artworkID: "artwork-core", postureID: "posture-core")
+
+        let identity = run.coreArtworkIdentity
+
+        XCTAssertEqual(identity.runIdentity, GenerationEngine3RunIdentity("run-core"))
+        XCTAssertEqual(identity.artworkIdentity, GenerationEngine3ArtworkIdentity("artwork-core"))
+        XCTAssertEqual(
+            identity.enginePostureIdentity,
+            GenerationEngine3EnginePostureIdentity("posture-core")
+        )
+        XCTAssertNil(identity.sourceIdentity)
+        XCTAssertTrue(identity.isOwnedBy(runIdentity: run.runIdentity))
+        XCTAssertTrue(identity.authors(artworkIdentity: run.provenance.artworkIdentity))
     }
 }

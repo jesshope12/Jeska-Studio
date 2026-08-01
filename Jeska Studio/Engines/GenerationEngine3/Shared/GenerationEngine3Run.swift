@@ -71,6 +71,18 @@ nonisolated struct GenerationEngine3Run: GenerationEngine3Context, Sendable, Has
         cancellation.isCancelled
     }
 
+    /// Core Artwork Identity composed from this run’s ownership relationships.
+    ///
+    /// Expresses Canonical Artwork Model identity without carrying facet content.
+    var coreArtworkIdentity: GenerationEngine3CoreArtworkIdentity {
+        GenerationEngine3CoreArtworkIdentity(
+            artworkIdentity: provenance.artworkIdentity,
+            runIdentity: runIdentity,
+            enginePostureIdentity: provenance.enginePostureIdentity,
+            sourceIdentity: provenance.sourceIdentity
+        )
+    }
+
     /// Records an architecture lifecycle stage for this run.
     ///
     /// Ownership of lifecycle state only. Does not validate Canonical Artwork
@@ -109,6 +121,13 @@ nonisolated struct GenerationEngine3Run: GenerationEngine3Context, Sendable, Has
     /// Execution-state provenance only. Does not write Canonical Artwork Model facets.
     mutating func bindSourceIdentityLinkage(_ linkage: GenerationEngine3SourceIdentityLinkage) {
         provenance.sourceIdentityLinkage = linkage
+    }
+
+    /// Binds admitted Source Identity into run provenance via linkage.
+    ///
+    /// Execution-state provenance only. Does not write Canonical Artwork Model facets.
+    mutating func bindSourceIdentity(_ sourceIdentity: GenerationEngine3SourceIdentity) {
+        bindSourceIdentityLinkage(GenerationEngine3SourceIdentityLinkage(sourceIdentity))
     }
 
     /// Marks the run cancelled. No cancellation behaviour is performed.

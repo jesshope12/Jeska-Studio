@@ -11,7 +11,7 @@ import Foundation
 ///
 /// Answers which artwork, engine posture, and (when admitted) source identity
 /// this run is bound to. Does not contain visual evidence or authored facets.
-nonisolated struct GenerationEngine3Provenance: Sendable, Hashable {
+nonisolated struct GenerationEngine3Provenance: Sendable, Hashable, Codable {
     /// Artwork being authored by this run.
     var artworkIdentity: GenerationEngine3ArtworkIdentity
 
@@ -29,5 +29,10 @@ nonisolated struct GenerationEngine3Provenance: Sendable, Hashable {
         self.artworkIdentity = artworkIdentity
         self.enginePostureIdentity = enginePostureIdentity
         self.sourceIdentityLinkage = sourceIdentityLinkage
+    }
+
+    /// Admitted source identity projected from provenance linkage, if any.
+    var sourceIdentity: GenerationEngine3SourceIdentity? {
+        sourceIdentityLinkage?.sourceIdentity
     }
 }
