@@ -553,6 +553,7 @@ If a proposed change violates these rules, redesign the change — do not weaken
 - `Documentation/ARTWORK_QUALITY_MODEL.md` — Shared quality target; understanding supports later quality-capable authorship but does not score finished artwork.
 - `Documentation/VISUAL_EVIDENCE_MODEL.md` — Authoritative Visual Evidence Model (Milestone E3.5); defines what evidence categories this domain may write.
 - `Documentation/VISUAL_ANALYSIS_ARCHITECTURE.md` — Authoritative Visual Analysis architecture (Milestone E3.6); produces structured evidence under this domain.
+- `Documentation/ARTISTIC_INTERPRETATION_ARCHITECTURE.md` — Authoritative Artistic Interpretation architecture (Milestone E3.7); consumes understanding as evidence for artistic significance.
 - `Documentation/EXPORT_FORMAT.md` — Publication contract; understanding is not consumer painting authority.
 - `Documentation/DESIGN_PRINCIPLE_FREEHAND_FIRST.md` — Painting must not compensate for generation defects.
 - `Documentation/PAINTING_ENGINE_ARCHITECTURE.md` — Consume-only relationship to published artwork.

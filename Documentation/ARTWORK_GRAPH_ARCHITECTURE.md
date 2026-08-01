@@ -485,12 +485,13 @@ Descriptive only. No commitment to final paintable regions.
 **Adds**
 
 - Intent anchors
-- Emphasis, preservation, simplification affinity relationships
+- Emphasis, preservation, simplification-affinity relationships
 - Interpretive links from analysis entities toward intended authorship posture
+- Artistic Findings expressed relationally where locality matters
 
 **Enrichment style**
 
-Artist-first constraints. Still not final region topology.
+Artist-first constraints and significance. Still not an artwork plan or final region topology.
 
 ---
 
@@ -796,6 +797,7 @@ If a proposed feature cannot express its relational needs in the Artwork Graph, 
 - `Documentation/SCENE_UNDERSTANDING_ARCHITECTURE.md` — Authoritative Scene Understanding architecture (Milestone E3.4); creates descriptive analysis entities and relationships.
 - `Documentation/VISUAL_EVIDENCE_MODEL.md` — Authoritative Visual Evidence Model (Milestone E3.5); evidence categories expressed through descriptive graph enrichment.
 - `Documentation/VISUAL_ANALYSIS_ARCHITECTURE.md` — Authoritative Visual Analysis architecture (Milestone E3.6); produces descriptive analysis entities/relationships from structured evidence.
+- `Documentation/ARTISTIC_INTERPRETATION_ARCHITECTURE.md` — Authoritative Artistic Interpretation architecture (Milestone E3.7); adds intent anchors and interpretive relationships.
 - `Documentation/EXPORT_FORMAT.md` — Shared `.jeska` publication contract projected from validated authorship.
 - `Documentation/DESIGN_PRINCIPLE_FREEHAND_FIRST.md` — Painting must not compensate for generation defects.
 - `Documentation/PAINTING_ENGINE_ARCHITECTURE.md` — Consume-only relationship to published artwork.

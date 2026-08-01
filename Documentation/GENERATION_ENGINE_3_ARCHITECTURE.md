@@ -367,9 +367,11 @@ The engine must see the scene before it can author an artwork. Understanding is 
 
 ### Artistic Interpretation
 
+**Authoritative definition:** `Documentation/ARTISTIC_INTERPRETATION_ARCHITECTURE.md` (Milestone E3.7).
+
 #### Responsibility
 
-Decide how the artwork should interpret the scene as a paint-by-number piece: what to emphasise, simplify, preserve, merge, or de-emphasise so a human would want to paint the result.
+Decide what matters artistically in the scene as a paint-by-number piece: emphasis, preservation, hierarchy, essential vs releasable detail, and related Artistic Findings — without creating the artwork plan or generating geometry.
 
 #### Inputs
 
@@ -388,7 +390,9 @@ Decide how the artwork should interpret the scene as a paint-by-number piece: wh
 
 #### Non-responsibilities
 
+- Artwork plan creation (budgets, palette strategy, difficulty contracts)
 - Final region polygons or boundaries
+- Executed simplification / merge / split of structure
 - Final number coordinates
 - Package writing
 - Compensating for Painting Engine limitations
@@ -981,6 +985,7 @@ If a proposed change violates these rules, redesign the change — do not carve 
 - `Documentation/SCENE_UNDERSTANDING_ARCHITECTURE.md` — Authoritative Scene Understanding architecture (Milestone E3.4).
 - `Documentation/VISUAL_EVIDENCE_MODEL.md` — Authoritative Visual Evidence Model (Milestone E3.5).
 - `Documentation/VISUAL_ANALYSIS_ARCHITECTURE.md` — Authoritative Visual Analysis architecture (Milestone E3.6).
+- `Documentation/ARTISTIC_INTERPRETATION_ARCHITECTURE.md` — Authoritative Artistic Interpretation architecture (Milestone E3.7).
 - `Documentation/DESIGN_PRINCIPLE_FREEHAND_FIRST.md` — Official Freehand First principle; painting must not compensate for generation.
 - `Documentation/PROJECT_RULES.md` — Mandatory project rules elevating both principles.
 - `Documentation/EXPORT_FORMAT.md` — Shared `.jeska` package contract for published artwork.

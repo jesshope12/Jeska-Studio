@@ -311,14 +311,16 @@ Describes the scene. It does not yet author the paint-by-number design.
 
 ### 3. Artistic Intent
 
+**Domain architecture:** `Documentation/ARTISTIC_INTERPRETATION_ARCHITECTURE.md` (Milestone E3.7).
+
 #### Meaning
 
-Interpretation decisions that define how this scene should become a paint-by-number artwork.
+Interpretation decisions that define what matters artistically for this scene as a paint-by-number artwork — carried as Artistic Findings / Intent, not as an artwork plan or geometry.
 
 Conceptually includes:
 
 - What to emphasise
-- What to simplify or merge
+- What may later be simplified or merged (as interpretive opportunity / priority, not executed structure)
 - What to preserve
 - What to de-emphasise
 - Mood / readability / fidelity posture relative to artistic intent of the source
@@ -959,6 +961,7 @@ If a proposed feature cannot express its results in this model, redesign the fea
 - `Documentation/SCENE_UNDERSTANDING_ARCHITECTURE.md` — Authoritative Scene Understanding architecture (Milestone E3.4); primary writer of the Scene Understanding facet.
 - `Documentation/VISUAL_EVIDENCE_MODEL.md` — Authoritative Visual Evidence Model (Milestone E3.5); catalogue of evidence categories stored in the Scene Understanding facet.
 - `Documentation/VISUAL_ANALYSIS_ARCHITECTURE.md` — Authoritative Visual Analysis architecture (Milestone E3.6); produces structured evidence into the Scene Understanding facet.
+- `Documentation/ARTISTIC_INTERPRETATION_ARCHITECTURE.md` — Authoritative Artistic Interpretation architecture (Milestone E3.7); primary writer of the Artistic Intent facet.
 - `Documentation/EXPORT_FORMAT.md` — Shared `.jeska` publication contract projected from a validated model.
 - `Documentation/DESIGN_PRINCIPLE_FREEHAND_FIRST.md` — Painting must not compensate for generation defects.
 - `Documentation/PAINTING_ENGINE_ARCHITECTURE.md` — Consume-only relationship to published artwork.
