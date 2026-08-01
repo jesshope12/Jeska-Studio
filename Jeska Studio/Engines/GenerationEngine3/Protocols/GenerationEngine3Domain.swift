@@ -12,7 +12,7 @@ import Foundation
 /// Each case is an ownership boundary. Domains communicate through the
 /// Canonical Artwork Model and explicit contracts — not by reaching into
 /// each other’s internal processing.
-nonisolated enum GenerationEngine3Domain: String, Sendable, CaseIterable, Hashable {
+nonisolated enum GenerationEngine3Domain: String, Sendable, CaseIterable, Hashable, Codable {
     /// Admit source material and establish source identity.
     case `import`
 

@@ -87,6 +87,7 @@ nonisolated struct GenerationEngine3Run: GenerationEngine3Context, Sendable, Has
     /// Accepts a subsystem diagnostic contribution into run-owned storage.
     ///
     /// Rejects contributions that do not match this run’s identity.
+    /// Append-only: historical diagnostic records are never modified.
     mutating func appendDiagnostic(_ diagnostic: GenerationEngine3DiagnosticRecord) throws {
         guard diagnostic.runIdentity == runIdentity else {
             throw GenerationEngine3ContractError(
@@ -96,6 +97,11 @@ nonisolated struct GenerationEngine3Run: GenerationEngine3Context, Sendable, Has
             )
         }
         diagnostics.append(diagnostic)
+    }
+
+    /// Accepts a structured diagnostic event into run-owned storage.
+    mutating func appendDiagnostic(_ event: GenerationEngine3DiagnosticEvent) throws {
+        try appendDiagnostic(GenerationEngine3DiagnosticRecord(event: event))
     }
 
     /// Binds admitted source-identity linkage into run provenance.
