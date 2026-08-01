@@ -711,6 +711,7 @@ If a proposed change violates these rules, redesign the change — do not let co
 - `Documentation/ARTWORK_QUALITY_MODEL.md` — Defines the quality bar Quality Validation judges against.
 - `Documentation/ARTWORK_AUTHORING_ARCHITECTURE.md` — Execution domain and controlled-loop discipline under which validation runs.
 - `Documentation/ARTWORK_PLANNING_ARCHITECTURE.md` — Artwork Plan fulfilment validation confirms.
+- `Documentation/ANNOTATION_AND_LABEL_PLANNING_ARCHITECTURE.md` — Authoritative Annotation & Label Planning architecture (Milestone E3.17); creates Label Plan / Annotation Layer validation judges.
 - `Documentation/EXPORT_FORMAT.md` — Publication contract projected only after accepted readiness.
 - `Documentation/DESIGN_PRINCIPLE_FREEHAND_FIRST.md` — Painting must not compensate for failed validation.
 - `Documentation/PAINTING_ENGINE_ARCHITECTURE.md` — Consume-only relationship to published artwork.

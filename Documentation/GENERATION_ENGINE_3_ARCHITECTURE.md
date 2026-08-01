@@ -595,6 +595,8 @@ Initial construction and final painter-ready geometry are different jobs. Refine
 
 ### Label Planning
 
+**Authoritative definition:** `Documentation/ANNOTATION_AND_LABEL_PLANNING_ARCHITECTURE.md` (Milestone E3.17).
+
 #### Responsibility
 
 Prepare number placement and related guidance layout so painters can identify regions clearly without harming visual calm or paintability.
@@ -1008,6 +1010,7 @@ If a proposed change violates these rules, redesign the change — do not carve 
 - `Documentation/GEOMETRY_REFINEMENT_ARCHITECTURE.md` — Authoritative Geometry Refinement architecture (Milestone E3.14).
 - `Documentation/PAINTABILITY_EVALUATION_ARCHITECTURE.md` — Authoritative Paintability Evaluation architecture (Milestone E3.15).
 - `Documentation/QUALITY_VALIDATION_ARCHITECTURE.md` — Authoritative Quality Validation architecture (Milestone E3.16).
+- `Documentation/ANNOTATION_AND_LABEL_PLANNING_ARCHITECTURE.md` — Authoritative Annotation & Label Planning architecture (Milestone E3.17).
 - `Documentation/DESIGN_PRINCIPLE_FREEHAND_FIRST.md` — Official Freehand First principle; painting must not compensate for generation.
 - `Documentation/PROJECT_RULES.md` — Mandatory project rules elevating both principles.
 - `Documentation/EXPORT_FORMAT.md` — Shared `.jeska` package contract for published artwork.

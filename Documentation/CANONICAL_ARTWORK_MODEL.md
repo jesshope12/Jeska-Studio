@@ -575,6 +575,8 @@ Makes paintability a first-class authored concern with authority to inform refin
 
 ### 9. Label Plan
 
+**Domain architecture:** `Documentation/ANNOTATION_AND_LABEL_PLANNING_ARCHITECTURE.md` (Milestone E3.17).
+
 #### Meaning
 
 Number placement preparation and related guidance layout for painter readability.
@@ -985,6 +987,7 @@ If a proposed feature cannot express its results in this model, redesign the fea
 - `Documentation/GEOMETRY_REFINEMENT_ARCHITECTURE.md` — Authoritative Geometry Refinement architecture (Milestone E3.14); primary writer of Geometry after construction.
 - `Documentation/PAINTABILITY_EVALUATION_ARCHITECTURE.md` — Authoritative Paintability Evaluation architecture (Milestone E3.15); primary writer of Paintability Findings.
 - `Documentation/QUALITY_VALIDATION_ARCHITECTURE.md` — Authoritative Quality Validation architecture (Milestone E3.16); primary writer of Quality Record and Publication Readiness.
+- `Documentation/ANNOTATION_AND_LABEL_PLANNING_ARCHITECTURE.md` — Authoritative Annotation & Label Planning architecture (Milestone E3.17); primary writer of the Label Plan / Annotation Layer.
 - `Documentation/EXPORT_FORMAT.md` — Shared `.jeska` publication contract projected from a validated model.
 - `Documentation/DESIGN_PRINCIPLE_FREEHAND_FIRST.md` — Painting must not compensate for generation defects.
 - `Documentation/PAINTING_ENGINE_ARCHITECTURE.md` — Consume-only relationship to published artwork.

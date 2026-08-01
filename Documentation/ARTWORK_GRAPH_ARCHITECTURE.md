@@ -574,6 +574,8 @@ If topology changes, candidate markers and findings that depend on old structure
 
 ### Label Planning
 
+**Domain architecture:** `Documentation/ANNOTATION_AND_LABEL_PLANNING_ARCHITECTURE.md` (Milestone E3.17).
+
 **Adds**
 
 - Label nodes
@@ -819,6 +821,7 @@ If a proposed feature cannot express its relational needs in the Artwork Graph, 
 - `Documentation/GEOMETRY_REFINEMENT_ARCHITECTURE.md` — Authoritative Geometry Refinement architecture (Milestone E3.14); updates geometric/structural currency on the current graph.
 - `Documentation/PAINTABILITY_EVALUATION_ARCHITECTURE.md` — Authoritative Paintability Evaluation architecture (Milestone E3.15); attaches findings and advisory candidates without mutating structure.
 - `Documentation/QUALITY_VALIDATION_ARCHITECTURE.md` — Authoritative Quality Validation architecture (Milestone E3.16); attaches quality/readiness closure without mutating structure.
+- `Documentation/ANNOTATION_AND_LABEL_PLANNING_ARCHITECTURE.md` — Authoritative Annotation & Label Planning architecture (Milestone E3.17); adds label/guidance relationships on the current graph.
 - `Documentation/EXPORT_FORMAT.md` — Shared `.jeska` publication contract projected from validated authorship.
 - `Documentation/DESIGN_PRINCIPLE_FREEHAND_FIRST.md` — Painting must not compensate for generation defects.
 - `Documentation/PAINTING_ENGINE_ARCHITECTURE.md` — Consume-only relationship to published artwork.

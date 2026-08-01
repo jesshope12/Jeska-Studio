@@ -687,6 +687,7 @@ If a proposed change violates these rules, redesign the change — do not let me
 - `Documentation/ARTWORK_AUTHORING_ARCHITECTURE.md` — Execution domain and controlled-loop discipline under which evaluation runs.
 - `Documentation/ARTWORK_PLANNING_ARCHITECTURE.md` — Plan posture that frames expected difficulty/fairness.
 - `Documentation/QUALITY_VALIDATION_ARCHITECTURE.md` — Authoritative Quality Validation architecture (Milestone E3.16); consumes findings as evidence for publication readiness.
+- `Documentation/ANNOTATION_AND_LABEL_PLANNING_ARCHITECTURE.md` — Authoritative Annotation & Label Planning architecture (Milestone E3.17); communicates regions; does not evaluate paintability.
 - `Documentation/EXPORT_FORMAT.md` — Publication contract; evaluation does not publish.
 - `Documentation/DESIGN_PRINCIPLE_FREEHAND_FIRST.md` — Painting must not compensate for hostile generation.
 - `Documentation/PAINTING_ENGINE_ARCHITECTURE.md` — Consume-only relationship to published artwork.
