@@ -256,7 +256,7 @@ Later domains **build upon** earlier facets; they do not re-derive artistic inte
 
 Examples of lawful progression:
 
-- Artistic Interpretation consumes scene understanding and records intent.
+- Artistic Interpretation consumes Visual Evidence and records intent.
 - Artwork Planning consumes intent and produces a coherent plan.
 - Region Construction realises the plan as paintable regions and initial geometry.
 - Paintability Evaluation judges those regions without redesigning the artwork’s purpose.
@@ -368,44 +368,46 @@ The engine must see the scene before it can author an artwork. Understanding is 
 
 ### Artistic Interpretation
 
-**Authoritative definition:** `Documentation/ARTISTIC_INTERPRETATION_ARCHITECTURE.md` (Milestone E3.7).
+**Authoritative definition:** `Documentation/ARTISTIC_INTERPRETATION_ARCHITECTURE.md` (Milestone E3.20).
 
 #### Responsibility
 
-Decide what matters artistically in the scene as a paint-by-number piece: emphasis, preservation, hierarchy, essential vs releasable detail, and related Artistic Findings — without creating the artwork plan or generating geometry.
+Decide what artistic meaning should be derived from trustworthy Visual Evidence: emphasis, preservation, hierarchy, essential vs releasable detail, and related Artistic Findings — without creating the artwork plan or generating geometry.
 
 #### Inputs
 
-- Scene understanding
+- Structural, Colour, Spatial, and Cross-domain Visual Evidence
 - Authoring goals / style posture (conceptual configuration)
+- Source Identity for provenance
 
 #### Outputs
 
-- Artistic intent facet
+- Artistic Intent facet, including Artistic Findings and Interpretation Confidence
 
 #### Guarantees
 
 - Intent is explicit and durable in the Canonical Artwork Model
 - Interpretation optimises for painter-facing quality, not pixel reproduction
-- Deterministic intent for the same understanding and configuration
+- Deterministic intent for the same Visual Evidence and configuration
+- Does not consume raw imagery, Observations, Region Models, or Geometry
 
 #### Non-responsibilities
 
 - Artwork plan creation (budgets, palette strategy, difficulty contracts)
 - Final region polygons or boundaries
 - Executed simplification / merge / split of structure
-- Final number coordinates
-- Package writing
+- Colour merging, palette generation, paint-number assignment, or label placement
+- Paintability optimisation, quality validation, or package writing
 - Compensating for Painting Engine limitations
 
 #### Why it exists
 
-Without a dedicated interpretation domain, generation collapses into mechanical segmentation. This domain is where “artist first” becomes architectural, not aspirational.
+Without a dedicated interpretation domain, generation collapses into mechanical segmentation. This domain is the first creative stage — where “artist first” becomes architectural, not aspirational.
 
 #### Extension points
 
-- Style or collection-specific interpretation postures
-- Difficulty-oriented interpretation biases
+- Artistic styles, abstraction levels, and genre-specific interpretation postures
+- Difficulty-aware and collection-wide consistency postures
 - Subject-preserving policies for portraits, typography-like shapes, or high-contrast icons
 - Human-in-the-loop intent overrides in Studio without bypassing the model
 
@@ -1002,7 +1004,7 @@ If a proposed change violates these rules, redesign the change — do not carve 
 - `Documentation/SCENE_UNDERSTANDING_ARCHITECTURE.md` — Authoritative Scene Understanding architecture (Milestone E3.4).
 - `Documentation/VISUAL_EVIDENCE_MODEL.md` — Authoritative Visual Evidence Model (Milestone E3.5).
 - `Documentation/VISUAL_ANALYSIS_ARCHITECTURE.md` — Authoritative Visual Analysis architecture (Milestone E3.6).
-- `Documentation/ARTISTIC_INTERPRETATION_ARCHITECTURE.md` — Authoritative Artistic Interpretation architecture (Milestone E3.7).
+- `Documentation/ARTISTIC_INTERPRETATION_ARCHITECTURE.md` — Authoritative Artistic Interpretation architecture (Milestone E3.20).
 - `Documentation/ARTWORK_PLANNING_ARCHITECTURE.md` — Authoritative Artwork Planning architecture (Milestone E3.8).
 - `Documentation/ARTWORK_AUTHORING_ARCHITECTURE.md` — Authoritative Artwork Authoring architecture (Milestone E3.9).
 - `Documentation/GENERATION_ENGINE_3_ARCHITECTURE_REVIEW.md` — Foundational architecture review (Milestone E3.10).

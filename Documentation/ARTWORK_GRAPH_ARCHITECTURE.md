@@ -814,7 +814,7 @@ If a proposed feature cannot express its relational needs in the Artwork Graph, 
 - `Documentation/SCENE_UNDERSTANDING_ARCHITECTURE.md` — Authoritative Scene Understanding architecture (Milestone E3.4); creates descriptive analysis entities and relationships.
 - `Documentation/VISUAL_EVIDENCE_MODEL.md` — Authoritative Visual Evidence Model (Milestone E3.5); evidence categories expressed through descriptive graph enrichment.
 - `Documentation/VISUAL_ANALYSIS_ARCHITECTURE.md` — Authoritative Visual Analysis architecture (Milestone E3.6); produces descriptive analysis entities/relationships from structured evidence.
-- `Documentation/ARTISTIC_INTERPRETATION_ARCHITECTURE.md` — Authoritative Artistic Interpretation architecture (Milestone E3.7); adds intent anchors and interpretive relationships.
+- `Documentation/ARTISTIC_INTERPRETATION_ARCHITECTURE.md` — Authoritative Artistic Interpretation architecture (Milestone E3.20); adds intent anchors and interpretive relationships.
 - `Documentation/ARTWORK_PLANNING_ARCHITECTURE.md` — Authoritative Artwork Planning architecture (Milestone E3.8); adds plan anchors, grouping targets, and generation constraints.
 - `Documentation/ARTWORK_AUTHORING_ARCHITECTURE.md` — Authoritative Artwork Authoring architecture (Milestone E3.9); governs progressive structural/geometric graph enrichment under the plan.
 - `Documentation/IMPORT_ARCHITECTURE.md` — Authoritative Import architecture (Milestone E3.11); initialises the Artwork root and source-identity linkage.

@@ -690,7 +690,7 @@ If a proposed feature cannot express its observations in this model, redesign th
 - `Documentation/ARTWORK_QUALITY_MODEL.md` — Shared quality target; evidence supports later quality-capable authorship.
 - `Documentation/SCENE_UNDERSTANDING_ARCHITECTURE.md` — Domain that owns observational evidence; observation catalogue defers to this document for category authority.
 - `Documentation/VISUAL_ANALYSIS_ARCHITECTURE.md` — Authoritative Visual Analysis architecture (Milestone E3.6); populates and validates evidence under Scene Understanding.
-- `Documentation/ARTISTIC_INTERPRETATION_ARCHITECTURE.md` — Authoritative Artistic Interpretation architecture (Milestone E3.7); judges artistic significance of evidence without rewriting it.
+- `Documentation/ARTISTIC_INTERPRETATION_ARCHITECTURE.md` — Authoritative Artistic Interpretation architecture (Milestone E3.20); judges artistic significance of evidence without rewriting it.
 - `Documentation/ARTWORK_PLANNING_ARCHITECTURE.md` — Authoritative Artwork Planning architecture (Milestone E3.8); may use evidence as supporting context without rewriting it.
 - `Documentation/ARTWORK_AUTHORING_ARCHITECTURE.md` — Authoritative Artwork Authoring architecture (Milestone E3.9); may consult evidence as supporting context; must not rewrite it.
 - `Documentation/EXPORT_FORMAT.md` — Publication contract; evidence is not required consumer painting data.

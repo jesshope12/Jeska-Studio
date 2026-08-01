@@ -57,7 +57,7 @@ Governing documents:
 - `Documentation/ARTWORK_QUALITY_MODEL.md`
 - `Documentation/SCENE_UNDERSTANDING_ARCHITECTURE.md`
 - `Documentation/VISUAL_EVIDENCE_MODEL.md`
-- `Documentation/ARTISTIC_INTERPRETATION_ARCHITECTURE.md` — primary consumer of stable structured evidence
+- `Documentation/ARTISTIC_INTERPRETATION_ARCHITECTURE.md` — primary consumer of stable Visual Evidence (Milestone E3.20)
 
 ---
 
@@ -571,7 +571,7 @@ If a proposed change violates these rules, redesign the change — do not weaken
 - `Documentation/ARTWORK_QUALITY_MODEL.md` — Shared quality target; analysis supports later quality-capable authorship.
 - `Documentation/SCENE_UNDERSTANDING_ARCHITECTURE.md` — Observation domain that Visual Analysis serves.
 - `Documentation/VISUAL_EVIDENCE_MODEL.md` — Authoritative catalogue of evidence categories Visual Analysis populates.
-- `Documentation/ARTISTIC_INTERPRETATION_ARCHITECTURE.md` — Authoritative Artistic Interpretation architecture (Milestone E3.7); consumes stable evidence as interpretive input.
+- `Documentation/ARTISTIC_INTERPRETATION_ARCHITECTURE.md` — Authoritative Artistic Interpretation architecture (Milestone E3.20); consumes stable Visual Evidence as interpretive input.
 - `Documentation/ARTWORK_PLANNING_ARCHITECTURE.md` — Authoritative Artwork Planning architecture (Milestone E3.8); may consult structured evidence as supporting context.
 - `Documentation/ARTWORK_AUTHORING_ARCHITECTURE.md` — Authoritative Artwork Authoring architecture (Milestone E3.9); consumes planned authorship path; must not become a second analysis authority.
 - `Documentation/EXPORT_FORMAT.md` — Publication contract; structured evidence is not consumer painting authority by default.

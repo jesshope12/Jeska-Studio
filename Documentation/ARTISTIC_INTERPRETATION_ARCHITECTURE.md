@@ -1,6 +1,6 @@
 # Generation Engine 3 – Artistic Interpretation Architecture
 
-**Milestone:** E3.7  
+**Milestone:** E3.20  
 **Version:** 1.0.0  
 **Status:** Authoritative Architecture — Artistic Interpretation  
 **Last updated:** 2026-08-01
@@ -12,16 +12,16 @@
 1. [Purpose](#purpose)
 2. [Definition](#definition)
 3. [Why Artistic Interpretation Exists](#why-artistic-interpretation-exists)
-4. [Guiding Principles](#guiding-principles)
-5. [Place in the Generation Pipeline](#place-in-the-generation-pipeline)
+4. [Design Principles](#design-principles)
+5. [Place in the Architecture](#place-in-the-architecture)
 6. [Responsibilities](#responsibilities)
 7. [Non-Responsibilities](#non-responsibilities)
 8. [Relationship to Existing Architecture](#relationship-to-existing-architecture)
-9. [Inputs and Outputs](#inputs-and-outputs)
-10. [Artistic Findings](#artistic-findings)
-11. [Determinism](#determinism)
+9. [Inputs](#inputs)
+10. [Outputs](#outputs)
+11. [Ownership](#ownership)
 12. [Lifecycle](#lifecycle)
-13. [Ownership](#ownership)
+13. [Determinism](#determinism)
 14. [Guarantees](#guarantees)
 15. [Extension Philosophy](#extension-philosophy)
 16. [Non-Goals for This Document](#non-goals-for-this-document)
@@ -34,22 +34,31 @@
 
 This document is the authoritative architectural definition of **Artistic Interpretation** for Generation Engine 3.
 
-It defines how the engine moves from trustworthy visual evidence into deterministic artistic understanding.
+It defines how the engine transforms objective Visual Evidence into deterministic Artistic Intent.
+
+Artistic Interpretation is the **first creative domain**.
+
+Everything before this domain is objective observation.  
+Everything after this domain builds upon its decisions.
 
 Artistic Interpretation answers:
 
-> What matters artistically?
+> What artistic meaning should be derived from the evidence?
 
-It is **not** responsible for deciding how the artwork will be generated.
+It does **not** answer:
 
-That belongs to Artwork Planning.
+- How regions are created
+- How geometry is refined
+- How colours are assigned
+- How labels are placed
+- How artwork is exported
 
 This is an architecture specification. It does **not** prescribe:
 
 - Swift types, classes, or protocols
 - Algorithms, heuristics, or scoring formulas
 - AI models or learning systems
-- Concrete encodings for findings
+- Concrete encodings for findings or intent
 
 Those belong to later implementation milestones.
 
@@ -58,20 +67,19 @@ Governing documents:
 - `Documentation/DESIGN_PRINCIPLE_GENERATION_ENGINE_3.md`
 - `Documentation/GENERATION_ENGINE_3_ARCHITECTURE.md`
 - `Documentation/CANONICAL_ARTWORK_MODEL.md`
-- `Documentation/ARTWORK_GRAPH_ARCHITECTURE.md`
-- `Documentation/ARTWORK_QUALITY_MODEL.md`
-- `Documentation/SCENE_UNDERSTANDING_ARCHITECTURE.md`
-- `Documentation/VISUAL_EVIDENCE_MODEL.md`
 - `Documentation/VISUAL_ANALYSIS_ARCHITECTURE.md`
-- `Documentation/ARTWORK_PLANNING_ARCHITECTURE.md` — domain that realises Artistic Findings as an executable generation blueprint
+- `Documentation/VISUAL_EVIDENCE_MODEL.md`
+- `Documentation/ARTWORK_PLANNING_ARCHITECTURE.md` — domain that realises Artistic Intent as an executable generation blueprint
+- `Documentation/ARTWORK_AUTHORING_ARCHITECTURE.md` — domain that must preserve Artistic Intent while executing the plan
+- `Documentation/ARTWORK_QUALITY_MODEL.md` — fidelity-to-intent and preservation posture depend on this domain’s outputs
 
 ---
 
 ## Definition
 
-**Artistic Interpretation** is the Generation Engine 3 domain that transforms structured visual evidence into deterministic artistic understanding — recorded as Artistic Findings and durable Artistic Intent in the Canonical Artwork Model.
+**Artistic Interpretation** is the Generation Engine 3 domain that determines what matters artistically based entirely on trustworthy Visual Evidence, and records that understanding as Artistic Findings and durable Artistic Intent in the Canonical Artwork Model.
 
-It behaves like an experienced paint-by-number artist studying a reference and deciding which elements deserve emphasis, which details are essential, and which visual material may later be calmed or released — without yet drafting the page plan or drawing the regions.
+It behaves like an experienced paint-by-number artist studying structured evidence of a reference and deciding which elements deserve emphasis, which details are essential, and which visual material may later be calmed or released — without yet drafting the page plan or drawing the regions.
 
 ### Separation of concerns
 
@@ -79,11 +87,24 @@ It behaves like an experienced paint-by-number artist studying a reference and d
 |---------|----------|-------|
 | Observation | What is present? | Scene Understanding |
 | Structured evidence | What can we confidently observe? | Visual Analysis → Visual Evidence Model |
-| Artistic interpretation | What matters artistically? | **Artistic Interpretation** |
+| Artistic interpretation | What artistic meaning should be derived from the evidence? | **Artistic Interpretation** |
 | Artwork planning | How should this artwork be generated as a paint-by-number design? | Artwork Planning |
+| Artwork authoring | How is the plan executed into authored artwork? | Artwork Authoring |
 | Region / geometry authorship | What paintable units realise the plan? | Region Construction / Geometry Refinement |
 
 Interpretation is where “artist first” becomes architectural, not aspirational.
+
+### Objective before creative
+
+| Layer | Nature | Domain family |
+|-------|--------|---------------|
+| Import | Objective admission | Pre-creative |
+| Scene Understanding | Objective observation | Pre-creative |
+| Visual Analysis / Visual Evidence | Objective structured evidence | Pre-creative |
+| **Artistic Interpretation** | **First creative judgement** | **Creative** |
+| Artwork Planning and beyond | Creative realisation and authorship | Post-interpretation |
+
+Artistic Interpretation must not re-enter observation. It judges evidence; it does not recreate it.
 
 ---
 
@@ -96,33 +117,34 @@ If Generation Engine 3 jumps from evidence to regions or plans, it collapses int
 | Every observed mass is treated as equally important | No hierarchy; cluttered or barren pages |
 | Evidence becomes an automatic segmentation mandate | Over-segmentation and hostile micro-regions |
 | Simplification happens without artistic rationale | Detail lost for convenience rather than intent |
-| Planning invents meaning from pixels | Competing private “intent” across domains |
+| Planning invents meaning from pixels or private taste | Competing authorship purposes across domains |
 | Quality cannot judge fidelity-to-intent | No durable intent exists to be faithful to |
 
 Artistic Interpretation exists so later domains inherit explicit artistic understanding — not raw evidence alone, and not silent algorithmic taste.
 
 ---
 
-## Guiding Principles
+## Design Principles
 
 Artistic Interpretation should:
 
 | Principle | Meaning |
 |-----------|---------|
-| Remain deterministic | Same evidence and configuration produce the same Artistic Findings / Intent |
+| Evidence before opinion | Every interpretive claim must be grounded in current Visual Evidence; unsupported invention is forbidden |
+| Deterministic artistic reasoning | Same Visual Evidence and configuration produce the same Artistic Findings / Intent |
+| Explainable artistic decisions | Findings and intent are explicit, reviewable, and auditable — not hidden taste inside a later stage |
+| Preserve artistic coherence | Interpretive outcomes form one coherent artistic reading for the run |
+| Interpretation precedes planning | Artistic meaning is decided before generation blueprints, budgets, or palette strategy |
+| One interpretation per Generation Run | One current Artistic Intent authority; no sanctioned competing interpretive side channels |
+| Fail closed | Incomplete, incoherent, or insufficiently grounded interpretation must not pretend to be ready for planning |
+| Ownership before convenience | Interpretation writes only what it owns; later domains may not invent private intent to bypass it |
 | Think like an experienced paint-by-number artist | Prefer painter-facing artistic significance over pixel completeness |
-| Preserve artistic intent | Make emphasis, preservation, and releasable material explicit and durable |
-| Separate interpretation from planning | Decide what matters; do not author the generation plan |
-| Never generate geometry | No regions, boundaries, or paintable shapes |
-| Never replace observational evidence | Build on evidence; do not rewrite Visual Evidence as a shortcut |
-| Produce reusable artistic understanding | One shared intent/findings body for Planning and later domains |
+| Never replace observational evidence | Build on Visual Evidence; do not rewrite it as a shortcut |
 | Remain independent from the Painting Engine | Interpretation is generation authorship only |
-| Optimise for painter experience | Significance serves enjoyable, fair, beautiful paint-by-number outcomes |
-| Fail clearly | Incomplete or incoherent interpretation must not pretend to be ready for planning |
 
 ---
 
-## Place in the Generation Pipeline
+## Place in the Architecture
 
 ```
 Import
@@ -130,11 +152,11 @@ Import
 Scene Understanding
     └── Visual Analysis → Visual Evidence
     ↓
-Artistic Interpretation   ← this domain
+Artistic Interpretation   ← this domain (first creative domain)
     ↓
 Artwork Planning
     ↓
-Region Construction
+Artwork Authoring
     …
 ```
 
@@ -142,8 +164,9 @@ Region Construction
 
 | Position | Meaning |
 |----------|---------|
-| After Scene Understanding / Visual Analysis | Requires current structured visual evidence and observational integrity sufficient to interpret |
-| Before Artwork Planning | Supplies stable artistic understanding that planning must respect |
+| After Visual Analysis | Requires current Visual Evidence sufficient to interpret |
+| Before Artwork Planning | Supplies stable Artistic Intent that planning must respect |
+| Before Artwork Authoring | Constrains lawful authorship without authoring structure |
 | Before Region Construction | Constrains lawful construction without constructing regions |
 | Before Geometry Refinement | Intent remains a constraint on lawful geometric change |
 | Before Quality Validation | Provides the fidelity-to-intent standard later judgement uses |
@@ -159,31 +182,37 @@ Artistic Interpretation owns **artistic significance**.
 ### Core responsibilities
 
 1. **Determine artistic significance**  
-   Judge which observed elements matter for a paint-by-number reading of the source.
+   Judge which evidenced elements matter for a paint-by-number reading of the source.
 
-2. **Identify visually important subjects**  
-   Recognise subject matter and focal material that deserve emphasis or protection.
+2. **Determine preservation priority**  
+   Decide what must be protected against later convenience-driven loss.
 
-3. **Recognise meaningful structures**  
+3. **Determine simplification priority**  
+   Decide where observed complexity may later be calmed or released — as interpretive priority, not executed change.
+
+4. **Determine structural hierarchy**  
    Distinguish structures that carry artistic identity from incidental fragmentation.
 
-4. **Distinguish essential and non-essential detail**  
+5. **Determine detail hierarchy**  
    Separate detail that should survive authorship from detail that may later be calmed or released.
 
-5. **Understand composition**  
-   Form an artistic reading of hierarchy, balance of attention, and compositional posture.
+6. **Produce coherent Artistic Intent**  
+   Consolidate findings into one durable interpretive truth for the run.
 
-6. **Preserve artistic intent as durable model meaning**  
-   Write Artistic Intent / Artistic Findings that later domains can trust and audit.
+7. **Preserve evidence provenance**  
+   Keep Artistic Findings and Intent traceable to the Visual Evidence and Source Identity that grounded them.
 
-7. **Produce deterministic artistic findings**  
-   Emit explicit, reviewable interpretive outcomes — not hidden taste inside a later stage.
+8. **Produce deterministic interpretation**  
+   Emit explicit, reviewable interpretive outcomes for the same evidence and configuration.
 
-8. **Enrich interpretive graph meaning**  
-   Attach intent anchors and interpretive relationships to the Artwork Graph without creating authored regions.
+9. **Record interpretation confidence**  
+   Express how strongly the interpretive reading is supported by the available evidence.
 
-9. **Constrain later lawful change**  
-   Provide intent that Planning, Construction, Refinement, and Validation must respect.
+10. **Enrich interpretive graph meaning**  
+    Attach intent anchors and interpretive relationships to the Artwork Graph without creating authored regions.
+
+11. **Constrain later lawful change**  
+    Provide intent that Planning, Authoring, Construction, Refinement, and Validation must respect.
 
 ### Responsibility boundary in one sentence
 
@@ -197,42 +226,51 @@ Artistic Interpretation must **never**:
 
 | Prohibited action | Rightful owner |
 |-------------------|----------------|
-| Generate regions | Region Construction |
-| Construct geometry / boundaries | Region Construction / Geometry Refinement |
-| Simplify artwork as an executed rewrite of structure | Artwork Planning guidance + later owning domains that lawfully change structure |
-| Merge regions | Region Construction / Geometry Refinement |
-| Optimise paintability of authored regions | Paintability Evaluation / Geometry Refinement |
-| Assign colours / commit palette | Artwork Planning / Region Construction |
+| Create regions | Region Construction |
+| Refine geometry / boundaries | Region Construction / Geometry Refinement |
+| Merge colours | Artwork Planning / Region Construction |
+| Generate palettes | Artwork Planning / Region Construction |
+| Assign paint numbers | Label Planning / palette realisation rules |
 | Place labels | Label Planning |
-| Create an artwork plan (budgets, difficulty posture, palette strategy, region-budget contracts) | Artwork Planning |
-| Rewrite visual evidence | Scene Understanding / Visual Analysis |
+| Optimise paintability | Paintability Evaluation / Geometry Refinement |
+| Validate finished artwork quality | Quality Validation |
+| Publish artwork / write export packages | Publication & Export |
+| Create an Artwork Plan (budgets, difficulty posture, palette strategy, region-budget contracts) | Artwork Planning |
+| Rewrite Visual Evidence | Scene Understanding / Visual Analysis |
+| Re-observe raw source imagery | Scene Understanding / Visual Analysis |
+| Consume Observations as primary input | Scene Understanding owns observations; Interpretation judges Visual Evidence only |
 | Re-admit source material | Import |
-| Judge final publication quality | Quality Validation |
-| Write export packages | Export |
 | Compensate inside the Painting Engine | Nobody — fix generation instead |
 
 ### Clarifying “simplification”
 
-Artistic Interpretation may record **simplification opportunities** and **de-emphasis priorities** as Artistic Findings.
+Artistic Interpretation may record **Simplification Intent** and related Artistic Findings.
 
-It must not execute simplification by mutating regions, geometry, or evidence.
+It must not execute simplification by mutating regions, geometry, palettes, or evidence.
 
-Executing structural change remains owned by later domains under plan and intent constraints.
+Executing structural or colour change remains owned by later domains under plan and intent constraints.
 
 ---
 
 ## Relationship to Existing Architecture
 
-### Scene Understanding / Visual Analysis / Visual Evidence Model
+### Visual Evidence Model / Visual Analysis
 
 | Layer | Role relative to interpretation |
 |-------|----------------------------------|
-| Scene Understanding | Provides the observation domain and current understanding facet |
-| Visual Analysis | Produced the structured evidence body |
 | Visual Evidence Model | Vocabulary of observational facts interpretation judges |
-| Artistic Interpretation | Judges artistic significance of that evidence |
+| Visual Analysis | Produced the structured evidence body |
+| Artistic Interpretation | Derives artistic meaning from that evidence |
 
-Interpretation **reads** evidence. It does not become a second observational authority.
+Interpretation **reads** Visual Evidence.  
+It does not become a second observational authority.
+
+### Scene Understanding
+
+Scene Understanding owns observation and the facet that stores structured evidence.
+
+Artistic Interpretation consumes the **Visual Evidence** produced for that understanding.  
+It does not consume Observations, re-analyse the admitted source, or act as a parallel observation domain.
 
 ### Canonical Artwork Model
 
@@ -242,10 +280,34 @@ Artistic Findings are the structured interpretive content that constitute and ex
 
 | Model interaction | Rule |
 |-------------------|------|
-| Reads | Source Identity (for provenance), Scene Understanding / Visual Evidence |
-| Writes | Artistic Intent facet, including Artistic Findings |
+| Reads | Visual Evidence (via the Scene Understanding evidence body); Source Identity for provenance; authoring configuration for interpretive posture |
+| Writes | Artistic Intent facet, including Artistic Findings and Interpretation Confidence |
 | Enriches | Interpretive Artwork Graph anchors and relationships |
 | Must never modify | Visual Evidence, Source Identity, Artwork Plan, Palette Design, Region Design, Geometry, Paintability Findings, Label Plan, Quality Record, Publication Readiness |
+
+### Artwork Planning
+
+| Relationship | Meaning |
+|--------------|---------|
+| Artistic Interpretation | Determines what matters artistically |
+| Artwork Planning | Determines what will be created from that understanding |
+
+Planning **reads** Artistic Findings / Intent.  
+It must not replace Interpretation or invent a private competing intent.
+
+### Artwork Authoring
+
+Artwork Authoring executes the Artwork Plan while remaining faithful to Artistic Intent.
+
+Authoring must not reinterpret meaning as a local convenience escape.
+
+### Artwork Quality Model
+
+Artistic Interpretation shapes later quality by defining fidelity-to-intent and detail-preservation posture.
+
+It does not write the Quality Record or Publication Readiness.
+
+Quality Validation later asks whether authored results remain faithful to this interpretive understanding.
 
 ### Artwork Graph
 
@@ -257,140 +319,224 @@ Artistic Interpretation adds:
 
 It does **not** create structural region/boundary/label graph hearts.
 
-### Artwork Quality Model
-
-Artistic Interpretation shapes later quality by defining fidelity-to-intent and detail-preservation posture.
-
-It does not write the Quality Record or Publication Readiness.
-
-Quality Validation later asks whether authored results remain faithful to this interpretive understanding.
-
 ---
 
-## Inputs and Outputs
+## Inputs
 
-### Reads
+### Accepted inputs
+
+Artistic Interpretation accepts only trustworthy Visual Evidence as its observational foundation:
+
+| Input | Meaning |
+|-------|---------|
+| Structural Visual Evidence | Observed organisation of forms, masses, separations, and structural relationships |
+| Colour Visual Evidence | Observed colour organisation, continuity, and relationships — not palette commitment |
+| Spatial Visual Evidence | Observed spatial arrangement, orientation, density, and neighbourhood cues |
+| Cross-domain Visual Evidence | Integrity / correlation evidence across domains that supports or qualifies interpretation |
+
+Supporting non-observational inputs required for lawful, deterministic runs:
 
 | Input | Source | Purpose |
 |-------|--------|---------|
-| Structured visual evidence | Scene Understanding facet / Visual Evidence Model content | Observational foundation |
-| Observational integrity | Visual Analysis / integrity evidence | Whether interpretation may lawfully proceed |
-| Descriptive analysis graph meaning | Artwork Graph | Addressable evidence entities to judge |
-| Authoring configuration (conceptual) | Run configuration | Deterministic interpretation posture (style/collection/difficulty bias) — not a finished artwork plan |
 | Source Identity | Import | Provenance linkage |
+| Authoring configuration (conceptual) | Run configuration | Deterministic interpretation posture — not a finished artwork plan |
 
-Artistic Interpretation must not proceed as if successful when observational integrity says evidence is insufficient — unless an explicit, reviewable degraded-interpretation policy is part of configuration and still deterministic.
+### Forbidden inputs
 
-### Creates
+Artistic Interpretation must **not** consume:
+
+| Forbidden input | Reason |
+|-----------------|--------|
+| Raw source imagery | Observation is complete; re-pixel analysis would recreate Scene Understanding / Visual Analysis |
+| Observations | Observations are pre-evidence Scene Understanding records; Interpretation judges Visual Evidence only |
+| Scene Understanding observation internals | Interpretation is not a second observation pass |
+| Region models | Regions do not exist yet and would invert the pipeline |
+| Geometry | Geometry authorship is later |
+| Artwork Plan | Planning consumes Interpretation; Interpretation must not require a plan |
+| Palette Design / paint numbers / labels | Later authorship artefacts |
+| Paintability Findings / Quality Record | Later evaluative artefacts |
+
+Artistic Interpretation must not proceed as if successful when Cross-domain / integrity Visual Evidence says the evidence body is insufficient — unless an explicit, reviewable degraded-interpretation policy is part of configuration and still deterministic.
+
+---
+
+## Outputs
+
+Artistic Interpretation produces architectural concepts — not algorithms, scores, or implementation types.
+
+### Primary outputs
+
+#### Artistic Findings
+
+Structured interpretive outcomes that make artistic understanding explicit, auditable, and reusable.
+
+Findings explain significance, hierarchy, preservation, simplification opportunity, and related artistic judgements grounded in Visual Evidence.
+
+#### Artistic Intent
+
+The durable Canonical Artwork Model facet that carries the run’s interpretive truth.
+
+Artistic Findings populate and explain Artistic Intent. There is one interpretive authority for the run. Findings do not exist as a competing side channel beside Intent.
+
+#### Preservation Intent
+
+Interpretive posture describing what must be protected against later convenience-driven loss.
+
+Preservation Intent is meaning, not geometry. Later domains realise protection under ownership rules; Interpretation does not lock shapes.
+
+#### Simplification Intent
+
+Interpretive posture describing where observed complexity may later be calmed, merged, or released.
+
+Simplification Intent records opportunity and priority. It does not execute merges, splits, colour reduction, or region mutation.
+
+#### Detail Intent
+
+Interpretive posture distinguishing essential detail from releasable detail for paint-by-number authorship.
+
+Detail Intent guides later planning and construction trade-offs without becoming a pixel-retention mandate.
+
+#### Structural Importance
+
+Interpretive hierarchy among evidenced structures — which forms carry identity, silhouette, or recognisable organisation that authorship should respect.
+
+Structural Importance is artistic judgement about evidence, not a Region Model.
+
+#### Artistic Confidence
+
+Interpretive confidence in the artistic reading given the available Visual Evidence.
+
+Artistic Confidence / Interpretation Confidence makes uncertainty explicit so Planning does not inherit false certainty.
+
+### What these outputs are not
+
+| Outputs are not… | Because… |
+|------------------|----------|
+| An Artwork Plan | Budgets, difficulty contracts, and palette strategy belong to Planning |
+| Final regions or boundaries | Geometry authorship is later |
+| Merge/split executions | Structural mutation is later |
+| Palette assignments or paint numbers | Colour commitment and labelling are later |
+| Paintability scores of authored regions | Those require constructed geometry |
+| Replacement Visual Evidence | Evidence remains observational truth |
+| Permission to skip Planning | Interpretation never replaces planning |
+
+### Output destination
 
 | Output | Destination | Purpose |
 |--------|-------------|---------|
 | Artistic Findings | Artistic Intent facet | Structured artistic understanding |
 | Artistic Intent | Canonical Artwork Model | Durable authorship purpose for the run |
+| Preservation / Simplification / Detail Intent | Within Artistic Intent / Findings | Explicit interpretive posture for later domains |
+| Structural Importance | Within Artistic Intent / Findings | Explicit hierarchy for later domains |
+| Artistic Confidence | Within Artistic Intent / Findings | Trust and sufficiency signalling for planning readiness |
 | Intent anchors / interpretive relationships | Artwork Graph | Relational expression of what matters artistically |
-
-### Enriches
-
-- Interpretive links from observational analysis entities to intent anchors
-- Composition and hierarchy readings as durable meaning
-- Preservation / emphasis / releasable-detail posture
-
-### Validates
-
-- Local coherence of Artistic Findings / Intent
-- That findings remain grounded in current evidence rather than inventing unseen subjects
-- That interpretation is complete enough for Artwork Planning to begin
-- Deterministic closure of the interpretation pass
-
-### Deliberately does not modify
-
-| Forbidden write target | Reason |
-|------------------------|--------|
-| Visual Evidence / Scene Understanding observational content | Owned by Scene Understanding / Visual Analysis |
-| Source Identity | Owned by Import |
-| Artwork Plan / Palette Design | Owned by Artwork Planning / realisation rules |
-| Region Design / Geometry | Owned by construction/refinement |
-| Paintability Findings | Owned by Paintability Evaluation |
-| Label Plan | Owned by Label Planning |
-| Quality Record / Publication Readiness | Owned by Quality Validation / export gate |
-| Published package contents | Owned by Export |
 
 ---
 
-## Artistic Findings
+## Ownership
 
-**Artistic Findings** are the structured interpretive outcomes of Artistic Interpretation.
+### What Artistic Interpretation owns
 
-They are architectural concepts — not algorithms, scores, or implementation types.
+- Artistic Findings
+- Artistic Intent (the Artistic Intent facet of the Canonical Artwork Model)
+- Interpretation Confidence / Artistic Confidence as interpretive truth
+- Intent anchors and interpretive relationships it creates in the Artwork Graph
+- Deterministic interpretive behaviour for the same Visual Evidence and configuration
+- Local coherence validation of its interpretive outputs
 
-Findings make artistic understanding explicit, auditable, and reusable. Together they populate and explain the Artistic Intent facet.
+### What it contributes
 
-### Finding categories (conceptual)
+- Artist-first meaning for the run
+- Explicit emphasis, preservation, hierarchy, and releasable-detail posture
+- A stable input contract for Artwork Planning
+- Constraints that protect fidelity-to-intent during later refinement and validation
+- Explainable artistic rationale for Studio audit and future regression
 
-#### Subject importance
+### What it deliberately does not own
 
-Which subjects or subject-like masses matter most to the artistic reading of the source.
+| Concern | Owner |
+|---------|-------|
+| Source admission | Import |
+| Observations | Scene Understanding |
+| Visual Evidence creation | Scene Understanding / Visual Analysis |
+| Evidence category definitions | Visual Evidence Model |
+| Region Model | Region Model / Region Construction |
+| Geometry | Region Construction / Geometry Refinement |
+| Palette | Artwork Planning / Region Construction |
+| Paintability | Paintability Evaluation |
+| Quality Validation | Quality Validation |
+| Annotation / Label Plan | Annotation & Label Planning |
+| Publication | Publication & Export |
+| Artwork Plan | Artwork Planning |
+| Painting behaviour | Painting Engine / Jeska app |
 
-#### Structural significance
+---
 
-Which structures carry identity, silhouette, or recognisable form that authorship should respect.
+## Lifecycle
 
-#### Detail importance
+### Architectural lifecycle
 
-Which details are essential to recognisability or character, and which are non-essential for paint-by-number authorship.
+```
+Visual Evidence
+        │
+        ▼
+Artistic Interpretation
+        │
+        ▼
+Artistic Findings
+        │
+        ▼
+Artistic Intent
+        │
+        ▼
+Artwork Planning
+```
 
-#### Visual hierarchy
+### Lifecycle ownership
 
-How attention should be ordered among observed parts for a calm, readable painting page.
+| Stage | Artistic Interpretation state | Owner of stage meaning |
+|-------|------------------------------|------------------------|
+| Understood | Eligible once Visual Evidence is current and integrity allows interpretation | Scene Understanding / Visual Analysis supply evidence |
+| Interpreted | Artistic Findings written; Artistic Intent current; Interpretation Confidence recorded | **Artistic Interpretation** |
+| Planned and beyond | Intent remains durable constraint and fidelity standard | Artwork Planning and later domains consume Intent; they do not own it |
 
-#### Focal areas
+### Persistence
 
-Where the artwork’s artistic focus should live.
+Artistic Findings / Intent persist throughout the remainder of the authoring run:
 
-#### Simplification opportunities
+```
+Visual Evidence (durable observational truth)
+    + Artistic Intent / Findings (durable interpretive truth)
+        → Artwork Plan
+            → Authored Regions / Geometry / Labels / Quality / Publication
+```
 
-Where observed complexity may later be calmed, merged, or released **as a planning/construction decision** — recorded as interpretive opportunity, not executed change.
+Later domains **build upon** intent. They do not erase it for local convenience.
 
-#### Preservation priorities
+### Stability for Artwork Planning
 
-What must be protected against later convenience-driven loss.
+Artistic Interpretation completes when:
 
-#### Composition observations
+1. Artistic Findings are written
+2. Artistic Intent is current in the Canonical Artwork Model
+3. Preservation, Simplification, Detail, Structural Importance, and Artistic Confidence posture are expressed within that intent
+4. Interpretive graph anchors/relationships express that intent
+5. Local interpretation coherence is validated
+6. Planning may treat intent as a stable input
 
-Artistic reading of balance, grouping of attention, calm fields vs active areas, and compositional posture suitable for paint-by-number design.
+Artwork Planning must not require Interpretation to keep mutating intent during planning, except via an intentional re-interpretation pass.
 
-#### Emphasis and de-emphasis posture
+### Re-interpretation
 
-What should be strengthened in the painter’s experience, and what should recede.
+Intentional re-interpretation:
 
-#### Fidelity posture
+- Produces new current Artistic Findings / Intent
+- Invalidates dependent facets (plan, regions, geometry, labels, quality, readiness) under Canonical Artwork Model rules
+- Does not rewrite Visual Evidence unless observation / analysis is also intentionally re-run
 
-How strictly later authorship should remain tied to source appearance versus artistic readability — still as intent, not as a geometry algorithm.
+### Invalidation from upstream
 
-#### Mood / readability posture
-
-Interpretive posture toward calmness, clarity, and painter-facing readability appropriate to the configured authoring goals.
-
-### What Artistic Findings are not
-
-| Findings are not… | Because… |
-|-------------------|----------|
-| An artwork plan | Budgets, difficulty contracts, and palette strategy belong to Planning |
-| Final regions or boundaries | Geometry authorship is later |
-| Merge/split executions | Structural mutation is later |
-| Palette assignments | Colour commitment is later |
-| Paintability scores of authored regions | Those require constructed geometry |
-| Replacement visual evidence | Evidence remains observational truth |
-| Permission to skip Planning | Interpretation never replaces planning |
-
-### Findings ↔ Intent
-
-| Concept | Role |
-|---------|------|
-| Artistic Findings | Structured explanations of artistic significance |
-| Artistic Intent | Durable facet that carries those findings as the run’s interpretive truth |
-
-There is one interpretive authority for the run. Findings do not exist as a competing side channel beside Intent.
+If Scene Understanding / Visual Analysis is intentionally re-run, prior Artistic Intent becomes invalidated until Artistic Interpretation runs again against the new Visual Evidence.
 
 ---
 
@@ -402,8 +548,8 @@ Artistic Interpretation must be deterministic.
 
 The same:
 
-- current visual evidence body
-- source identity linkage
+- current Visual Evidence body
+- Source Identity linkage
 - authoring / interpretation configuration
 
 must always produce the same Artistic Findings and Artistic Intent.
@@ -417,6 +563,7 @@ must always produce the same Artistic Findings and Artistic Intent.
 | Hidden per-run subjective variation | Breaks audit and regression |
 | Non-reviewable “model creativity” without fixed configuration identity | Intent cannot be replayed |
 | Silent re-interpretation mid-pipeline | Downstream domains lose a stable contract |
+| Re-deriving intent from raw pixels | Bypasses Visual Evidence authority |
 
 ### Determinism and “artist-like” judgement
 
@@ -428,7 +575,7 @@ Human Studio overrides are lawful only when written through this domain’s owne
 
 ### Determinism under configuration
 
-Different difficulty, collection, or style postures may yield different findings for the same evidence.
+Different difficulty, collection, style, abstraction, or genre postures may yield different findings for the same evidence.
 
 That is still deterministic if posture is part of the run configuration identity.
 
@@ -436,133 +583,46 @@ Architecture must not vary; posture may.
 
 ---
 
-## Lifecycle
-
-### Lifecycle position
-
-| Stage | Artistic Interpretation state |
-|-------|-------------------------------|
-| Admitted / Understood | Eligible once evidence is current and integrity allows interpretation |
-| Interpreted | Artistic Intent / Findings current |
-| Planned and beyond | Intent remains durable constraint and fidelity standard |
-
-### Persistence
-
-Artistic Findings / Intent persist throughout the remainder of the authoring run:
-
-```
-Visual Evidence (durable observational truth)
-    + Artistic Intent / Findings (durable interpretive truth)
-        → Artwork Plan
-            → Regions / Geometry / Labels / Quality / Publication
-```
-
-Later domains **build upon** intent. They do not erase it for local convenience.
-
-### Stability for Artwork Planning
-
-Artistic Interpretation completes when:
-
-1. Artistic Findings are written
-2. Artistic Intent is current in the Canonical Artwork Model
-3. Interpretive graph anchors/relationships express that intent
-4. Local interpretation coherence is validated
-5. Planning may treat intent as a stable input
-
-Artwork Planning must not require Interpretation to keep mutating intent during planning, except via an intentional re-interpretation pass.
-
-### Re-interpretation
-
-Intentional re-interpretation:
-
-- Produces new current Artistic Findings / Intent
-- Invalidates dependent facets (plan, regions, geometry, labels, quality, readiness) under Canonical Artwork Model rules
-- Does not rewrite Visual Evidence unless observation is also intentionally re-run
-
-### Invalidation from upstream
-
-If Scene Understanding / Visual Analysis is intentionally re-run, prior Artistic Intent becomes invalidated until Artistic Interpretation runs again against the new evidence.
-
----
-
-## Ownership
-
-### What Artistic Interpretation owns
-
-- The Artistic Intent facet of the Canonical Artwork Model
-- Artistic Findings that constitute/explain that intent
-- Intent anchors and interpretive relationships it creates in the Artwork Graph
-- Deterministic interpretive behaviour for the same evidence and configuration
-- Local coherence validation of its interpretive outputs
-
-### What it contributes
-
-- Artist-first meaning for the run
-- Explicit emphasis, preservation, hierarchy, and releasable-detail posture
-- A stable input contract for Artwork Planning
-- Constraints that protect fidelity-to-intent during later refinement and validation
-- Explainable artistic rationale for Studio audit and future regression
-
-### What it guarantees
-
-See [Guarantees](#guarantees).
-
-### What it deliberately does not own
-
-| Concern | Owner |
-|---------|-------|
-| Source admission | Import |
-| Visual evidence creation | Scene Understanding / Visual Analysis |
-| Evidence category definitions | Visual Evidence Model |
-| Artwork plan / palette strategy / region budgets | Artwork Planning |
-| Region construction and topology | Region Construction |
-| Geometry refinement | Geometry Refinement |
-| Paintability evaluation | Paintability Evaluation |
-| Label placement | Label Planning |
-| Final quality assessment / readiness | Quality Validation |
-| Package publication | Export |
-| Painting behaviour | Painting Engine / Jeska app |
-
----
-
 ## Guarantees
 
 Artistic Interpretation guarantees:
 
-1. **Determinism** — Same evidence and configuration produce the same Artistic Findings / Intent.
-2. **Explicit intent** — Artistic understanding is durable and reviewable in the Canonical Artwork Model.
-3. **Evidence grounding** — Findings are judgements about current visual evidence, not a silent second observation store.
-4. **Non-execution** — Interpretation does not generate regions, geometry, palettes, labels, or plans.
+1. **Determinism** — Same Visual Evidence and configuration produce the same Artistic Findings / Intent.
+2. **Evidence grounding** — Findings are judgements about current Visual Evidence, not a silent second observation store.
+3. **Explicit intent** — Artistic understanding is durable and reviewable in the Canonical Artwork Model.
+4. **Non-execution** — Interpretation does not create regions, refine geometry, merge colours, generate palettes, assign paint numbers, place labels, optimise paintability, validate quality, or publish artwork.
 5. **Artist-first posture** — Outcomes optimise for painter-facing artistic significance, not pixel reproduction.
 6. **Planning readiness signalling** — Incomplete/incoherent interpretation does not pretend to be a stable planning input.
-7. **Downstream constraint value** — Current intent remains the lawful constraint for planning, construction, refinement, and fidelity judgement.
+7. **Downstream constraint value** — Current intent remains the lawful constraint for planning, authoring, refinement, and fidelity judgement.
 8. **No evidence destruction** — Interpretation never replaces or silently rewrites Visual Evidence.
-9. **Painting Engine independence** — No dependency on runtime painting compensation.
+9. **One interpretive authority** — One current Artistic Intent per Generation Run.
+10. **Painting Engine independence** — No dependency on runtime painting compensation.
 
 ---
 
 ## Extension Philosophy
 
-Future interpretation techniques will evolve.
+Future interpretation capabilities will evolve.
 
-The architecture must allow deeper artistic understanding without changing Artistic Interpretation’s role.
+The architecture must allow deeper artistic understanding without changing Artistic Interpretation’s core responsibilities.
 
 ### Stable role under evolution
 
 No matter how sophisticated interpretation becomes, Artistic Interpretation remains:
 
-> the domain that determines what matters artistically and records that understanding as deterministic Artistic Findings / Intent — without planning or generating the artwork.
+> the first creative domain that determines what artistic meaning should be derived from trustworthy Visual Evidence and records that understanding as deterministic Artistic Findings / Intent — without planning or generating the artwork.
 
 ### Lawful extension patterns
 
 | Extension | How it should land |
 |-----------|--------------------|
+| Artistic styles | Configuration-bound interpretive posture; same domain role and ownership |
+| Abstraction levels | Affect findings/intent deterministically via configuration |
+| Genre-specific interpretation | Deepen finding categories / priorities inside Intent |
+| Difficulty-aware interpretation | Configuration-bound bias over the same evidence body |
+| Collection-wide artistic consistency | Shared posture across runs; still one Intent authority per Generation Run |
 | Richer subject / focal findings | Deepen Artistic Findings categories |
-| Collection or style interpretation postures | Configuration-bound posture; same domain role |
-| Difficulty-oriented interpretive bias | Affects findings deterministically via configuration |
-| Subject-preserving policies (portraits, icons, typography-like shapes) | Findings/priorities inside Intent |
 | Human-in-the-loop intent overrides in Studio | Write through Intent ownership; remain explicit and determinate after apply |
-| Stronger composition readings | Enrich findings; do not emit plans or geometry |
 | Replaceable interpretation strategies | Swap techniques behind stable Intent/Findings contracts |
 
 ### Unlawful extension patterns
@@ -572,13 +632,15 @@ No matter how sophisticated interpretation becomes, Artistic Interpretation rema
 | “Interpretation” that emits regions or boundaries | Steals construction |
 | Interpretation that writes Artwork Plan budgets/palette strategy | Steals planning |
 | Interpretation that rewrites Visual Evidence | Destroys observe/interpret boundary |
+| Interpretation that re-reads raw pixels as authority | Bypasses Visual Evidence |
 | Non-deterministic creative variation as authority | Breaks replay and quality regression |
 | Runtime reinterpretation inside Painting Engine | Violates generation/painting boundary |
 | Side-channel taste used by Export while Intent says otherwise | Creates competing authorship truth |
+| Parallel interpretation pipelines per technique | Fragments one-run interpretive authority |
 
 ### Configuration vs architecture
 
-Interpretation posture may vary by collection, difficulty, or style configuration.
+Interpretation posture may vary by style, abstraction, genre, difficulty, or collection configuration.
 
 Architecture must not vary per technique convenience. New capabilities extend findings/intent under this domain; they do not create parallel interpretation pipelines.
 
@@ -603,20 +665,23 @@ Those belong to later milestones after this architecture is accepted.
 
 ## Architectural Rules
 
-1. **Artistic Interpretation determines what matters artistically — not how the artwork will be generated.**
-2. **Interpretation transforms visual evidence into deterministic Artistic Findings / Intent.**
-3. **Artwork Planning, not Artistic Interpretation, owns generation planning.**
-4. **Artistic Interpretation never generates regions, geometry, palettes, or labels.**
-5. **Artistic Interpretation never replaces observational evidence.**
-6. **Artistic Findings are explicit, durable, and reusable by later domains.**
-7. **The same evidence and configuration always produce the same interpretive outcomes.**
-8. **Intent constrains lawful later change; convenience may not silently discard it.**
-9. **Simplification opportunities may be recorded; structural simplification may not be executed here.**
-10. **Artistic Interpretation remains completely independent from the Painting Engine.**
-11. **Extensions deepen interpretive understanding without changing the domain’s role.**
-12. **If a feature requires planning or geometry authorship, it does not belong in Artistic Interpretation.**
+1. **Artistic Interpretation is the first creative domain — everything before it is objective.**
+2. **Artistic Interpretation determines what artistic meaning should be derived from Visual Evidence — not how the artwork will be generated.**
+3. **Interpretation accepts Structural, Colour, Spatial, and Cross-domain Visual Evidence; it does not consume raw imagery, Observations, Region Models, or Geometry.**
+4. **Artwork Planning, not Artistic Interpretation, owns generation planning.**
+5. **Artwork Authoring, not Artistic Interpretation, owns plan execution.**
+6. **Artistic Interpretation never creates regions, refines geometry, merges colours, generates palettes, assigns paint numbers, places labels, optimises paintability, validates quality, or publishes artwork.**
+7. **Artistic Interpretation never replaces observational evidence.**
+8. **Artistic Findings, Artistic Intent, and Interpretation Confidence are explicit, durable, and reusable by later domains.**
+9. **There is one current Artistic Intent per Generation Run.**
+10. **The same Visual Evidence and configuration always produce the same interpretive outcomes.**
+11. **Intent constrains lawful later change; convenience may not silently discard it.**
+12. **Simplification Intent may be recorded; structural or colour simplification may not be executed here.**
+13. **Artistic Interpretation remains completely independent from the Painting Engine.**
+14. **Extensions deepen interpretive understanding without changing the domain’s core responsibilities.**
+15. **If a feature requires planning, geometry authorship, palette commitment, labelling, quality scoring, or publication, it does not belong in Artistic Interpretation.**
 
-If a proposed change violates these rules, redesign the change — do not collapse interpretation into planning or segmentation.
+If a proposed change violates these rules, redesign the change — do not collapse interpretation into planning, observation, or segmentation.
 
 ---
 
@@ -627,11 +692,12 @@ If a proposed change violates these rules, redesign the change — do not collap
 - `Documentation/CANONICAL_ARTWORK_MODEL.md` — Defines the Artistic Intent facet this domain writes.
 - `Documentation/ARTWORK_GRAPH_ARCHITECTURE.md` — Intent anchors and interpretive relationships.
 - `Documentation/ARTWORK_QUALITY_MODEL.md` — Fidelity-to-intent and detail preservation depend on this domain’s outputs.
-- `Documentation/SCENE_UNDERSTANDING_ARCHITECTURE.md` — Observation domain preceding interpretation.
+- `Documentation/SCENE_UNDERSTANDING_ARCHITECTURE.md` — Observation domain preceding evidence production.
 - `Documentation/VISUAL_EVIDENCE_MODEL.md` — Observational evidence vocabulary interpretation judges.
-- `Documentation/VISUAL_ANALYSIS_ARCHITECTURE.md` — Produces structured evidence consumed by interpretation.
-- `Documentation/ARTWORK_PLANNING_ARCHITECTURE.md` — Authoritative Artwork Planning architecture (Milestone E3.8); consumes Artistic Findings / Intent as the generation blueprint input.
-- `Documentation/ARTWORK_AUTHORING_ARCHITECTURE.md` — Authoritative Artwork Authoring architecture (Milestone E3.9); must preserve Artistic Intent while executing the plan.
+- `Documentation/VISUAL_ANALYSIS_ARCHITECTURE.md` — Produces structured Visual Evidence consumed by interpretation.
+- `Documentation/ARTWORK_PLANNING_ARCHITECTURE.md` — Consumes Artistic Findings / Intent as the generation blueprint input.
+- `Documentation/ARTWORK_AUTHORING_ARCHITECTURE.md` — Must preserve Artistic Intent while executing the plan.
+- `Documentation/GENERATION_ENGINE_3_IMPLEMENTATION_ROADMAP.md` — Implementation sequencing; Artistic Interpretation follows Visual Analysis.
 - `Documentation/EXPORT_FORMAT.md` — Publication contract; intent is generation-internal unless a future format opts in.
 - `Documentation/DESIGN_PRINCIPLE_FREEHAND_FIRST.md` — Painting must not compensate for generation defects.
 - `Documentation/PAINTING_ENGINE_ARCHITECTURE.md` — Consume-only relationship to published artwork.

@@ -662,7 +662,7 @@ If a proposed change violates these rules, redesign the change — do not let ex
 - `Documentation/SCENE_UNDERSTANDING_ARCHITECTURE.md` — Upstream observation; not re-entered as authoring shortcut.
 - `Documentation/VISUAL_EVIDENCE_MODEL.md` — Upstream evidence; supporting context only during authoring.
 - `Documentation/VISUAL_ANALYSIS_ARCHITECTURE.md` — Upstream structured evidence production.
-- `Documentation/ARTISTIC_INTERPRETATION_ARCHITECTURE.md` — Artistic Intent constraints authoring must preserve.
+- `Documentation/ARTISTIC_INTERPRETATION_ARCHITECTURE.md` — Authoritative Artistic Interpretation architecture (Milestone E3.20); Artistic Intent constraints authoring must preserve.
 - `Documentation/ARTWORK_PLANNING_ARCHITECTURE.md` — Artwork Plan that authoring executes.
 - `Documentation/IMPORT_ARCHITECTURE.md` — Authoritative Import architecture (Milestone E3.11); Source Identity provenance authoring must not rewrite or re-admit as a shortcut.
 - `Documentation/REGION_MODEL_ARCHITECTURE.md` — Authoritative Region Model architecture (Milestone E3.12); shared Paintable Region definition authoring subsystems create and enrich.

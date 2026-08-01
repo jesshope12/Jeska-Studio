@@ -1171,7 +1171,7 @@ Those remain outside E3.19.
 - `Documentation/SCENE_UNDERSTANDING_ARCHITECTURE.md` — Phase 6 authority.
 - `Documentation/VISUAL_EVIDENCE_MODEL.md` — Evidence vocabulary for Phases 6–7.
 - `Documentation/VISUAL_ANALYSIS_ARCHITECTURE.md` — Phase 7 authority.
-- `Documentation/ARTISTIC_INTERPRETATION_ARCHITECTURE.md` — Phase 8 authority.
+- `Documentation/ARTISTIC_INTERPRETATION_ARCHITECTURE.md` — Phase 8 authority (Milestone E3.20).
 - `Documentation/ARTWORK_PLANNING_ARCHITECTURE.md` — Phase 9 authority.
 - `Documentation/ARTWORK_AUTHORING_ARCHITECTURE.md` — Phase 10 authority.
 - `Documentation/REGION_CONSTRUCTION_ARCHITECTURE.md` — Phase 11 authority.

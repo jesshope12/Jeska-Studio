@@ -687,7 +687,7 @@ If a proposed change violates these rules, redesign the change — do not collap
 - `Documentation/SCENE_UNDERSTANDING_ARCHITECTURE.md` — Observational domain available as supporting context.
 - `Documentation/VISUAL_EVIDENCE_MODEL.md` — Evidence vocabulary available as supporting context.
 - `Documentation/VISUAL_ANALYSIS_ARCHITECTURE.md` — Produces structured evidence planning may consult.
-- `Documentation/ARTISTIC_INTERPRETATION_ARCHITECTURE.md` — Produces Artistic Findings / Intent that planning realises.
+- `Documentation/ARTISTIC_INTERPRETATION_ARCHITECTURE.md` — Authoritative Artistic Interpretation architecture (Milestone E3.20); produces Artistic Findings / Intent that planning realises.
 - `Documentation/ARTWORK_AUTHORING_ARCHITECTURE.md` — Authoritative Artwork Authoring architecture (Milestone E3.9); executes the Artwork Plan through coordinated authoring subsystems.
 - `Documentation/IMPORT_ARCHITECTURE.md` — Authoritative Import architecture (Milestone E3.11); establishes Generation Run identity/provenance planning may read.
 - `Documentation/REGION_MODEL_ARCHITECTURE.md` — Authoritative Region Model architecture (Milestone E3.12); planning constrains and authorises regions without creating them.
