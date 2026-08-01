@@ -315,4 +315,45 @@ final class GenerationEngine3CanonicalArtworkMutationPolicyTests: XCTestCase {
             GenerationEngine3FacetPresenceTransitionPolicy.isAllowed(from: .current, to: .absent)
         )
     }
+
+    func testOwnershipPolicyMatchesArchitectureWriters() {
+        XCTAssertEqual(
+            GenerationEngine3FacetOwnershipPolicy.writers(for: .sourceIdentity),
+            [.import]
+        )
+        XCTAssertEqual(
+            GenerationEngine3FacetOwnershipPolicy.writers(for: .paletteDesign),
+            [.artworkPlanning, .regionConstruction]
+        )
+        XCTAssertEqual(
+            GenerationEngine3FacetOwnershipPolicy.writers(for: .geometry),
+            [.regionConstruction, .geometryRefinement]
+        )
+        XCTAssertEqual(
+            GenerationEngine3FacetOwnershipPolicy.writers(for: .publicationReadiness),
+            [.qualityValidation, .publication]
+        )
+        XCTAssertFalse(
+            GenerationEngine3FacetOwnershipPolicy.allowsWrite(
+                slot: .paintabilityFindings,
+                by: .geometryRefinement
+            )
+        )
+    }
+
+    func testInvalidatedFacetMayBeRewritten() throws {
+        var model = makeModel()
+
+        try model.transitionFacetPresence(.artworkPlan, to: .current, by: .artworkPlanning)
+        try model.transitionLifecycle(to: .admitted)
+        try model.transitionLifecycle(to: .understood)
+        try model.transitionLifecycle(to: .interpreted)
+        try model.transitionLifecycle(to: .planned)
+        try model.transitionLifecycle(to: .interpreted)
+
+        XCTAssertEqual(model.facetPresence(for: .artworkPlan), .invalidatedByReentry)
+
+        try model.transitionFacetPresence(.artworkPlan, to: .current, by: .artworkPlanning)
+        XCTAssertEqual(model.facetPresence(for: .artworkPlan), .current)
+    }
 }

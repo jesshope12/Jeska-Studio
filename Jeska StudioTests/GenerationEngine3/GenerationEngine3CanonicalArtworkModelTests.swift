@@ -192,6 +192,26 @@ final class GenerationEngine3CanonicalArtworkModelTests: XCTestCase {
         XCTAssertNotEqual(left, right)
     }
 
+    // MARK: - Hashing
+
+    func testHashingIsConsistentWithEquality() {
+        let identity = makeIdentity(sourceID: "source-1")
+        let left = GenerationEngine3CanonicalArtworkModel(identity: identity)
+        let right = GenerationEngine3CanonicalArtworkModel(identity: identity)
+        let different = GenerationEngine3CanonicalArtworkModel(
+            identity: makeIdentity(runID: "run-other", sourceID: "source-1")
+        )
+
+        var set = Set<GenerationEngine3CanonicalArtworkModel>()
+        set.insert(left)
+        set.insert(right)
+        set.insert(different)
+
+        XCTAssertEqual(set.count, 2)
+        XCTAssertTrue(set.contains(left))
+        XCTAssertTrue(set.contains(different))
+    }
+
     // MARK: - Codable
 
     func testModelCodableRoundTrip() throws {
