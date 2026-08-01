@@ -10,9 +10,38 @@
 		8B22E0A62FFEE07C002A22CC /* Jeska Studio.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "Jeska Studio.app"; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
+/* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
+		8B22E0C02FFEE07C002A22CC /* Exceptions for "Jeska Studio" folder in "Jeska Studio" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				"Engines/GenerationEngine3/.gitkeep",
+				"Engines/GenerationEngine3/Annotation/.gitkeep",
+				"Engines/GenerationEngine3/ArtisticInterpretation/.gitkeep",
+				"Engines/GenerationEngine3/ArtworkAuthoring/.gitkeep",
+				"Engines/GenerationEngine3/ArtworkPlanning/.gitkeep",
+				"Engines/GenerationEngine3/Diagnostics/.gitkeep",
+				"Engines/GenerationEngine3/GeometryRefinement/.gitkeep",
+				"Engines/GenerationEngine3/Import/.gitkeep",
+				"Engines/GenerationEngine3/Models/.gitkeep",
+				"Engines/GenerationEngine3/PaintabilityEvaluation/.gitkeep",
+				"Engines/GenerationEngine3/Protocols/.gitkeep",
+				"Engines/GenerationEngine3/Publication/.gitkeep",
+				"Engines/GenerationEngine3/QualityValidation/.gitkeep",
+				"Engines/GenerationEngine3/RegionConstruction/.gitkeep",
+				"Engines/GenerationEngine3/SceneUnderstanding/.gitkeep",
+				"Engines/GenerationEngine3/Shared/.gitkeep",
+				"Engines/GenerationEngine3/VisualAnalysis/.gitkeep",
+			);
+			target = 8B22E0A52FFEE07C002A22CC /* Jeska Studio */;
+		};
+/* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
+
 /* Begin PBXFileSystemSynchronizedRootGroup section */
 		8B22E0A82FFEE07C002A22CC /* Jeska Studio */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				8B22E0C02FFEE07C002A22CC /* Exceptions for "Jeska Studio" folder in "Jeska Studio" target */,
+			);
 			path = "Jeska Studio";
 			sourceTree = "<group>";
 		};
