@@ -65,6 +65,8 @@ It is the evolving truth that carries artistic meaning, design decisions, painta
 
 Domains do not pass opaque image chains to one another as the primary contract. Domains communicate by reading and writing defined facets of this model under explicit ownership rules.
 
+The relational organisation of this model — entities such as regions and boundaries, and the connections between them — is defined by the **Artwork Graph**. See `Documentation/ARTWORK_GRAPH_ARCHITECTURE.md`.
+
 At any moment during an authoring run, the Canonical Artwork Model is the answer to:
 
 > What is this artwork, what have we decided about it, and what is known about its readiness to be painted and published?
@@ -946,6 +948,7 @@ If a proposed feature cannot express its results in this model, redesign the fea
 
 - `Documentation/DESIGN_PRINCIPLE_GENERATION_ENGINE_3.md` — Official Generation Engine 3 design principle.
 - `Documentation/GENERATION_ENGINE_3_ARCHITECTURE.md` — Master architectural specification; this document specialises its Canonical Artwork Model chapter.
+- `Documentation/ARTWORK_GRAPH_ARCHITECTURE.md` — Authoritative Artwork Graph architecture (Milestone E3.2); relational organisation of this model.
 - `Documentation/EXPORT_FORMAT.md` — Shared `.jeska` publication contract projected from a validated model.
 - `Documentation/DESIGN_PRINCIPLE_FREEHAND_FIRST.md` — Painting must not compensate for generation defects.
 - `Documentation/PAINTING_ENGINE_ARCHITECTURE.md` — Consume-only relationship to published artwork.

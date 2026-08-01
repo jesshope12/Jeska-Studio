@@ -200,6 +200,8 @@ The Canonical Artwork Model is the persistent authored representation that carri
 
 That document defines facet meaning, ownership, lifecycle presence, mutation laws, coherence rules, publication projection, Studio interaction, and extensibility. The summary below exists for orientation inside this master architecture; if anything conflicts, `CANONICAL_ARTWORK_MODEL.md` wins.
 
+**Relational organisation:** `Documentation/ARTWORK_GRAPH_ARCHITECTURE.md` (Milestone E3.2) defines the Artwork Graph — how model entities and relationships are organised so every subsystem can reason about connections between regions and other authored parts, rather than isolated shapes.
+
 ### Why this model exists
 
 Generation Engine 3 must stop thinking primarily in pixels as soon as authoring begins.
@@ -966,6 +968,7 @@ If a proposed change violates these rules, redesign the change — do not carve 
 
 - `Documentation/DESIGN_PRINCIPLE_GENERATION_ENGINE_3.md` — Official Generation Engine 3 design principle.
 - `Documentation/CANONICAL_ARTWORK_MODEL.md` — Authoritative Canonical Artwork Model definition (Milestone E3.1).
+- `Documentation/ARTWORK_GRAPH_ARCHITECTURE.md` — Authoritative Artwork Graph architecture (Milestone E3.2).
 - `Documentation/DESIGN_PRINCIPLE_FREEHAND_FIRST.md` — Official Freehand First principle; painting must not compensate for generation.
 - `Documentation/PROJECT_RULES.md` — Mandatory project rules elevating both principles.
 - `Documentation/EXPORT_FORMAT.md` — Shared `.jeska` package contract for published artwork.
