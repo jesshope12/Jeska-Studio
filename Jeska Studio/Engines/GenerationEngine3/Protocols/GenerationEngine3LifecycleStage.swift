@@ -11,7 +11,7 @@ import Foundation
 ///
 /// A stage is complete only when its facet is present and coherent in the
 /// Canonical Artwork Model.
-nonisolated enum GenerationEngine3LifecycleStage: String, Sendable, CaseIterable, Hashable {
+nonisolated enum GenerationEngine3LifecycleStage: String, Sendable, CaseIterable, Hashable, Codable {
     /// Source material exists but is not yet admitted.
     case sourced
 

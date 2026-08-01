@@ -36,6 +36,11 @@ nonisolated struct GenerationEngine3Run: GenerationEngine3Context, Sendable, Has
     /// Provenance linking artwork, engine posture, and optional source identity.
     private(set) var provenance: GenerationEngine3Provenance
 
+    /// Canonical Artwork Model owned by this run (one model per run).
+    ///
+    /// Authored-truth container. Does not perform generation behaviour.
+    private(set) var canonicalArtwork: GenerationEngine3CanonicalArtworkModel
+
     /// Cancellation execution state.
     private(set) var cancellation: GenerationEngine3CancellationState
 
@@ -44,8 +49,9 @@ nonisolated struct GenerationEngine3Run: GenerationEngine3Context, Sendable, Has
 
     /// Creates a Generation Run in the architectural `sourced` lifecycle stage.
     ///
-    /// Import (later) admits source material and advances the run toward
-    /// `admitted`. This initialiser performs no admission or generation work.
+    /// Initialises one Canonical Artwork Model for this run. Import (later)
+    /// admits source material and advances the run toward `admitted`.
+    /// This initialiser performs no admission or generation work.
     init(
         runIdentity: GenerationEngine3RunIdentity,
         configuration: GenerationEngine3RunConfiguration,
@@ -57,6 +63,14 @@ nonisolated struct GenerationEngine3Run: GenerationEngine3Context, Sendable, Has
         self.timing = GenerationEngine3RunTiming()
         self.diagnostics = []
         self.provenance = provenance
+        self.canonicalArtwork = GenerationEngine3CanonicalArtworkModel(
+            identity: GenerationEngine3CoreArtworkIdentity(
+                artworkIdentity: provenance.artworkIdentity,
+                runIdentity: runIdentity,
+                enginePostureIdentity: provenance.enginePostureIdentity,
+                sourceIdentity: provenance.sourceIdentity
+            )
+        )
         self.cancellation = .notCancelled
         self.progressReports = []
     }
@@ -83,12 +97,13 @@ nonisolated struct GenerationEngine3Run: GenerationEngine3Context, Sendable, Has
         )
     }
 
-    /// Records an architecture lifecycle stage for this run.
+    /// Records an architecture lifecycle stage for this run and its model.
     ///
     /// Ownership of lifecycle state only. Does not validate Canonical Artwork
     /// Model facet completeness and does not execute domain work.
     mutating func updateLifecycle(to stage: GenerationEngine3LifecycleStage) {
         lifecycleStage = stage
+        canonicalArtwork.updateLifecycle(to: stage)
     }
 
     /// Records a subsystem progress contribution.
@@ -116,16 +131,17 @@ nonisolated struct GenerationEngine3Run: GenerationEngine3Context, Sendable, Has
         try appendDiagnostic(GenerationEngine3DiagnosticRecord(event: event))
     }
 
-    /// Binds admitted source-identity linkage into run provenance.
+    /// Binds admitted source-identity linkage into run provenance and model.
     ///
-    /// Execution-state provenance only. Does not write Canonical Artwork Model facets.
+    /// Execution-state and model provenance only. Does not write Source Identity facet content.
     mutating func bindSourceIdentityLinkage(_ linkage: GenerationEngine3SourceIdentityLinkage) {
         provenance.sourceIdentityLinkage = linkage
+        canonicalArtwork.bindSourceIdentityLinkage(linkage)
     }
 
-    /// Binds admitted Source Identity into run provenance via linkage.
+    /// Binds admitted Source Identity into run provenance and model via linkage.
     ///
-    /// Execution-state provenance only. Does not write Canonical Artwork Model facets.
+    /// Execution-state and model provenance only. Does not write Source Identity facet content.
     mutating func bindSourceIdentity(_ sourceIdentity: GenerationEngine3SourceIdentity) {
         bindSourceIdentityLinkage(GenerationEngine3SourceIdentityLinkage(sourceIdentity))
     }
