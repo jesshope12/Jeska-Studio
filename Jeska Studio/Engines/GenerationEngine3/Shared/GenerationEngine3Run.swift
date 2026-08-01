@@ -49,8 +49,8 @@ nonisolated struct GenerationEngine3Run: GenerationEngine3Context, Sendable, Has
 
     /// Creates a Generation Run in the architectural `sourced` lifecycle stage.
     ///
-    /// Initialises one Canonical Artwork Model for this run. Import (later)
-    /// admits source material and advances the run toward `admitted`.
+    /// Initialises one Canonical Artwork Model for this run. Import admission
+    /// binds Source Identity and advances the run to `admitted`.
     /// This initialiser performs no admission or generation work.
     init(
         runIdentity: GenerationEngine3RunIdentity,
@@ -103,6 +103,18 @@ nonisolated struct GenerationEngine3Run: GenerationEngine3Context, Sendable, Has
     mutating func transitionLifecycle(to stage: GenerationEngine3LifecycleStage) throws {
         try canonicalArtwork.transitionLifecycle(to: stage)
         lifecycleStage = canonicalArtwork.lifecycleStage
+    }
+
+    /// Applies a policy-validated facet presence transition on the owned model.
+    ///
+    /// Ownership and presence rules are enforced by Canonical Artwork Model
+    /// mutation policy. Does not populate facet content or perform generation.
+    mutating func transitionFacetPresence(
+        _ slot: GenerationEngine3FacetSlot,
+        to presence: GenerationEngine3FacetPresence,
+        by domain: GenerationEngine3Domain
+    ) throws {
+        try canonicalArtwork.transitionFacetPresence(slot, to: presence, by: domain)
     }
 
     /// Records a subsystem progress contribution.
