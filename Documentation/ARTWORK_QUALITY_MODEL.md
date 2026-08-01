@@ -600,7 +600,8 @@ If a proposed feature cannot explain which quality dimensions it improves — or
 - `Documentation/PAINTABILITY_EVALUATION_ARCHITECTURE.md` — Authoritative Paintability Evaluation architecture (Milestone E3.15); creates painter-facing evidence Quality Validation consumes.
 - `Documentation/QUALITY_VALIDATION_ARCHITECTURE.md` — Authoritative Quality Validation architecture (Milestone E3.16); final assessor and publication authority against this quality model.
 - `Documentation/ANNOTATION_AND_LABEL_PLANNING_ARCHITECTURE.md` — Authoritative Annotation & Label Planning architecture (Milestone E3.17); produces guidance meaning judged for number-placement quality.
-- `Documentation/EXPORT_FORMAT.md` — Publication contract; projection must not reinterpret quality.
+- `Documentation/PUBLICATION_AND_EXPORT_ARCHITECTURE.md` — Authoritative Publication & Export architecture (Milestone E3.18); publishes only after quality readiness; must not reinterpret quality.
+- `Documentation/EXPORT_FORMAT.md` — Shared package format contract; projection must not reinterpret quality.
 - `Documentation/DESIGN_PRINCIPLE_FREEHAND_FIRST.md` — Painting must not compensate for generation quality defects.
 - `Documentation/PAINTING_ENGINE_ARCHITECTURE.md` — Consume-only relationship to published artwork.
 - `Documentation/PAINTING_SYSTEM.md` — Authoritative painting behaviour specification.

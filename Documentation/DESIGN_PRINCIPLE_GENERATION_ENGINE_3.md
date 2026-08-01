@@ -113,6 +113,7 @@ Every architectural decision should support this long-term vision.
 - `Documentation/PAINTABILITY_EVALUATION_ARCHITECTURE.md` — Authoritative Paintability Evaluation architecture (Milestone E3.15).
 - `Documentation/QUALITY_VALIDATION_ARCHITECTURE.md` — Authoritative Quality Validation architecture (Milestone E3.16).
 - `Documentation/ANNOTATION_AND_LABEL_PLANNING_ARCHITECTURE.md` — Authoritative Annotation & Label Planning architecture (Milestone E3.17).
+- `Documentation/PUBLICATION_AND_EXPORT_ARCHITECTURE.md` — Authoritative Publication & Export architecture (Milestone E3.18).
 - `Documentation/PROJECT_RULES.md` — Core architectural guidelines; Generation Engine 3 responsibilities and Painting Engine boundaries are mandatory.
 - `Documentation/DESIGN_PRINCIPLE_FREEHAND_FIRST.md` — Painting freedom; the Painting Engine must not compensate for generation quality.
 - `Documentation/PAINTING_SYSTEM.md` — Authoritative painting behaviour specification.

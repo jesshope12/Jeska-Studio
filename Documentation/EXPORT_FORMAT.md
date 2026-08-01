@@ -309,3 +309,12 @@ This document is the shared contract between both applications for **published**
 - Studio `.artwork` (and related Studio-only persistence) is not part of the iPad runtime contract and must not be required by Jeska to play a Collection.
 
 Unknown or unsupported format versions should be rejected safely rather than partially interpreted.
+
+---
+
+## Related Documents
+
+- `Documentation/PUBLICATION_AND_EXPORT_ARCHITECTURE.md` — Authoritative Generation Engine 3 Publication & Export architecture (Milestone E3.18); owns the publication role and export mechanism that must produce packages conforming to this format contract.
+- `Documentation/CANONICAL_ARTWORK_MODEL.md` — Authorship truth from which published packages are projected.
+- `Documentation/QUALITY_VALIDATION_ARCHITECTURE.md` — Publication Readiness gate before finished package publication.
+- `Documentation/GENERATION_ENGINE_3_ARCHITECTURE.md` — Master Generation Engine 3 architecture.

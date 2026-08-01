@@ -680,6 +680,8 @@ Quality must gate publication. Without a validation domain, generation can ship 
 
 ### Export
 
+**Authoritative definition:** `Documentation/PUBLICATION_AND_EXPORT_ARCHITECTURE.md` (Milestone E3.18).
+
 #### Responsibility
 
 Publish a validated Canonical Artwork Model into a `.jeska` package that conforms to the ecosystem export contract, suitable for deterministic consumption by the Jeska application.
@@ -1011,6 +1013,7 @@ If a proposed change violates these rules, redesign the change — do not carve 
 - `Documentation/PAINTABILITY_EVALUATION_ARCHITECTURE.md` — Authoritative Paintability Evaluation architecture (Milestone E3.15).
 - `Documentation/QUALITY_VALIDATION_ARCHITECTURE.md` — Authoritative Quality Validation architecture (Milestone E3.16).
 - `Documentation/ANNOTATION_AND_LABEL_PLANNING_ARCHITECTURE.md` — Authoritative Annotation & Label Planning architecture (Milestone E3.17).
+- `Documentation/PUBLICATION_AND_EXPORT_ARCHITECTURE.md` — Authoritative Publication & Export architecture (Milestone E3.18).
 - `Documentation/DESIGN_PRINCIPLE_FREEHAND_FIRST.md` — Official Freehand First principle; painting must not compensate for generation.
 - `Documentation/PROJECT_RULES.md` — Mandatory project rules elevating both principles.
 - `Documentation/EXPORT_FORMAT.md` — Shared `.jeska` package contract for published artwork.

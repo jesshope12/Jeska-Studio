@@ -73,6 +73,7 @@ Governing documents:
 - `Documentation/PAINTABILITY_EVALUATION_ARCHITECTURE.md`
 - `Documentation/QUALITY_VALIDATION_ARCHITECTURE.md`
 - `Documentation/ANNOTATION_AND_LABEL_PLANNING_ARCHITECTURE.md`
+- `Documentation/PUBLICATION_AND_EXPORT_ARCHITECTURE.md`
 
 ---
 
@@ -794,6 +795,7 @@ If a proposed feature cannot express its needs in this Region Model, redesign th
 - `Documentation/PAINTABILITY_EVALUATION_ARCHITECTURE.md` — Authoritative Paintability Evaluation architecture (Milestone E3.15); measures paintability without mutating regions.
 - `Documentation/QUALITY_VALIDATION_ARCHITECTURE.md` — Authoritative Quality Validation architecture (Milestone E3.16); publication authority over region-bearing authorship.
 - `Documentation/ANNOTATION_AND_LABEL_PLANNING_ARCHITECTURE.md` — Authoritative Annotation & Label Planning architecture (Milestone E3.17); communicates regions via the Annotation Layer.
+- `Documentation/PUBLICATION_AND_EXPORT_ARCHITECTURE.md` — Authoritative Publication & Export architecture (Milestone E3.18); projects validated region-bearing authorship into published packages.
 - `Documentation/EXPORT_FORMAT.md` — Shared `.jeska` publication contract projected from validated region-bearing authorship.
 - `Documentation/DESIGN_PRINCIPLE_FREEHAND_FIRST.md` — Painting must not compensate for hostile or unfair regions.
 - `Documentation/PAINTING_ENGINE_ARCHITECTURE.md` — Consume-only relationship to published artwork.

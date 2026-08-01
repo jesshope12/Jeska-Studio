@@ -833,6 +833,8 @@ The model must remain internally coherent as facets accumulate.
 
 ## Publication Projection
 
+**Publication architecture:** `Documentation/PUBLICATION_AND_EXPORT_ARCHITECTURE.md` (Milestone E3.18).
+
 Export publishes from the Canonical Artwork Model into the ecosystem package contract.
 
 ### Projection principle
@@ -988,6 +990,7 @@ If a proposed feature cannot express its results in this model, redesign the fea
 - `Documentation/PAINTABILITY_EVALUATION_ARCHITECTURE.md` — Authoritative Paintability Evaluation architecture (Milestone E3.15); primary writer of Paintability Findings.
 - `Documentation/QUALITY_VALIDATION_ARCHITECTURE.md` — Authoritative Quality Validation architecture (Milestone E3.16); primary writer of Quality Record and Publication Readiness.
 - `Documentation/ANNOTATION_AND_LABEL_PLANNING_ARCHITECTURE.md` — Authoritative Annotation & Label Planning architecture (Milestone E3.17); primary writer of the Label Plan / Annotation Layer.
+- `Documentation/PUBLICATION_AND_EXPORT_ARCHITECTURE.md` — Authoritative Publication & Export architecture (Milestone E3.18); projects a validated model into the published package.
 - `Documentation/EXPORT_FORMAT.md` — Shared `.jeska` publication contract projected from a validated model.
 - `Documentation/DESIGN_PRINCIPLE_FREEHAND_FIRST.md` — Painting must not compensate for generation defects.
 - `Documentation/PAINTING_ENGINE_ARCHITECTURE.md` — Consume-only relationship to published artwork.

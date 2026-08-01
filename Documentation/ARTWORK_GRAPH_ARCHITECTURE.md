@@ -609,6 +609,8 @@ If topology changes, candidate markers and findings that depend on old structure
 
 ### Export
 
+**Domain architecture:** `Documentation/PUBLICATION_AND_EXPORT_ARCHITECTURE.md` (Milestone E3.18).
+
 **Consumes**
 
 - Current structural, geometric, palette, and label relationships needed for publication projection
@@ -822,6 +824,7 @@ If a proposed feature cannot express its relational needs in the Artwork Graph, 
 - `Documentation/PAINTABILITY_EVALUATION_ARCHITECTURE.md` — Authoritative Paintability Evaluation architecture (Milestone E3.15); attaches findings and advisory candidates without mutating structure.
 - `Documentation/QUALITY_VALIDATION_ARCHITECTURE.md` — Authoritative Quality Validation architecture (Milestone E3.16); attaches quality/readiness closure without mutating structure.
 - `Documentation/ANNOTATION_AND_LABEL_PLANNING_ARCHITECTURE.md` — Authoritative Annotation & Label Planning architecture (Milestone E3.17); adds label/guidance relationships on the current graph.
+- `Documentation/PUBLICATION_AND_EXPORT_ARCHITECTURE.md` — Authoritative Publication & Export architecture (Milestone E3.18); projects validated graph-backed authorship without inventing structure.
 - `Documentation/EXPORT_FORMAT.md` — Shared `.jeska` publication contract projected from validated authorship.
 - `Documentation/DESIGN_PRINCIPLE_FREEHAND_FIRST.md` — Painting must not compensate for generation defects.
 - `Documentation/PAINTING_ENGINE_ARCHITECTURE.md` — Consume-only relationship to published artwork.

@@ -673,11 +673,12 @@ If a proposed change violates these rules, redesign the change — do not let gu
 - `Documentation/GEOMETRY_REFINEMENT_ARCHITECTURE.md` — Provides current geometry Label Planning plans against.
 - `Documentation/PAINTABILITY_EVALUATION_ARCHITECTURE.md` — Evaluates paintability; does not plan labels.
 - `Documentation/QUALITY_VALIDATION_ARCHITECTURE.md` — Judges annotated authorship and publication readiness.
+- `Documentation/PUBLICATION_AND_EXPORT_ARCHITECTURE.md` — Authoritative Publication & Export architecture (Milestone E3.18); projects annotation guidance after readiness.
 - `Documentation/CANONICAL_ARTWORK_MODEL.md` — Hosts the Label Plan facet within authored truth.
 - `Documentation/ARTWORK_GRAPH_ARCHITECTURE.md` — Relational home for label/guidance relationships.
 - `Documentation/ARTWORK_QUALITY_MODEL.md` — Includes number-placement / guidance quality concerns.
 - `Documentation/ARTWORK_AUTHORING_ARCHITECTURE.md` — Execution domain under which annotation planning runs.
-- `Documentation/EXPORT_FORMAT.md` — Publication contract that may project guidance data after readiness.
+- `Documentation/EXPORT_FORMAT.md` — Shared package format contract that may include projected guidance data after readiness.
 - `Documentation/DESIGN_PRINCIPLE_FREEHAND_FIRST.md` — Painting must not compensate for poor generation guidance or geometry.
 - `Documentation/PAINTING_ENGINE_ARCHITECTURE.md` — Consume-only relationship to published artwork and live guidance behaviour.
 - `Documentation/PROJECT_RULES.md` — Core Studio project rules.
