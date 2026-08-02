@@ -455,9 +455,15 @@ final class GenerationEngine3ArtworkPlanFrameworkTests: XCTestCase {
         var collection = GenerationEngine3PlanningDecisionCollection(context: context)
         try collection.record(
             identifier: GenerationEngine3PlanningDecisionIdentifier("decision-1"),
-            category: .executionPriority,
+            category: .preservation,
             confidence: .strong,
             descriptor: "protect-subject-first"
+        )
+        try collection.record(
+            identifier: GenerationEngine3PlanningDecisionIdentifier("decision-2"),
+            category: .detail,
+            confidence: .moderate,
+            descriptor: "retain-essential-detail"
         )
 
         let original = try GenerationEngine3ArtworkPlan(
@@ -466,7 +472,35 @@ final class GenerationEngine3ArtworkPlanFrameworkTests: XCTestCase {
             planningConfidence: .strong
         )
 
+        XCTAssertEqual(original.kinds, [.preservation, .detail])
         XCTAssertEqual(try roundTrip(original), original)
+        XCTAssertEqual(try roundTrip(original).kinds, original.kinds)
+    }
+
+    func testArtworkPlanRejectsUnclassifiableDecisionCategory() {
+        let context = makeContext()
+        var collection = GenerationEngine3PlanningDecisionCollection(context: context)
+
+        XCTAssertNoThrow(
+            try collection.record(
+                identifier: GenerationEngine3PlanningDecisionIdentifier("decision-1"),
+                category: .executionPriority,
+                confidence: .strong,
+                descriptor: "protect-subject-first"
+            )
+        )
+
+        XCTAssertThrowsError(
+            try GenerationEngine3ArtworkPlan(
+                context: context,
+                decisions: collection,
+                planningConfidence: .strong
+            )
+        ) { error in
+            let contract = error as? GenerationEngine3ContractError
+            XCTAssertEqual(contract?.domain, .artworkPlanning)
+            XCTAssertEqual(contract?.kind, .contractUnmet)
+        }
     }
 
     func testPlanningDecisionEncodingIsDeterministic() throws {
