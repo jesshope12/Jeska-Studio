@@ -70,7 +70,7 @@ Governing documents:
 - `Documentation/VISUAL_ANALYSIS_ARCHITECTURE.md`
 - `Documentation/VISUAL_EVIDENCE_MODEL.md`
 - `Documentation/ARTWORK_PLANNING_ARCHITECTURE.md` — domain that realises Artistic Intent as an executable generation blueprint
-- `Documentation/ARTWORK_AUTHORING_ARCHITECTURE.md` — domain that must preserve Artistic Intent while executing the plan
+- `Documentation/ARTWORK_AUTHORING_ARCHITECTURE.md` — domain that realises Artwork Plan as Artwork Representation; Intent is preserved through plan lineage
 - `Documentation/ARTWORK_QUALITY_MODEL.md` — fidelity-to-intent and preservation posture depend on this domain’s outputs
 
 ---
@@ -696,7 +696,7 @@ If a proposed change violates these rules, redesign the change — do not collap
 - `Documentation/VISUAL_EVIDENCE_MODEL.md` — Observational evidence vocabulary interpretation judges.
 - `Documentation/VISUAL_ANALYSIS_ARCHITECTURE.md` — Produces structured Visual Evidence consumed by interpretation.
 - `Documentation/ARTWORK_PLANNING_ARCHITECTURE.md` — Consumes Artistic Findings / Intent as the generation blueprint input.
-- `Documentation/ARTWORK_AUTHORING_ARCHITECTURE.md` — Must preserve Artistic Intent while executing the plan.
+- `Documentation/ARTWORK_AUTHORING_ARCHITECTURE.md` — Authoritative Artwork Authoring architecture (Milestone E3.22); realises Artwork Plan as Artwork Representation; Intent is preserved through plan lineage.
 - `Documentation/GENERATION_ENGINE_3_IMPLEMENTATION_ROADMAP.md` — Implementation sequencing; Artistic Interpretation follows Visual Analysis.
 - `Documentation/EXPORT_FORMAT.md` — Publication contract; intent is generation-internal unless a future format opts in.
 - `Documentation/DESIGN_PRINCIPLE_FREEHAND_FIRST.md` — Painting must not compensate for generation defects.

@@ -816,7 +816,7 @@ If a proposed feature cannot express its relational needs in the Artwork Graph, 
 - `Documentation/VISUAL_ANALYSIS_ARCHITECTURE.md` — Authoritative Visual Analysis architecture (Milestone E3.6); produces descriptive analysis entities/relationships from structured evidence.
 - `Documentation/ARTISTIC_INTERPRETATION_ARCHITECTURE.md` — Authoritative Artistic Interpretation architecture (Milestone E3.20); adds intent anchors and interpretive relationships.
 - `Documentation/ARTWORK_PLANNING_ARCHITECTURE.md` — Authoritative Artwork Planning architecture (Milestone E3.21); adds plan anchors, grouping targets, and generation constraints.
-- `Documentation/ARTWORK_AUTHORING_ARCHITECTURE.md` — Authoritative Artwork Authoring architecture (Milestone E3.9); governs progressive structural/geometric graph enrichment under the plan.
+- `Documentation/ARTWORK_AUTHORING_ARCHITECTURE.md` — Authoritative Artwork Authoring architecture (Milestone E3.22); adds representation anchors and realisation relationships before Region Construction.
 - `Documentation/IMPORT_ARCHITECTURE.md` — Authoritative Import architecture (Milestone E3.11); initialises the Artwork root and source-identity linkage.
 - `Documentation/REGION_MODEL_ARCHITECTURE.md` — Authoritative Region Model architecture (Milestone E3.12); defines Paintable Region entities that are primary graph nodes.
 - `Documentation/REGION_CONSTRUCTION_ARCHITECTURE.md` — Authoritative Region Construction architecture (Milestone E3.13); creates the structural heart of the graph.

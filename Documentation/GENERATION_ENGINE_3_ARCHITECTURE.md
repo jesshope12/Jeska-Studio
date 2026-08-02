@@ -91,18 +91,26 @@ Artistic Interpretation
         ↓
 Artwork Planning
         ↓
-Artwork Authoring          ← plan execution framework (E3.9)
-        ├── Region Construction
-        ├── Paintability Evaluation
-        ├── Geometry Refinement
-        ├── Label Planning
-        ├── Quality Validation
-        └── Export
+Artwork Authoring          ← first execution domain (E3.22)
+        ↓
+Artwork Representation
+        ↓
+Region Construction
+        ↓
+Paintability Evaluation
+        ↓
+Geometry Refinement
+        ↓
+Label Planning
+        ↓
+Quality Validation
+        ↓
+Export
 ```
 
 The downward arrow means **authoring progression and dependency direction**. It does **not** mean a single opaque, tightly coupled processing chain.
 
-**Artwork Authoring** (`Documentation/ARTWORK_AUTHORING_ARCHITECTURE.md`, Milestone E3.9) is the execution domain that governs how post-plan subsystems realise the Artwork Plan as one coherent authored artwork. It does not replace those subsystems; it defines the contract and lifecycle they execute under.
+**Artwork Authoring** (`Documentation/ARTWORK_AUTHORING_ARCHITECTURE.md`, Milestone E3.22) is the first execution domain that realises the Artwork Plan as one coherent Artwork Representation. Region Construction and later domains build upon that representation; they do not replace Artwork Authoring’s ownership of representation truth.
 
 Each named stage is an **independent domain** that:
 
@@ -122,8 +130,8 @@ Domains communicate through the Canonical Artwork Model and explicit contracts. 
 | Scene Understanding | What is structurally and visually present in the scene? |
 | Artistic Interpretation | What matters artistically in this scene as paint-by-number authorship? |
 | Artwork Planning | How should this artwork be authored from Artistic Intent? |
-| Artwork Authoring | How is the Artwork Plan executed into one coherent authored artwork? |
-| Region Construction | What paintable regions and relationships realise that plan? |
+| Artwork Authoring | How should the validated Artwork Plan be realised as Artwork Representation? |
+| Region Construction | What paintable regions and relationships realise that representation? |
 | Paintability Evaluation | Are those regions fair, readable, and enjoyable to paint? |
 | Geometry Refinement | How do we improve geometry without abandoning artistic intent? |
 | Label Planning | Where should guidance numbers live so painters can read and navigate? |
@@ -463,6 +471,56 @@ Region construction without a plan produces local shapes without global authorsh
 
 ---
 
+### Artwork Authoring
+
+**Authoritative definition:** `Documentation/ARTWORK_AUTHORING_ARCHITECTURE.md` (Milestone E3.22).
+
+#### Responsibility
+
+Realise the validated Artwork Plan as one coherent Artwork Representation: Authoring Decisions, Authoring State, and Authoring Confidence that prepare Region Construction without creating regions or geometry.
+
+#### Inputs
+
+- Artwork Plan
+- Planning Confidence
+- Provenance (Source Identity / run linkage)
+- Generation Configuration (difficulty, size class, collection, style, and related posture)
+
+#### Outputs
+
+- Artwork Representation
+- Authoring Decisions
+- Authoring State
+- Authoring Confidence
+
+#### Guarantees
+
+- The representation is coherent enough to constrain Region Construction
+- Authoring decisions are explainable as plan realisation, not accidental algorithm outputs
+- Deterministic authoring for the same Artwork Plan, Planning Confidence, provenance, and configuration
+- Authoring never overrides or silently rewrites the Artwork Plan
+
+#### Non-responsibilities
+
+- Reinterpreting the artwork or rewriting Artistic Intent
+- Creating or replacing the Artwork Plan
+- Consuming raw imagery, Observations, Visual Evidence, Artistic Findings, or Artistic Intent
+- Constructing regions or refining geometry
+- Evaluating paintability, validating quality, placing labels, or publishing artwork
+
+#### Why it exists
+
+Region construction without a first authored representation invents private realisation posture. Authoring is where the Artwork Plan becomes durable execution truth — bridging planning and structural realisation.
+
+#### Extension points
+
+- Difficulty-aware / style-aware authoring posture
+- Adaptive authoring strategies under configuration
+- Collection consistency posture
+- Representation previews for Studio review before expensive construction
+
+---
+
 ### Region Construction
 
 **Authoritative definition:** `Documentation/REGION_CONSTRUCTION_ARCHITECTURE.md` (Milestone E3.13).  
@@ -470,12 +528,12 @@ Region construction without a plan produces local shapes without global authorsh
 
 #### Responsibility
 
-Realise the artwork plan as paintable regions: region identity, colour assignment intent, topology/adjacency, and initial authoritative geometry suitable for later refinement and evaluation.
+Realise the Artwork Representation as paintable regions: region identity, colour assignment intent, topology/adjacency, and initial authoritative geometry suitable for later refinement and evaluation.
 
 #### Inputs
 
-- Artwork plan
-- Artistic intent
+- Artwork Representation
+- Artwork Plan (binding blueprint lineage)
 - Scene understanding (as supporting evidence, not as a mandate to over-segment)
 
 #### Outputs
@@ -488,7 +546,7 @@ Realise the artwork plan as paintable regions: region identity, colour assignmen
 
 - Regions are created as authored paintable units, not as raw segments awaiting meaning
 - Topology and colour assignment intent are explicit in the model
-- Deterministic construction for the same plan, intent, and configuration
+- Deterministic construction for the same Artwork Representation, Artwork Plan lineage, and configuration
 
 #### Non-responsibilities
 
@@ -499,7 +557,7 @@ Realise the artwork plan as paintable regions: region identity, colour assignmen
 
 #### Why it exists
 
-This is where the artwork becomes a set of paintable regions. It is the heart of paint-by-number authorship — and must remain guided by plan and intent.
+This is where the artwork becomes a set of paintable regions. It is the heart of paint-by-number authorship — and must remain guided by Artwork Representation and Artwork Plan lineage.
 
 #### Extension points
 
@@ -735,10 +793,10 @@ Authoring is incomplete until the artwork can be published into the shared Jeska
 2. **Scene Understanding** observes the source; **Visual Analysis** structures observations into the Visual Evidence Model / Scene Understanding facet.
 3. **Artistic Interpretation** writes artistic intent / findings.
 4. **Artwork Planning** writes the artwork plan and palette strategy.
-5. **Artwork Authoring** begins plan execution through the following subsystems:
-6. **Region Construction** writes region design and initial geometry.
+5. **Artwork Authoring** realises the Artwork Plan as Artwork Representation / Authoring Decisions.
+6. **Region Construction** writes region design and initial geometry from that representation.
 7. **Paintability Evaluation** writes paintability findings (no silent geometry mutation).
-8. **Geometry Refinement** updates geometry (and lawful region design changes) using findings + intent/plan constraints.
+8. **Geometry Refinement** updates geometry (and lawful region design changes) using findings + plan/representation constraints.
 9. **Label Planning** writes the label plan against refined geometry.
 10. **Quality Validation** writes the quality record and publication readiness.
 11. **Export** publishes only when readiness allows.
@@ -1011,7 +1069,7 @@ If a proposed change violates these rules, redesign the change — do not carve 
 - `Documentation/VISUAL_ANALYSIS_ARCHITECTURE.md` — Authoritative Visual Analysis architecture (Milestone E3.6).
 - `Documentation/ARTISTIC_INTERPRETATION_ARCHITECTURE.md` — Authoritative Artistic Interpretation architecture (Milestone E3.20).
 - `Documentation/ARTWORK_PLANNING_ARCHITECTURE.md` — Authoritative Artwork Planning architecture (Milestone E3.21).
-- `Documentation/ARTWORK_AUTHORING_ARCHITECTURE.md` — Authoritative Artwork Authoring architecture (Milestone E3.9).
+- `Documentation/ARTWORK_AUTHORING_ARCHITECTURE.md` — Authoritative Artwork Authoring architecture (Milestone E3.22).
 - `Documentation/GENERATION_ENGINE_3_ARCHITECTURE_REVIEW.md` — Foundational architecture review (Milestone E3.10).
 - `Documentation/IMPORT_ARCHITECTURE.md` — Authoritative Import architecture (Milestone E3.11).
 - `Documentation/REGION_MODEL_ARCHITECTURE.md` — Authoritative Region Model architecture (Milestone E3.12).

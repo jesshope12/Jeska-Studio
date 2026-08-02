@@ -692,7 +692,7 @@ If a proposed feature cannot express its observations in this model, redesign th
 - `Documentation/VISUAL_ANALYSIS_ARCHITECTURE.md` — Authoritative Visual Analysis architecture (Milestone E3.6); populates and validates evidence under Scene Understanding.
 - `Documentation/ARTISTIC_INTERPRETATION_ARCHITECTURE.md` — Authoritative Artistic Interpretation architecture (Milestone E3.20); judges artistic significance of evidence without rewriting it.
 - `Documentation/ARTWORK_PLANNING_ARCHITECTURE.md` — Authoritative Artwork Planning architecture (Milestone E3.21); plans from Artistic Intent only — not Visual Evidence.
-- `Documentation/ARTWORK_AUTHORING_ARCHITECTURE.md` — Authoritative Artwork Authoring architecture (Milestone E3.9); may consult evidence as supporting context; must not rewrite it.
+- `Documentation/ARTWORK_AUTHORING_ARCHITECTURE.md` — Authoritative Artwork Authoring architecture (Milestone E3.22); does not consume Visual Evidence; executes Artwork Plan only.
 - `Documentation/EXPORT_FORMAT.md` — Publication contract; evidence is not required consumer painting data.
 - `Documentation/DESIGN_PRINCIPLE_FREEHAND_FIRST.md` — Painting must not compensate for generation defects.
 - `Documentation/PAINTING_ENGINE_ARCHITECTURE.md` — Consume-only relationship to published artwork.

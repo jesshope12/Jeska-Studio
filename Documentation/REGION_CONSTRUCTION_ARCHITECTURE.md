@@ -36,9 +36,10 @@ This document is the authoritative architectural definition of **Region Construc
 
 It defines how the engine creates Paintable Regions as the first authored representation of the final paint-by-number artwork.
 
-Artwork Planning defines what should be created.
+Artwork Planning defines what should be created.  
+Artwork Authoring realises that plan as Artwork Representation.
 
-Region Construction is responsible for creating the first faithful implementation of that plan.
+Region Construction is responsible for creating the first faithful Paintable Regions that embody that representation.
 
 Its goal is to author high-quality paintable regions from the outset rather than relying on downstream systems to repair poor initial geometry.
 
@@ -68,11 +69,11 @@ Governing documents:
 
 ## Definition
 
-**Region Construction** is the Generation Engine 3 authoring subsystem that realises the Artwork Plan as the first set of Paintable Regions — including region identity, initial topology and boundary participation, initial geometry, and realised palette assignments — inside the Canonical Artwork Model and Artwork Graph.
+**Region Construction** is the Generation Engine 3 authoring subsystem that realises the Artwork Representation as the first set of Paintable Regions — including region identity, initial topology and boundary participation, initial geometry, and realised palette assignments — inside the Canonical Artwork Model and Artwork Graph.
 
 It answers:
 
-> What paintable regions and relationships realise the current Artwork Plan as the first authored artwork structure?
+> What paintable regions and relationships realise the current Artwork Representation as the first structural artwork?
 
 It does **not** answer:
 
@@ -88,8 +89,8 @@ It does **not** answer:
 | Observation | What is present? | Scene Understanding / Visual Analysis |
 | Artistic interpretation | What matters artistically? | Artistic Interpretation |
 | Artwork planning | What will be created? | Artwork Planning |
-| Artwork authoring (execution) | How is the plan carried out? | Artwork Authoring |
-| **Region construction** | **What paintable units first realise the plan?** | **Region Construction** |
+| Artwork authoring | How should the validated Artwork Plan be realised? | Artwork Authoring |
+| **Region construction** | **What paintable units first realise that representation?** | **Region Construction** |
 | Geometry refinement | How is painter-facing form improved later? | Geometry Refinement |
 | Paintability evaluation | Are regions fair and enjoyable to paint? | Paintability Evaluation |
 | Publication | How is validated authorship projected? | Export |
@@ -139,7 +140,7 @@ Region Construction should:
 | Produce stable foundations | Region identity, topology, boundaries, and palette realisation must be coherent enough for later stages |
 | Remain independent from the Painting Engine | Construction completes in generation; painting consumes published packages only |
 | Fail closed | Incomplete or plan-violating construction must not pretend to be a successful Constructed stage |
-| Stay under Artwork Authoring | Construction executes the plan; it does not replace planning or reinterpretation |
+| Follow Artwork Representation | Construction realises Artwork Authoring output; it does not replace authoring, planning, or reinterpretation |
 
 ---
 
@@ -154,24 +155,22 @@ Artistic Interpretation
     ↓
 Artwork Planning
     ↓
-Artwork Authoring
-    ├── Region Construction     ← first structural authorship
-    ├── Geometry Refinement
-    ├── Paintability Evaluation
-    ├── Label Planning
-    ├── Quality Validation
-    └── Export
+Artwork Authoring → Artwork Representation
+    ↓
+Region Construction     ← first structural authorship
+    ↓
+Geometry Refinement / Paintability Evaluation / …
 ```
 
 ### Architectural role
 
 | Layer | Role relative to Region Construction |
 |-------|--------------------------------------|
-| Artwork Planning | Supplies the binding blueprint construction must realise |
-| Artwork Authoring | Execution framework and Authoring Contract construction operates under |
+| Artwork Planning | Supplies the binding blueprint lineage construction must respect |
+| Artwork Authoring | Supplies Artwork Representation construction must realise as Paintable Regions |
 | Region Model | Defines what a Paintable Region is |
 | Region Construction | Creates the first region-bearing authored structure |
-| Later authoring subsystems | Enrich, refine, judge, guide, validate, or publish constructed regions |
+| Later domains | Enrich, refine, judge, guide, validate, or publish constructed regions |
 | Canonical Artwork Model / Artwork Graph | Hold the one evolving authored truth construction writes into |
 
 ### Standard ownership chain
@@ -388,15 +387,15 @@ Quality Validation later judges the result. Construction’s obligation is to mi
 
 ### Artwork Authoring
 
-Region Construction operates under the Artwork Authoring execution domain and Authoring Contract.
+Region Construction consumes Artwork Representation produced by Artwork Authoring.
 
 | Artwork Authoring | Region Construction |
 |-------------------|---------------------|
-| Owns plan-execution discipline | Owns initial region realisation under that discipline |
-| Coordinates progressive enrichment | Produces the Constructed foundation later stages enrich |
-| Forbids silent reinterpretation | Must not replace intent/plan while constructing |
+| Owns Artwork Representation / Authoring Decisions | Owns initial Paintable Region realisation of that representation |
+| Realises the Artwork Plan as authored representation | Produces the Constructed foundation later stages enrich |
+| Forbids silent plan rewrite | Must not replace Artwork Representation or Artwork Plan while constructing |
 
-Construction is the first structural authoring subsystem in the authoring span. It is not a replacement for Artwork Authoring itself.
+Construction is the first structural domain after Artwork Representation. It is not a replacement for Artwork Authoring itself.
 
 ---
 
@@ -406,8 +405,8 @@ Construction is the first structural authoring subsystem in the authoring span. 
 
 | Input | Source | Purpose |
 |-------|--------|---------|
-| Artwork Plan | Artwork Planning | Binding construction contract |
-| Artistic Intent / Findings | Artistic Interpretation | Binding artistic constraints |
+| Artwork Representation | Artwork Authoring | Primary authored execution input construction realises as regions |
+| Artwork Plan | Artwork Planning | Binding blueprint lineage construction must respect |
 | Supporting observational context | Scene Understanding / Visual Evidence | Evidence construction may consult without rewriting |
 | Palette Design (strategy) | Artwork Planning | Colour economy / numbering posture to realise |
 | Authoring configuration | Run configuration | Deterministic construction posture |

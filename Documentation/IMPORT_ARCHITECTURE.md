@@ -626,7 +626,7 @@ If a proposed change violates these rules, redesign the change — do not weaken
 - `Documentation/VISUAL_ANALYSIS_ARCHITECTURE.md` — Observational producer after Import.
 - `Documentation/VISUAL_EVIDENCE_MODEL.md` — Evidence vocabulary written after Import.
 - `Documentation/ARTWORK_PLANNING_ARCHITECTURE.md` — Authoritative Artwork Planning architecture (Milestone E3.21); reads identity/provenance for planning, not admission ownership.
-- `Documentation/ARTWORK_AUTHORING_ARCHITECTURE.md` — Later execution domain; must not re-admit as an authoring shortcut.
+- `Documentation/ARTWORK_AUTHORING_ARCHITECTURE.md` — Authoritative Artwork Authoring architecture (Milestone E3.22); later execution domain; must not re-admit as an authoring shortcut.
 - `Documentation/REGION_MODEL_ARCHITECTURE.md` — Authoritative Region Model architecture (Milestone E3.12); Import initialises run identity but does not create Paintable Regions.
 - `Documentation/GENERATION_ENGINE_3_ARCHITECTURE_REVIEW.md` — E3.10 review identifying Import specialised architecture as next-phase work.
 - `Documentation/EXPORT_FORMAT.md` — Publication contract; Import does not publish.

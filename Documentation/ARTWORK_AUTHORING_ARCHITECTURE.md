@@ -1,9 +1,9 @@
 # Generation Engine 3 – Artwork Authoring Architecture
 
-**Milestone:** E3.9  
+**Milestone:** E3.22  
 **Version:** 1.0.0  
 **Status:** Authoritative Architecture — Artwork Authoring  
-**Last updated:** 2026-08-01
+**Last updated:** 2026-08-02
 
 ---
 
@@ -12,16 +12,16 @@
 1. [Purpose](#purpose)
 2. [Definition](#definition)
 3. [Why Artwork Authoring Exists](#why-artwork-authoring-exists)
-4. [Guiding Principles](#guiding-principles)
-5. [Place in the Generation Pipeline](#place-in-the-generation-pipeline)
+4. [Design Principles](#design-principles)
+5. [Place in the Architecture](#place-in-the-architecture)
 6. [Responsibilities](#responsibilities)
 7. [Non-Responsibilities](#non-responsibilities)
 8. [Relationship to Existing Architecture](#relationship-to-existing-architecture)
-9. [Inputs and Outputs](#inputs-and-outputs)
-10. [Authoring Lifecycle](#authoring-lifecycle)
-11. [Authoring Contract](#authoring-contract)
-12. [Determinism](#determinism)
-13. [Ownership](#ownership)
+9. [Inputs](#inputs)
+10. [Outputs](#outputs)
+11. [Ownership](#ownership)
+12. [Lifecycle](#lifecycle)
+13. [Determinism](#determinism)
 14. [Guarantees](#guarantees)
 15. [Extension Philosophy](#extension-philosophy)
 16. [Non-Goals for This Document](#non-goals-for-this-document)
@@ -34,51 +34,56 @@
 
 This document is the authoritative architectural definition of **Artwork Authoring** for Generation Engine 3.
 
-It defines how the engine executes an Artwork Plan to progressively author a paint-by-number artwork.
+It defines how the engine transforms a validated Artwork Plan into a deterministic Artwork Representation ready for downstream execution domains.
 
-Artwork Authoring is responsible for turning generation intent into authored artwork.
+Artwork Authoring is the **first execution domain**.
 
-It does **not** define how individual regions are generated.
+Everything before this domain decides meaning and executable authorship strategy.  
+Everything after this domain realises structure, evaluates fairness, refines geometry, annotates, validates, and publishes.
 
-It defines the architectural philosophy, responsibilities, lifecycle, and constraints that govern every later authoring subsystem.
+Artwork Authoring answers:
+
+> How should the validated Artwork Plan be realised?
+
+It does **not** answer:
+
+- What matters artistically
+- What should be preserved
+- What may be simplified
+- Where detail belongs
+- Region optimisation
+- Geometry optimisation
+- Paintability optimisation
+- Quality validation
+- Annotation
+- Publication
 
 This is an architecture specification. It does **not** prescribe:
 
 - Swift types, classes, or protocols
-- Geometry generation techniques or algorithms
-- Optimisation heuristics
-- Concrete encodings for authored structure
+- Algorithms, heuristics, or scoring formulas
+- AI models or learning systems
+- Concrete encodings for representations or authoring decisions
 
-Those belong to later subsystem milestones.
+Those belong to later implementation milestones.
 
 Governing documents:
 
 - `Documentation/DESIGN_PRINCIPLE_GENERATION_ENGINE_3.md`
 - `Documentation/GENERATION_ENGINE_3_ARCHITECTURE.md`
 - `Documentation/CANONICAL_ARTWORK_MODEL.md`
-- `Documentation/ARTWORK_GRAPH_ARCHITECTURE.md`
-- `Documentation/ARTWORK_QUALITY_MODEL.md`
-- `Documentation/SCENE_UNDERSTANDING_ARCHITECTURE.md`
-- `Documentation/VISUAL_EVIDENCE_MODEL.md`
-- `Documentation/VISUAL_ANALYSIS_ARCHITECTURE.md`
-- `Documentation/ARTISTIC_INTERPRETATION_ARCHITECTURE.md`
 - `Documentation/ARTWORK_PLANNING_ARCHITECTURE.md`
+- `Documentation/ARTWORK_QUALITY_MODEL.md`
+- `Documentation/ARTWORK_GRAPH_ARCHITECTURE.md`
+- `Documentation/REGION_CONSTRUCTION_ARCHITECTURE.md` — first structural domain that consumes Artwork Representation
 
 ---
 
 ## Definition
 
-**Artwork Authoring** is the Generation Engine 3 execution domain that carries out the Artwork Plan through coordinated later authoring subsystems, progressively enriching one coherent authored artwork in the Canonical Artwork Model.
+**Artwork Authoring** is the Generation Engine 3 domain that executes a validated Artwork Plan into one coherent Artwork Representation — recording Authoring Decisions, Authoring State, and Authoring Confidence as durable authored execution truth for the Generation Run.
 
-It answers:
-
-> How does the engine execute the plan to author paintable artwork while remaining faithful to artistic intent and quality objectives?
-
-It does **not** answer:
-
-> What should the artwork mean artistically?
-> What is the generation blueprint?
-> What exact algorithm constructs a region boundary?
+It behaves like an experienced paint-by-number designer receiving a finished authorship blueprint and deciding how that blueprint will be realised as the first authored representation — without reinterpreting the artwork, inventing a new plan, drawing regions, or refining geometry.
 
 ### Separation of concerns
 
@@ -86,130 +91,141 @@ It does **not** answer:
 |---------|----------|-------|
 | Observation | What is present? | Scene Understanding |
 | Structured evidence | What can we confidently observe? | Visual Analysis → Visual Evidence Model |
-| Artistic interpretation | What matters artistically? | Artistic Interpretation |
-| Artwork planning | How should this artwork be authored? | Artwork Planning |
-| Artwork authoring | How is the plan executed into authored artwork? | **Artwork Authoring** |
-| Specific structural realisation | What paintable units/geometry realise the plan? | Region Construction, Geometry Refinement, and related authoring subsystems |
-| Publication | How is validated authorship projected outward? | Export (under readiness) |
+| Artistic interpretation | What artistic meaning should be derived from the evidence? | Artistic Interpretation |
+| Artwork planning | How should this artwork be authored from that intent? | Artwork Planning |
+| **Artwork authoring** | **How should the validated Artwork Plan be realised?** | **Artwork Authoring** |
+| Region construction | What paintable units first realise that representation? | Region Construction |
+| Geometry / paintability / quality / annotation / publication | Later specialised realisation and judgement | Later domains |
 
-Observation determines what exists.  
-Interpretation determines what matters.  
-Planning determines what should be created.  
-Artwork Authoring is responsible for carrying out that plan.
+Planning decides how authorship should proceed.  
+Authoring realises that plan as an authored representation.  
+Region Construction and later domains build structural and evaluative truth upon that representation.
 
-It behaves like a professional paint-by-number artist carefully constructing an artwork while continually respecting the original artistic intent and the agreed design plan.
+### Planning before execution
+
+| Layer | Nature | Domain family |
+|-------|--------|---------------|
+| Import | Objective admission | Pre-creative |
+| Scene Understanding / Visual Analysis | Objective observation and evidence | Pre-creative |
+| Artistic Interpretation | First creative judgement | Creative |
+| Artwork Planning | Executable authorship blueprint | Planning |
+| **Artwork Authoring** | **First authored realisation of the plan** | **Execution** |
+| Region Construction and beyond | Structural realisation, evaluation, publication | Post-authoring structural / evaluative |
+
+Artwork Authoring must not re-enter planning, interpretation, or observation. It executes the Artwork Plan; it does not recreate meaning, evidence, or blueprint.
 
 ---
 
 ## Why Artwork Authoring Exists
 
-A plan without disciplined execution decays into disconnected processing stages:
+If Generation Engine 3 jumps from Artwork Plan to regions without a first execution domain, construction invents private realisation choices:
 
 | Failure without Artwork Authoring | Consequence |
 |-----------------------------------|-------------|
-| Each post-plan domain invents private goals | Plan becomes optional advice |
-| Local geometric convenience overrides intent | Artist-first authorship collapses |
-| Stages enrich incompatible truths | Multiple competing artworks in one run |
-| Refinement loops escape ownership | Unbounded or non-deterministic mutation |
-| Quality objectives are renegotiated mid-flight | Publication readiness loses meaning |
-| Painting Engine is asked to finish bad authorship | Freehand First boundary erodes |
+| Region Construction invents execution posture locally | Plan becomes optional advice |
+| Each later domain makes private realisation choices | Competing authored representations |
+| Artwork Plan never becomes an authored execution contract | Plan remains aspirational |
+| Authoring decisions remain hidden inside construction | Non-reviewable execution taste |
+| Downstream domains lack a stable representation input | Incoherent structural authorship |
+| Planning is silently reopened during construction | Pipeline authority collapses |
 
-Artwork Authoring exists so plan execution is a **controlled evolution of one authored artwork**, not a chain of independent reinterpretations.
+Artwork Authoring exists so later domains inherit one coherent Artwork Representation — not raw plan alone, and not silent algorithmic taste inside Region Construction.
 
 ---
 
-## Guiding Principles
+## Design Principles
 
 Artwork Authoring should:
 
 | Principle | Meaning |
 |-----------|---------|
-| Remain deterministic | Same Artwork Plan and authoring configuration produce the same authored artwork progression |
-| Execute rather than reinterpret | Carry out the plan; do not invent a new plan or new artistic intent |
-| Preserve artistic intent | Authorship remains constrained by Artistic Intent and the Artwork Plan |
-| Maintain one coherent authored artwork | Progressive enrichment of one Canonical Artwork Model / Artwork Graph truth |
-| Coordinate later authoring stages | Subsystems contribute under one execution philosophy and contract |
-| Never replace the Artwork Plan | Execution may realise the plan; it may not silently substitute another blueprint |
-| Remain independent from the Painting Engine | Authorship completes in generation; painting consumes published packages only |
-| Prefer controlled evolution | Later stages refine under ownership rules; they do not restart authorship meaning |
-| Fail closed toward publication | Incomplete or plan-violating authorship cannot pretend to be publication-ready |
-| Keep quality objectives binding | Planned quality posture constrains execution; it is not optional polish |
+| Authoring follows the Artwork Plan | Every Authoring Decision realises the current Artwork Plan; authoring does not invent a competing blueprint |
+| Planning cannot be overridden | Authoring may not silently discard, contradict, or rewrite the Artwork Plan for construction convenience |
+| Deterministic authoring | Same Artwork Plan, Planning Confidence, provenance, and configuration produce the same Artwork Representation |
+| Explainable authoring decisions | Authoring Decisions are explicit, reviewable, and auditable — not hidden taste inside a later stage |
+| One Artwork Representation per Generation Run | One current authored representation authority; no sanctioned competing representation side channels |
+| Fail closed | Incomplete, incoherent, or plan-violating authoring must not pretend to be ready for Region Construction |
+| Ownership before convenience | Authoring writes only what it owns; later domains may not invent private representations to bypass it |
+| Prepare downstream execution | Authoring leaves a stable representation contract that Region Construction and later domains can execute against |
+| Remain independent from the Painting Engine | Authoring is generation authorship only |
 
 ---
 
-## Place in the Generation Pipeline
+## Place in the Architecture
 
 ```
 Import
     ↓
-Scene Understanding / Visual Analysis
+Scene Understanding
+    └── Visual Analysis → Visual Evidence
     ↓
-Artistic Interpretation
+Artistic Interpretation → Artistic Intent / Findings
     ↓
-Artwork Planning
+Artwork Planning → Artwork Plan
     ↓
-Artwork Authoring          ← execution domain begins
-    ├── Region Construction
+Artwork Authoring   ← this domain
+    ↓
+Artwork Representation
+    ↓
+Region Construction
     ├── Paintability Evaluation
     ├── Geometry Refinement
-    ├── Label Planning
-    ├── Quality Validation
-    └── Export Preparation / Export
+    …
 ```
 
-### Architectural role
+### Pipeline role
 
-Artwork Authoring is the bridge between planning and generation.
+| Position | Meaning |
+|----------|---------|
+| After Artwork Planning | Requires current Artwork Plan and Planning Confidence |
+| Before Region Construction | Supplies stable Artwork Representation that construction must realise as Paintable Regions |
+| Before Geometry Refinement | Representation remains an execution constraint on lawful structural change |
+| Before Quality Validation | Provides authored representation posture later judgement uses |
+| Before Publication | Does not publish; prepares only the first authored execution truth |
 
-It is **not** a replacement for Region Construction or other named domains.
-
-It is the execution framework those domains operate under:
-
-| Layer | Role |
-|-------|------|
-| Artwork Planning | Produces the authoritative Artwork Plan |
-| Artwork Authoring | Governs plan execution philosophy, lifecycle, and contracts |
-| Authoring subsystems | Perform owned facet writes that progressively realise the plan |
-| Canonical Artwork Model / Artwork Graph | Hold the one evolving authored truth |
+Artwork Authoring is the bridge from executable planning to structural realisation.
 
 ---
 
 ## Responsibilities
 
-Artwork Authoring owns **plan execution discipline**.
+Artwork Authoring owns **how the Artwork Plan is realised as authored representation**.
 
 ### Core responsibilities
 
 1. **Execute the Artwork Plan**  
-   Ensure post-plan generation realises the current plan rather than improvising a new design.
+   Convert the validated generation blueprint into reviewable Authoring Decisions that realise the plan.
 
-2. **Preserve planning intent and artistic intent**  
-   Keep execution aligned with Artistic Intent and the Artwork Plan throughout authorship.
+2. **Produce one coherent Artwork Representation**  
+   Consolidate Authoring Decisions into one durable authored representation for the run.
 
-3. **Coordinate authoring stages**  
-   Define how successive subsystems contribute to one coherent progression.
+3. **Record Authoring State**  
+   Express the authored execution state so downstream domains know what representation is current and ready.
 
-4. **Maintain consistency throughout generation**  
-   Prevent competing authored truths, silent plan replacement, and incoherent facet states.
+4. **Record Authoring Confidence**  
+   Express how strongly the Artwork Representation is supported by available Artwork Plan, Planning Confidence, and configuration.
 
-5. **Produce progressively richer authored artwork**  
-   Allow the Canonical Artwork Model and Artwork Graph to accumulate authored meaning under ownership rules.
+5. **Preserve Artwork Plan lineage**  
+   Keep the Artwork Representation traceable to the Artwork Plan and Planning Confidence that grounded it.
 
-6. **Enforce deterministic execution**  
-   Require reproducible authorship progression for the same plan and configuration.
+6. **Preserve provenance**  
+   Keep authored representation traceable to Source Identity, run / artwork linkage, and configuration.
 
-7. **Keep downstream authoring aligned with the Artwork Plan**  
-   Make plan obedience an architectural obligation for every authoring subsystem.
+7. **Prepare downstream execution domains**  
+   Provide a stable representation contract that Region Construction and later domains can consume without inventing private execution posture.
 
-8. **Govern controlled refinement loops**  
-   Allow evaluation-driven refinement only under ownership, stop conditions, and intent/plan constraints.
+8. **Produce deterministic authoring decisions**  
+   Emit explicit, reviewable authoring outcomes for the same inputs and configuration.
 
-9. **Protect publication integrity**  
-   Ensure Export Preparation / Export project validated authorship rather than inventing structure during packaging.
+9. **Enrich authored graph meaning**  
+   Attach representation anchors and realisation relationships to the Artwork Graph without creating Paintable Regions or refining geometry.
+
+10. **Constrain later lawful change**  
+    Provide a representation that Region Construction, Refinement, Evaluation, and Validation must respect as the first authored execution truth.
 
 ### Responsibility boundary in one sentence
 
-Artwork Authoring executes the plan through coordinated subsystems; it does not reinterpret the artwork’s purpose or redesign the blueprint.
+Artwork Authoring decides how the Artwork Plan is realised as Artwork Representation; Region Construction decides what Paintable Regions first embody that representation.
 
 ---
 
@@ -219,18 +235,26 @@ Artwork Authoring must **never**:
 
 | Prohibited action | Rightful owner |
 |-------------------|----------------|
-| Observe the source image as a new observational authority | Scene Understanding / Visual Analysis |
-| Perform artistic interpretation | Artistic Interpretation |
-| Create a new Artwork Plan | Artwork Planning |
-| Override quality objectives to force success | Nobody — re-plan or fail/review |
-| Modify source / visual evidence | Scene Understanding / Visual Analysis |
-| Define region-construction algorithms | Future Region Construction architecture / implementation milestones |
-| Define geometry-generation techniques | Geometry Refinement (`Documentation/GEOMETRY_REFINEMENT_ARCHITECTURE.md`) / implementation milestones |
-| Perform Painting Engine responsibilities | Painting Engine / Jeska app |
-| Weaken Freehand First to hide authorship defects | Nobody — fix generation |
-| Publish without readiness | Quality Validation / Export gate |
+| Reinterpret the artwork / rewrite Artistic Intent | Artistic Interpretation |
+| Create or replace an Artwork Plan | Artwork Planning |
+| Create Paintable Regions / Region Models | Region Construction |
+| Optimise or refine geometry / boundaries | Geometry Refinement |
+| Merge or split regions | Region Construction / Geometry Refinement |
+| Evaluate paintability of authored shapes | Paintability Evaluation |
+| Validate finished artwork quality | Quality Validation |
+| Place labels / author annotation | Annotation & Label Planning |
+| Publish artwork / write export packages | Publication & Export |
+| Re-observe raw source imagery | Scene Understanding / Visual Analysis |
+| Consume Observations, Visual Evidence, Artistic Findings, or Artistic Intent as authoring authority | Upstream domains own those; Authoring executes Plan only |
+| Compensate inside the Painting Engine | Nobody — fix generation instead |
 
-Artwork Authoring coordinates execution. Specific algorithmic realisation remains owned by the individual authoring subsystems under this contract.
+### Clarifying “realisation” vs “construction”
+
+Artwork Authoring may record Authoring Decisions that realise preservation, simplification, detail, density, and execution posture from the Artwork Plan into an Artwork Representation.
+
+It must not execute those decisions by mutating regions, geometry, realised palette assignments, labels, paintability findings, quality records, or publication readiness.
+
+Creating Paintable Regions and geometry remains owned by Region Construction and later domains under representation and plan constraints.
 
 ---
 
@@ -241,278 +265,152 @@ Artwork Authoring coordinates execution. Specific algorithmic realisation remain
 | Relationship | Meaning |
 |--------------|---------|
 | Artwork Planning | Creates the authoritative generation blueprint |
-| Artwork Authoring | Executes that blueprint through later subsystems |
+| Artwork Authoring | Realises that blueprint as Artwork Representation |
 
-Authoring reads the current Artwork Plan as binding.  
+Authoring **reads** the current Artwork Plan and Planning Confidence as binding.  
 It must not create, replace, or casually rewrite the plan.
 
-If the plan cannot be realised under constraints, lawful responses are:
-
-- controlled refinement within plan/intent constraints
-- intentional return to Planning / Interpretation under orchestration rules
-- fail/review
-
-Silent plan substitution is unlawful.
-
-### Artistic Interpretation
-
-Artistic Intent remains an active constraint during authoring.
-
-Execution may refine geometry and lawful structure; it may not reinterpret what matters artistically unless Artistic Interpretation is intentionally re-run.
+If authoring cannot realise the plan under configuration constraints, it fails closed or requires intentional upstream re-planning / configuration change — it does not silently rewrite the plan.
 
 ### Canonical Artwork Model
 
-Artwork Authoring governs progressive enrichment of authored facets after planning:
+Artwork Authoring is the **primary writer** of Artwork Representation, Authoring Decisions, Authoring State, and Authoring Confidence as durable authored execution truth for the run.
 
-- Region Design
-- Geometry
-- Palette Design realisation
-- Paintability Findings
-- Label Plan
-- Quality Record
-- Publication Readiness
+| Model interaction | Rule |
+|-------------------|------|
+| Reads | Artwork Plan (including Planning Decisions and Planning Confidence); Source Identity for provenance; generation / authoring configuration |
+| Writes | Artwork Representation; Authoring Decisions; Authoring State; Authoring Confidence |
+| Enriches | Representation anchors and realisation relationships in the Artwork Graph |
+| Must never modify | Artistic Intent, Artwork Plan, Visual Evidence, Source Identity, Region Design, Geometry, Paintability Findings, Label Plan, Quality Record, Publication Readiness |
 
-Observation and interpretation facets remain upstream truths. Authoring builds upon them; it does not overwrite them for convenience.
+### Region Construction
 
-### Artwork Graph
+| Relationship | Meaning |
+|--------------|---------|
+| Artwork Authoring | Produces the Artwork Representation that construction realises |
+| Region Construction | Creates the first Paintable Regions that embody that representation |
 
-Authoring progressively deepens structural, geometric, evaluative, guidance, and publication meaning layers of one Artwork Graph.
-
-It must not fork a parallel “execution graph” that Export prefers over the Canonical Artwork Model’s current graph.
+Region Construction **reads** Artwork Representation as the first authored execution input and continues to respect the Artwork Plan as binding blueprint lineage.  
+It must not invent a private competing representation.
 
 ### Artwork Quality Model
 
-Planned quality objectives remain binding during authoring.
+Planned quality objectives remain binding through authoring as plan lineage.
 
-| Quality role during authoring | Meaning |
-|-------------------------------|---------|
-| Guide construction and refinement choices | Subsystems optimise toward planned quality posture |
-| Inform evaluation findings | Paintability/quality evidence is first-class |
-| Gate publication | Quality Validation judges finished authorship |
-| Forbid objective override | Authoring may not redefine the quality bar to force publish |
+| Quality interaction | Meaning |
+|---------------------|---------|
+| Reads planned quality posture through the Artwork Plan | Realises planned fairness / density / fidelity posture into representation |
+| Does not write Quality Record or Publication Readiness | Validation remains later |
+| Does not renegotiate the quality bar | Authoring may not redefine objectives to force construction readiness |
 
----
+### Artistic Interpretation / Visual Analysis / Scene Understanding
 
-## Inputs and Outputs
+Interpretation, evidence, and observation are complete before Artwork Planning.
 
-### Reads
+Artwork Authoring does **not** consume Artistic Intent, Artistic Findings, Observations, or Visual Evidence as authoring inputs.  
+Those domains grounded the Artwork Plan; Authoring executes the Plan, not upstream meaning or evidence.
 
-| Input | Source | Purpose |
-|-------|--------|---------|
-| Artwork Plan | Artwork Planning | Binding generation blueprint |
-| Artistic Intent / Findings | Artistic Interpretation | Binding artistic constraints |
-| Supporting observational context | Scene Understanding / Visual Evidence | Evidence construction may consult without rewriting |
-| Authoring configuration | Run configuration | Deterministic execution posture |
-| Current Canonical Artwork Model / Artwork Graph | Shared authored truth | Progressive enrichment surface |
-| Artwork Quality Model | Quality architecture | Binding dimensional targets and trade-off rules |
+Artistic Intent remains durable upstream truth and continues to constrain the run through the Artwork Plan. Authoring preserves that lineage by obeying the plan — not by reopening interpretation.
 
-### Creates / coordinates
+### Artwork Graph
 
-Artwork Authoring itself is an execution domain. Concrete facet writes are performed by owning subsystems under the Authoring Contract:
+Artwork Authoring adds:
 
-| Progressive authored outcomes | Typical owning subsystem |
-|-------------------------------|--------------------------|
-| Region Design + initial Geometry + palette realisation | Region Construction |
-| Topology / adjacency / hierarchy currency | Region Construction; lawful updates during refinement |
-| Paintability Findings | Paintability Evaluation |
-| Refined Geometry (+ lawful Region Design updates) | Geometry Refinement |
-| Label Plan | Label Planning |
-| Quality Record + Publication Readiness | Quality Validation |
-| Publication projection inputs / package projection | Export Preparation / Export |
+- Representation anchors
+- Realisation relationships expressing how the plan is being authored
+- Constraint relationships later structural domains must respect
 
-### Validates
-
-- That authoring stages are executing against the current plan rather than a private substitute
-- That progressive model/graph state remains coherent under ownership rules
-- That refinement loops remain bounded and intent/plan-constrained
-- That publication preparation does not invent unvalidated structure
-- Deterministic closure expectations for the authoring progression
-
-### Deliberately does not modify
-
-| Forbidden write target | Reason |
-|------------------------|--------|
-| Source Identity | Owned by Import |
-| Visual Evidence / Scene Understanding observational content | Owned by observation stack |
-| Artistic Intent / Findings | Owned by Artistic Interpretation |
-| Artwork Plan (except via intentional re-planning orchestration) | Owned by Artwork Planning |
-| Painting Engine runtime state | Outside generation |
-| Consumer save / progress data | Jeska application |
+It does **not** create authored regions, boundaries, or labels.
 
 ---
 
-## Authoring Lifecycle
+## Inputs
 
-Authoring is a controlled evolution of one artwork, not disconnected processing stages.
+### Accepted inputs
 
-```
-Planned
-  → Constructed
-  → Evaluated
-  → Refined
-  → Labelled
-  → Validated
-  → Publication-prepared / Published
-```
+Artwork Authoring accepts only trustworthy execution foundations:
 
-### Progressive enrichment
+| Input | Meaning |
+|-------|---------|
+| Artwork Plan | Durable executable generation blueprint for the run, including Planning Decisions |
+| Planning Confidence | Explicit certainty / sufficiency of the Artwork Plan |
+| Provenance | Source Identity and run / artwork linkage from Import |
+| Generation Configuration | Deterministic authoring posture — difficulty, collection, style, size class, and related configuration identity |
 
-Each authoring subsystem contributes owned meaning while preserving:
+### Forbidden inputs
 
-1. One Artwork Plan
-2. One Artistic Intent
-3. One Canonical Artwork Model
-4. One Artwork Graph
-5. One planned quality posture
+Artwork Authoring must **not** consume:
 
-New information is added or lawfully updated under ownership. Stages do not restart authorship by inventing independent goals.
+| Forbidden input | Reason |
+|-----------------|--------|
+| Raw source imagery | Observation, interpretation, and planning are complete; re-pixel analysis would recreate upstream domains |
+| Observations | Observations are pre-evidence Scene Understanding records; Authoring executes Plan only |
+| Visual Evidence | Evidence grounded Intent; Intent grounded Plan; Authoring must not re-derive meaning from evidence |
+| Artistic Findings | Findings belong to Interpretation; they are not a parallel authoring authority |
+| Artistic Intent | Intent remains upstream interpretive truth; the Artwork Plan already realises it for execution |
+| Region Models | Regions do not exist yet and would invert the pipeline |
+| Geometry | Geometry authorship is later |
+| Paintability Findings / Quality Record | Later evaluative artefacts |
 
-### Stage contributions (conceptual)
-
-| Lifecycle movement | Contribution |
-|--------------------|--------------|
-| Planned → Constructed | Region Construction realises plan as regions, topology, initial geometry, palette realisation |
-| Constructed → Evaluated | Paintability Evaluation records painter-facing findings without silent mutation |
-| Evaluated → Refined | Geometry Refinement improves form under intent/plan constraints; topology updates only when lawful |
-| Refined → Labelled | Label Planning attaches guidance to refined structure |
-| Labelled → Validated | Quality Validation judges whole authorship and readiness |
-| Validated → Published | Export Preparation / Export projects validated authorship into the ecosystem contract |
-
-### Controlled refinement loops
-
-When evaluation or validation requests further work:
-
-1. Findings/quality records remain explicit in the model
-2. Only owning subsystems may mutate owned facets
-3. Artistic Intent and Artwork Plan constrain lawful change
-4. Stop conditions exist (bounded attempts; irreducible failure → reject/review)
-5. Loops never escape into the Painting Engine
-6. Re-entry to Planning or Interpretation is intentional orchestration, not silent local taste
-
-### Coherence across evolution
-
-At every authoring step:
-
-- Current facets remain unambiguous
-- Dependent stale findings are refreshed by their owners after structural change
-- Diagnostic history may exist, but current authored truth is singular
-- Export reads only validated current authorship
+Artwork Authoring must not proceed as if successful when the Artwork Plan is absent, incomplete, or Planning Confidence signals that the plan is insufficient for authoring — unless an explicit, reviewable degraded-authoring policy is part of configuration and still deterministic.
 
 ---
 
-## Authoring Contract
+## Outputs
 
-Every future authoring subsystem must follow this contract.
+Artwork Authoring produces architectural concepts — not algorithms, scores, or implementation types.
 
-Named participants include (and may be specialised by later milestones):
+### Primary outputs
 
-- Region Construction
-- Region Topology (as structural relationship authorship within/alongside construction and lawful refinement)
-- Geometry Refinement
-- Paintability Evaluation (and any paintability-driven refinement coordination)
-- Label Planning
-- Quality Validation
-- Export Preparation / Export
+#### Artwork Representation
 
-### Contract obligations
+The durable authored execution representation for the Generation Run.
 
-Each authoring subsystem must:
+Authoring Decisions populate and explain the Artwork Representation. There is one representation authority for the run. Decisions do not exist as a competing side channel beside the Representation.
 
-1. **Execute part of the Artwork Plan**  
-   Contribute owned outcomes that realise plan constraints — not invent a private design brief.
+Artwork Representation is the first authored realisation of the Artwork Plan. It is not a Region Model, not geometry, and not a publication package.
 
-2. **Preserve Artistic Intent**  
-   Refuse changes that abandon interpretive purpose for local convenience.
+#### Authoring Decisions
 
-3. **Write only owned facets**  
-   Honour Canonical Artwork Model ownership. No silent cross-domain mutation.
+Structured authoring outcomes that make plan realisation explicit, auditable, and reusable.
 
-4. **Enrich one Artwork Graph**  
-   Update the shared relational truth; do not fork a competing execution graph.
+Decisions explain how preservation, simplification, detail, density, execution priority, and related plan posture are realised as authored representation — without constructing regions or refining geometry.
 
-5. **Remain deterministic**  
-   Same relevant inputs and configuration produce the same owned outputs.
+#### Authoring State
 
-6. **Record explicit findings when judging**  
-   Evaluation domains annotate; they do not secretly rebuild structure.
+Explicit authored execution state for the run — what representation is current, coherent, and ready for downstream structural domains.
 
-7. **Respect quality objectives**  
-   Optimise toward the Artwork Quality Model under planned posture; do not override the bar to force completion.
+Authoring State makes progression reviewable. It is not Region Construction lifecycle ownership and not Publication Readiness.
 
-8. **Support progressive coherence**  
-   Leave the model in a coherent state for the next lawful stage.
+#### Authoring Confidence
 
-9. **Fail closed when contracts cannot be met**  
-   Do not emit pretended success that later stages must launder.
+Authoring confidence in the Artwork Representation given the available Artwork Plan, Planning Confidence, and configuration.
 
-10. **Stay independent from the Painting Engine**  
-    Never rely on runtime painting compensation.
+Authoring Confidence makes uncertainty explicit so Region Construction does not inherit false certainty.
 
-### Contract prohibitions
+### What these outputs are not
 
-Authoring subsystems must not:
+| Outputs are not… | Because… |
+|------------------|----------|
+| Artwork Plan | Plan remains upstream executable blueprint; Representation realises it |
+| Artistic Intent | Intent remains upstream interpretive truth |
+| Final regions or boundaries | Region Construction / Geometry Refinement own structural authorship |
+| Merge/split executions | Structural mutation is later |
+| Realised paint-number assignments on regions | Colour commitment and labelling are later |
+| Paintability scores of authored regions | Those require constructed geometry |
+| Quality Record or Publication Readiness | Validation and publication remain later |
+| Permission to skip Region Construction | Authoring never replaces structural authorship |
+| Permission to ignore the Artwork Plan | Representation preserves the Plan; it does not cancel it |
 
-- Re-observe the source as a replacement for Visual Evidence
-- Re-interpret artistic meaning without intentional Interpretation re-entry
-- Create or replace the Artwork Plan locally
-- Treat preview/line-art images as authoritative geometry
-- Publish unvalidated structure through Export Preparation shortcuts
-- Maintain private “fixed” representations that Export prefers over the Canonical Artwork Model
+### Output destination
 
-### Subsystem role summary under the contract
-
-| Subsystem | Executes plan by… |
-|-----------|-------------------|
-| Region Construction | Realising paintable units, topology, initial geometry, palette realisation |
-| Region Topology | Keeping adjacency/hierarchy/grouping relationships coherent with authored structure |
-| Paintability Evaluation | Judging fairness/readability risk against planned posture |
-| Geometry Refinement | Improving painter-facing geometry within intent/plan constraints |
-| Label Planning | Preparing guidance layout on refined structure |
-| Quality Validation | Judging whole-artwork quality and publication readiness |
-| Export Preparation / Export | Projecting validated authorship without reinterpretation |
-
-Future subsystem architecture documents specialise techniques and facet details. They must not weaken this contract.
-
----
-
-## Determinism
-
-Artwork Authoring guarantees deterministic execution philosophy.
-
-### Determinism rule
-
-The same:
-
-- current Artwork Plan
-- current Artistic Intent
-- relevant supporting model state
-- authoring configuration
-
-must always produce the same authored artwork progression and outcomes under the Authoring Contract.
-
-### What determinism requires
-
-| Requirement | Meaning |
-|-------------|---------|
-| Stable plan input | Execution does not silently mutate the blueprint |
-| Owned deterministic subsystem behaviour | Each stage is reproducible for its inputs |
-| Bounded refinement policy | Loops use deterministic stop/repair policy, not random score chasing |
-| Singular current truth | No racey competing authored states |
-| Explicit configuration identity | Posture differences are configuration-bound, not hidden variation |
-
-### What determinism forbids
-
-- Random structural exploration presented as authority
-- Wall-clock or race-dependent authorship
-- Non-reviewable “creative drift” during execution
-- Unbounded improve-until-better loops
-- Painting-time reinterpretation presented as generation determinism
-
-### Determinism across subsystems
-
-Artwork Authoring does not replace subsystem determinism guarantees.
-
-It requires that the **composition** of subsystem executions remain a deterministic plan realisation for the run.
+| Output | Destination | Purpose |
+|--------|-------------|---------|
+| Authoring Decisions | Artwork Representation | Structured plan realisation |
+| Artwork Representation | Canonical Artwork Model | Durable authored execution truth for the run |
+| Authoring State | Within Artwork Representation / Authoring Decisions | Explicit readiness and progression signalling |
+| Authoring Confidence | Within Artwork Representation / Authoring Decisions | Trust and sufficiency signalling for construction readiness |
+| Representation anchors / realisation relationships | Artwork Graph | Relational expression of how the plan is being realised |
 
 ---
 
@@ -520,40 +418,140 @@ It requires that the **composition** of subsystem executions remain a determinis
 
 ### What Artwork Authoring owns
 
-- The execution philosophy for post-plan generation
-- The Authoring Contract binding later authoring subsystems
-- Coordination rules for progressive enrichment and controlled refinement loops
-- Plan-alignment obligations during authorship
-- Deterministic execution expectations across the authoring span
-- Protection of singular authored truth during execution
+- Artwork Representation
+- Authoring Decisions
+- Authoring State
+- Authoring Confidence as authoring truth
+- Representation anchors and realisation relationships it creates in the Artwork Graph
+- Deterministic authoring behaviour for the same Artwork Plan and configuration
+- Local coherence validation of its authoring outputs
 
 ### What it contributes
 
-- A coherent bridge from Artwork Plan to authored artwork
-- Shared rules that prevent disconnected stage behaviour
-- Long-term extensibility surface for new authoring subsystems
-- Architectural assurance that execution cannot quietly become reinterpretation
-- A maintainable boundary between planning, authoring, validation, and painting
-
-### What it guarantees
-
-See [Guarantees](#guarantees).
+- First authored realisation of the Artwork Plan for the run
+- Explicit, reviewable Authoring Decisions grounded in plan lineage
+- A stable input contract for Region Construction
+- Constraints that protect plan obedience during later structural realisation and evaluation
+- Explainable authoring rationale for Studio audit and future regression
 
 ### What it deliberately does not own
 
 | Concern | Owner |
 |---------|-------|
 | Source admission | Import |
-| Visual evidence | Scene Understanding / Visual Analysis |
-| Artistic Findings / Intent | Artistic Interpretation |
-| Artwork Plan creation | Artwork Planning |
-| Specific region-construction methods | Region Construction (`Documentation/REGION_CONSTRUCTION_ARCHITECTURE.md`) |
-| Specific geometry techniques | Geometry Refinement (`Documentation/GEOMETRY_REFINEMENT_ARCHITECTURE.md`) |
-| Final quality judgement contents | Quality Validation |
-| Package format contract | `EXPORT_FORMAT.md` / Export |
+| Observations | Scene Understanding |
+| Visual Evidence creation | Scene Understanding / Visual Analysis |
+| Artistic Findings / Artistic Intent | Artistic Interpretation |
+| Artwork Plan / Planning Decisions / Planning Confidence | Artwork Planning |
+| Region Model | Region Model / Region Construction |
+| Geometry | Region Construction / Geometry Refinement |
+| Realised palette assignments as constructed structure | Region Construction |
+| Paintability | Paintability Evaluation |
+| Quality Validation | Quality Validation |
+| Annotation / Label Plan | Annotation & Label Planning |
+| Publication | Publication & Export |
 | Painting behaviour | Painting Engine / Jeska app |
 
-Individual subsystems retain facet ownership. Artwork Authoring owns the execution discipline under which those ownerships operate after planning.
+---
+
+## Lifecycle
+
+### Architectural lifecycle
+
+```
+Artwork Plan
+        │
+        ▼
+Artwork Authoring
+        │
+        ▼
+Artwork Representation
+        │
+        ▼
+Region Construction
+```
+
+### Lifecycle ownership
+
+| Stage | Artwork Authoring state | Owner of stage meaning |
+|-------|-------------------------|------------------------|
+| Planned | Eligible once Artwork Plan is current and Planning Confidence allows authoring | Artwork Planning supplies the plan |
+| Authored representation | Artwork Representation written; Authoring Decisions current; Authoring State and Authoring Confidence recorded | **Artwork Authoring** |
+| Constructed and beyond | Representation remains durable constraint and execution lineage | Region Construction and later domains consume Representation; they do not own it |
+
+### Persistence
+
+Artwork Representation / Authoring Decisions persist throughout the remainder of the authoring run:
+
+```
+Artwork Plan / Planning Decisions (durable executable blueprint)
+    + Artwork Representation / Authoring Decisions (durable authored realisation)
+        → Authored Regions / Geometry / Labels / Quality / Publication
+```
+
+Later domains **build upon** the representation. They do not erase it for local convenience.
+
+### Stability for Region Construction
+
+Artwork Authoring completes when:
+
+1. Authoring Decisions are written
+2. Artwork Representation is current in the Canonical Artwork Model
+3. Authoring State expresses construction-ready representation
+4. Authoring Confidence is recorded
+5. Representation graph anchors/relationships express that realisation
+6. Local representation coherence and plan alignment are validated
+7. Region Construction may treat the representation as a stable input
+
+Region Construction must not require Authoring to keep mutating the representation during construction, except via an intentional re-authoring pass.
+
+### Re-authoring
+
+Intentional re-authoring:
+
+- Produces new current Authoring Decisions / Artwork Representation
+- Invalidates dependent facets (regions, geometry, labels, quality, readiness; and palette realisation as needed) under Canonical Artwork Model rules
+- Does not rewrite the Artwork Plan unless Planning is also intentionally re-run
+
+### Invalidation from upstream
+
+If Artwork Planning is intentionally re-run, prior Artwork Representation becomes invalidated until Artwork Authoring runs again against the new Artwork Plan.
+
+---
+
+## Determinism
+
+Artwork Authoring must be deterministic.
+
+### Determinism rule
+
+The same:
+
+- current Artwork Plan / Planning Decisions
+- Planning Confidence
+- Source Identity provenance linkage
+- generation / authoring configuration
+
+must always produce the same Authoring Decisions and Artwork Representation.
+
+### What determinism forbids
+
+| Forbidden dependency | Why |
+|----------------------|-----|
+| Random representation exploration as authority | Non-reproducible artworks |
+| Wall-clock or race-sensitive outcomes | Unstable runs |
+| Hidden per-run subjective variation | Breaks audit and regression |
+| Silent re-authoring mid-pipeline | Downstream domains lose a stable contract |
+| Re-deriving representation from raw pixels, Visual Evidence, or Artistic Intent | Bypasses Artwork Plan authority |
+| Non-reviewable optimiser loops as representation authority | Representation cannot be replayed |
+
+### Determinism under configuration
+
+Different difficulty, collection, style, abstraction, or genre postures may yield different representations for the same Artwork Plan.
+
+That is still deterministic if posture is part of the run configuration identity.
+
+Architecture must not vary; posture may.
 
 ---
 
@@ -561,58 +559,61 @@ Individual subsystems retain facet ownership. Artwork Authoring owns the executi
 
 Artwork Authoring guarantees:
 
-1. **Plan execution** — Post-plan generation is obligated to realise the current Artwork Plan.
-2. **No silent reinterpretation** — Authoring does not replace Artistic Intent or the Artwork Plan.
-3. **Singular authored truth** — Progressive enrichment updates one Canonical Artwork Model / Artwork Graph.
-4. **Coordinated progression** — Authoring stages contribute under one lifecycle and contract.
-5. **Deterministic execution philosophy** — Same plan and configuration yield the same authored progression expectations.
-6. **Controlled refinement** — Evaluation-driven changes remain owned, bounded, and intent/plan-constrained.
-7. **Quality posture binding** — Planned quality objectives remain constraints during execution.
-8. **Publication integrity** — Export Preparation may not invent authoritative structure absent validated authorship.
-9. **Painting Engine independence** — Authorship defects are not deferred to runtime compensation.
-10. **Extensible stability** — New authoring subsystems can join without changing Artwork Authoring’s role.
+1. **Determinism** — Same Artwork Plan, Planning Confidence, provenance, and configuration produce the same Artwork Representation.
+2. **Plan grounding** — Authoring Decisions are judgements about current Artwork Plan, not a silent second planning store.
+3. **Plan preservation** — The representation realises the Artwork Plan; it does not silently contradict or discard it.
+4. **Explicit representation** — Authored realisation is durable and reviewable in the Canonical Artwork Model.
+5. **Non-construction** — Authoring does not create regions, refine geometry, assign realised paint numbers, evaluate paintability, validate quality, annotate, or publish artwork.
+6. **Single authoritative representation** — One current Artwork Representation per Generation Run.
+7. **Construction readiness signalling** — Incomplete/incoherent authoring does not pretend to be a stable Region Construction input.
+8. **Downstream constraint value** — Current representation remains the lawful first authored execution truth for construction, refinement, and later judgement.
+9. **No plan destruction** — Authoring never replaces or silently rewrites the Artwork Plan.
+10. **Painting Engine independence** — No dependency on runtime painting compensation.
 
 ---
 
 ## Extension Philosophy
 
-Generation Engine 3 will continue to evolve.
+Future authoring capabilities will evolve.
 
-Future authoring subsystems should be introducible without changing Artwork Authoring’s role.
+The architecture must allow deeper realisation strategy without changing Artwork Authoring’s core responsibilities.
 
 ### Stable role under evolution
 
-No matter how many authoring subsystems exist, Artwork Authoring remains:
+No matter how sophisticated authoring becomes, Artwork Authoring remains:
 
-> the execution domain that ensures the Artwork Plan is carried out through coordinated, deterministic, intent-preserving enrichment of one authored artwork.
+> the domain that determines how a validated Artwork Plan should be realised as a deterministic Artwork Representation — without reinterpreting the artwork, creating regions, or generating geometry.
 
 ### Lawful extension patterns
 
 | Extension | How it should land |
 |-----------|--------------------|
-| New authoring subsystem | Accepts Authoring Contract; owns clear facets; consumes plan/intent |
-| Richer topology policies | Under Region Construction / topology ownership, still plan-aligned |
-| Additional refinement strategies | Behind Geometry Refinement contracts; bounded and deterministic |
-| New evaluative findings classes | Via evaluation domains; annotate rather than secretly mutate |
-| Studio-guided authoring overrides | Write through owning subsystems and model ownership; re-validate |
-| Replaceable realisation techniques | Swap methods without changing execution philosophy |
+| Difficulty-aware authoring | Configuration-bound realisation posture; same domain role and ownership |
+| Style-aware authoring | Configuration-bound bias over the same Artwork Plan |
+| Adaptive authoring | Deepen Authoring Decisions under configuration; still one Representation authority |
+| Collection consistency | Shared posture across runs; still one Representation authority per Generation Run |
+| Future execution strategies | Deepen Authoring Decisions / Authoring State inside the Representation |
+| Human-in-the-loop authoring overrides in Studio | Write through Representation ownership; remain explicit and determinate after apply |
+| Replaceable authoring strategies | Swap techniques behind stable Representation / Authoring Decision contracts |
 
 ### Unlawful extension patterns
 
 | Anti-pattern | Why unlawful |
 |--------------|--------------|
-| Subsystem that invents a private plan | Breaks single-blueprint execution |
-| “Authoring” that re-interprets art freely | Steals Interpretation |
-| Side-channel geometry preferred by Export | Forks authored truth |
-| Non-deterministic creative execution | Breaks reproducibility |
-| Painting Engine completion of unfinished authorship | Violates generation/painting boundary |
-| Unbounded optimiser loops as architecture | Violates controlled refinement |
+| “Authoring” that emits regions or boundaries | Steals construction |
+| Authoring that executes merges/splits | Steals structural authorship |
+| Authoring that rewrites the Artwork Plan | Destroys plan/author boundary |
+| Authoring that re-reads raw pixels, Visual Evidence, or Artistic Intent as authority | Bypasses Artwork Plan |
+| Non-deterministic creative variation as authority | Breaks replay and quality regression |
+| Runtime re-authoring inside Painting Engine | Violates generation/painting boundary |
+| Side-channel representation used by Export while Representation says otherwise | Creates competing authorship truth |
+| Parallel authoring pipelines per technique | Fragments one-run representation authority |
 
 ### Configuration vs architecture
 
-Authoring posture may vary with difficulty/collection configuration already captured in the plan.
+Authoring posture may vary by style, abstraction, genre, difficulty, or collection configuration.
 
-Architecture must not vary per technique convenience. New capabilities extend subsystems under this execution domain; they do not create parallel authoring pipelines.
+Architecture must not vary per technique convenience. New capabilities extend Authoring Decisions / Representation under this domain; they do not create parallel authoring pipelines.
 
 ---
 
@@ -620,60 +621,58 @@ Architecture must not vary per technique convenience. New capabilities extend su
 
 This milestone intentionally does **not** define:
 
-- Region generation algorithms or geometry techniques
-- Topology extraction methods
-- Paintability metric formulas
-- Label placement algorithms
-- Swift types or orchestration APIs
-- Concrete stop-condition numbers for refinement loops
-- UI for authoring inspection
+- Algorithms or heuristics for realisation, density execution, or representation scoring
+- AI models or training regimes
+- Numerical weights or scoring equations
+- Swift types or storage schemas
+- Thresholds for “enough authoring”
+- UI for representation visualisation or override tooling
+- Region Construction internals beyond consumption of stable representation
 - Changes to Freehand First, Painting Engine behaviour, or `.jeska` format
 
-Those belong to later subsystem milestones after this execution architecture is accepted.
+Those belong to later milestones after this architecture is accepted.
 
 ---
 
 ## Architectural Rules
 
-1. **Artwork Authoring executes the Artwork Plan; it does not create or replace it.**
-2. **Authoring is controlled evolution of one authored artwork, not disconnected stage improvisation.**
-3. **Every authoring subsystem must follow the Authoring Contract.**
-4. **Artistic Intent and the Artwork Plan remain binding constraints throughout execution.**
-5. **Authoring never observes, re-interprets, or re-plans as a substitute for upstream domains.**
-6. **Progressive enrichment updates one Canonical Artwork Model and one Artwork Graph.**
-7. **Deterministic plan + configuration must yield deterministic authored progression.**
-8. **Refinement loops are owned, bounded, and intent/plan-constrained.**
-9. **Quality objectives may not be overridden to force publication.**
-10. **Export Preparation projects validated authorship; it does not invent authoritative structure.**
-11. **Artwork Authoring remains completely independent from the Painting Engine.**
-12. **Future authoring subsystems extend this domain’s contract; they do not bypass it.**
+1. **Artwork Authoring is the bridge from Artwork Plan to authored realisation — it does not reinterpret the artwork.**
+2. **Artwork Authoring determines how the Artwork Plan will be realised — not what is artistically important, not the plan itself, and not the final geometry of what is created.**
+3. **Authoring accepts Artwork Plan, Planning Confidence, Provenance, and Generation Configuration; it does not consume raw imagery, Observations, Visual Evidence, Artistic Findings, or Artistic Intent.**
+4. **Region Construction, not Artwork Authoring, owns Paintable Region creation.**
+5. **Artwork Planning, not Artwork Authoring, owns the Artwork Plan.**
+6. **Artistic Interpretation, not Artwork Authoring, owns Artistic Findings and Artistic Intent.**
+7. **Artwork Authoring never creates regions, refines geometry, evaluates paintability, validates quality, places labels, or publishes artwork.**
+8. **Artwork Authoring never overrides or silently rewrites the Artwork Plan.**
+9. **Artwork Representation, Authoring Decisions, Authoring State, and Authoring Confidence are explicit, durable, and reusable by later domains.**
+10. **There is one current Artwork Representation per Generation Run.**
+11. **The same Artwork Plan and configuration always produce the same authoring outcomes.**
+12. **The representation constrains lawful later change; convenience may not silently discard it.**
+13. **Realisation may be recorded; structural or colour execution may not occur here.**
+14. **Artwork Authoring remains completely independent from the Painting Engine.**
+15. **Extensions deepen realisation strategy without changing the domain’s core responsibilities.**
+16. **If a feature requires reinterpretation, re-planning, geometry authorship, realised palette commitment, labelling, quality scoring, or publication, it does not belong in Artwork Authoring.**
 
-If a proposed change violates these rules, redesign the change — do not let execution become reinterpretation.
+If a proposed change violates these rules, redesign the change — do not collapse authoring into planning, interpretation, observation, or construction.
 
 ---
 
 ## Related Documents
 
 - `Documentation/DESIGN_PRINCIPLE_GENERATION_ENGINE_3.md` — Official Generation Engine 3 design principle.
-- `Documentation/GENERATION_ENGINE_3_ARCHITECTURE.md` — Master architecture; post-plan domains operate under this execution framework.
-- `Documentation/CANONICAL_ARTWORK_MODEL.md` — Progressive authored truth enriched during authoring.
-- `Documentation/ARTWORK_GRAPH_ARCHITECTURE.md` — Relational structure deepened during authoring.
-- `Documentation/ARTWORK_QUALITY_MODEL.md` — Quality objectives binding during execution and validation.
-- `Documentation/SCENE_UNDERSTANDING_ARCHITECTURE.md` — Upstream observation; not re-entered as authoring shortcut.
-- `Documentation/VISUAL_EVIDENCE_MODEL.md` — Upstream evidence; supporting context only during authoring.
-- `Documentation/VISUAL_ANALYSIS_ARCHITECTURE.md` — Upstream structured evidence production.
-- `Documentation/ARTISTIC_INTERPRETATION_ARCHITECTURE.md` — Authoritative Artistic Interpretation architecture (Milestone E3.20); Artistic Intent constraints authoring must preserve.
-- `Documentation/ARTWORK_PLANNING_ARCHITECTURE.md` — Authoritative Artwork Planning architecture (Milestone E3.21); Artwork Plan that authoring executes.
-- `Documentation/IMPORT_ARCHITECTURE.md` — Authoritative Import architecture (Milestone E3.11); Source Identity provenance authoring must not rewrite or re-admit as a shortcut.
-- `Documentation/REGION_MODEL_ARCHITECTURE.md` — Authoritative Region Model architecture (Milestone E3.12); shared Paintable Region definition authoring subsystems create and enrich.
-- `Documentation/REGION_CONSTRUCTION_ARCHITECTURE.md` — Authoritative Region Construction architecture (Milestone E3.13); first structural authoring subsystem under this execution domain.
-- `Documentation/GEOMETRY_REFINEMENT_ARCHITECTURE.md` — Authoritative Geometry Refinement architecture (Milestone E3.14); improves authored geometry under controlled refinement discipline.
-- `Documentation/PAINTABILITY_EVALUATION_ARCHITECTURE.md` — Authoritative Paintability Evaluation architecture (Milestone E3.15); non-mutating paintability evidence under the Authoring Contract.
-- `Documentation/QUALITY_VALIDATION_ARCHITECTURE.md` — Authoritative Quality Validation architecture (Milestone E3.16); publication authority under the Authoring Contract.
-- `Documentation/ANNOTATION_AND_LABEL_PLANNING_ARCHITECTURE.md` — Authoritative Annotation & Label Planning architecture (Milestone E3.17); creates the Annotation Layer / Label Plan under the Authoring Contract.
-- `Documentation/PUBLICATION_AND_EXPORT_ARCHITECTURE.md` — Authoritative Publication & Export architecture (Milestone E3.18); final publish step under the Authoring Contract.
-- `Documentation/EXPORT_FORMAT.md` — Shared package format contract for validated authorship projection.
-- `Documentation/DESIGN_PRINCIPLE_FREEHAND_FIRST.md` — Painting must not compensate for authorship defects.
+- `Documentation/GENERATION_ENGINE_3_ARCHITECTURE.md` — Master architecture; Artwork Authoring domain summary defers to this document for role definition.
+- `Documentation/CANONICAL_ARTWORK_MODEL.md` — Progressive authored truth; Artwork Representation / Authoring Decisions become durable execution meaning after planning.
+- `Documentation/ARTWORK_GRAPH_ARCHITECTURE.md` — Representation anchors and realisation relationships.
+- `Documentation/ARTWORK_QUALITY_MODEL.md` — Planned quality posture that remains binding through plan lineage during authoring.
+- `Documentation/ARTWORK_PLANNING_ARCHITECTURE.md` — Authoritative Artwork Planning architecture (Milestone E3.21); produces Artwork Plan that authoring realises.
+- `Documentation/ARTISTIC_INTERPRETATION_ARCHITECTURE.md` — Upstream Artistic Intent; preserved through the Artwork Plan, not re-consumed by authoring.
+- `Documentation/VISUAL_ANALYSIS_ARCHITECTURE.md` — Upstream structured evidence production; completed before interpretation, planning, and authoring.
+- `Documentation/VISUAL_EVIDENCE_MODEL.md` — Upstream evidence vocabulary; not an Authoring input.
+- `Documentation/SCENE_UNDERSTANDING_ARCHITECTURE.md` — Upstream observation domain; not an Authoring input.
+- `Documentation/REGION_CONSTRUCTION_ARCHITECTURE.md` — Consumes Artwork Representation as the first structural realisation domain.
+- `Documentation/GENERATION_ENGINE_3_IMPLEMENTATION_ROADMAP.md` — Implementation sequencing; Artwork Authoring follows Artwork Planning.
+- `Documentation/EXPORT_FORMAT.md` — Publication contract; representation is generation-internal unless a future format opts in.
+- `Documentation/DESIGN_PRINCIPLE_FREEHAND_FIRST.md` — Painting must not compensate for generation defects.
 - `Documentation/PAINTING_ENGINE_ARCHITECTURE.md` — Consume-only relationship to published artwork.
 - `Documentation/PROJECT_RULES.md` — Core Studio project rules.
 - `Documentation/ROADMAP.md` — Product and engineering sequencing.

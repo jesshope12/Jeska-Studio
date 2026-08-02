@@ -573,7 +573,7 @@ If a proposed change violates these rules, redesign the change — do not weaken
 - `Documentation/VISUAL_EVIDENCE_MODEL.md` — Authoritative catalogue of evidence categories Visual Analysis populates.
 - `Documentation/ARTISTIC_INTERPRETATION_ARCHITECTURE.md` — Authoritative Artistic Interpretation architecture (Milestone E3.20); consumes stable Visual Evidence as interpretive input.
 - `Documentation/ARTWORK_PLANNING_ARCHITECTURE.md` — Authoritative Artwork Planning architecture (Milestone E3.21); plans from Artistic Intent only — not Visual Evidence.
-- `Documentation/ARTWORK_AUTHORING_ARCHITECTURE.md` — Authoritative Artwork Authoring architecture (Milestone E3.9); consumes planned authorship path; must not become a second analysis authority.
+- `Documentation/ARTWORK_AUTHORING_ARCHITECTURE.md` — Authoritative Artwork Authoring architecture (Milestone E3.22); realises Artwork Plan only — not Visual Analysis outputs.
 - `Documentation/EXPORT_FORMAT.md` — Publication contract; structured evidence is not consumer painting authority by default.
 - `Documentation/DESIGN_PRINCIPLE_FREEHAND_FIRST.md` — Painting must not compensate for generation defects.
 - `Documentation/PAINTING_ENGINE_ARCHITECTURE.md` — Consume-only relationship to published artwork.

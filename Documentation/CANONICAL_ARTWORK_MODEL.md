@@ -376,7 +376,7 @@ Conceptually includes:
 - Composition priorities and execution priorities
 - Planning Confidence
 - Global balance expectations
-- Constraints that Artwork Authoring / Region Construction must respect
+- Constraints that Artwork Authoring realises as Artwork Representation, and that Region Construction must respect
 
 #### Primary writer
 
@@ -987,7 +987,7 @@ If a proposed feature cannot express its results in this model, redesign the fea
 - `Documentation/VISUAL_ANALYSIS_ARCHITECTURE.md` — Authoritative Visual Analysis architecture (Milestone E3.6); produces structured evidence into the Scene Understanding facet.
 - `Documentation/ARTISTIC_INTERPRETATION_ARCHITECTURE.md` — Authoritative Artistic Interpretation architecture (Milestone E3.20); primary writer of the Artistic Intent facet.
 - `Documentation/ARTWORK_PLANNING_ARCHITECTURE.md` — Authoritative Artwork Planning architecture (Milestone E3.21); primary writer of the Artwork Plan facet.
-- `Documentation/ARTWORK_AUTHORING_ARCHITECTURE.md` — Authoritative Artwork Authoring architecture (Milestone E3.9); governs progressive enrichment of authored facets after planning.
+- `Documentation/ARTWORK_AUTHORING_ARCHITECTURE.md` — Authoritative Artwork Authoring architecture (Milestone E3.22); realises Artwork Plan as Artwork Representation / Authoring Decisions before Region Construction.
 - `Documentation/IMPORT_ARCHITECTURE.md` — Authoritative Import architecture (Milestone E3.11); primary writer of Source Identity and run start-state initialisation.
 - `Documentation/REGION_MODEL_ARCHITECTURE.md` — Authoritative Region Model architecture (Milestone E3.12); defines Paintable Region meaning hosted by Region Design and related facets.
 - `Documentation/REGION_CONSTRUCTION_ARCHITECTURE.md` — Authoritative Region Construction architecture (Milestone E3.13); primary writer of Region Design and initial Geometry.

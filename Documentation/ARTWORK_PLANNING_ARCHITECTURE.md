@@ -221,7 +221,7 @@ Artwork Planning owns **how Artistic Intent will be authored**.
 
 ### Responsibility boundary in one sentence
 
-Artwork Planning decides how the artwork will be authored from Artistic Intent; Artwork Authoring decides how that plan is executed into authored structure.
+Artwork Planning decides how the artwork will be authored from Artistic Intent; Artwork Authoring decides how that plan is realised as Artwork Representation.
 
 ---
 
@@ -284,7 +284,7 @@ Artwork Planning is the **primary writer** of the Artwork Plan facet and of plan
 | Relationship | Meaning |
 |--------------|---------|
 | Artwork Planning | Creates the authoritative generation blueprint |
-| Artwork Authoring | Executes that blueprint through later subsystems |
+| Artwork Authoring | Realises that blueprint as Artwork Representation |
 
 Authoring **reads** the Artwork Plan as binding.  
 It must not create, replace, or casually rewrite the plan.
@@ -684,7 +684,7 @@ If a proposed change violates these rules, redesign the change — do not collap
 - `Documentation/VISUAL_ANALYSIS_ARCHITECTURE.md` — Upstream structured evidence production; completed before interpretation and planning.
 - `Documentation/VISUAL_EVIDENCE_MODEL.md` — Upstream evidence vocabulary; grounded Intent, not a Planning input.
 - `Documentation/SCENE_UNDERSTANDING_ARCHITECTURE.md` — Upstream observation domain; not a Planning input.
-- `Documentation/ARTWORK_AUTHORING_ARCHITECTURE.md` — Consumes Artwork Plan as the binding execution contract.
+- `Documentation/ARTWORK_AUTHORING_ARCHITECTURE.md` — Authoritative Artwork Authoring architecture (Milestone E3.22); realises Artwork Plan as Artwork Representation.
 - `Documentation/GENERATION_ENGINE_3_IMPLEMENTATION_ROADMAP.md` — Implementation sequencing; Artwork Planning follows Artistic Interpretation.
 - `Documentation/EXPORT_FORMAT.md` — Publication contract; plan is generation-internal unless a future format opts in.
 - `Documentation/DESIGN_PRINCIPLE_FREEHAND_FIRST.md` — Painting must not compensate for generation defects.
