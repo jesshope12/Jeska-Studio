@@ -290,7 +290,7 @@ Scene Understanding
 
 #### Typical readers
 
-Artistic Interpretation, Region Construction (as supporting evidence)
+Artistic Interpretation, Quality Validation
 
 #### Lifecycle role
 
@@ -336,7 +336,7 @@ Artistic Interpretation
 
 #### Typical readers
 
-Artwork Planning, Region Construction, Geometry Refinement, Quality Validation
+Artwork Planning, Quality Validation
 
 #### Lifecycle role
 
@@ -376,7 +376,7 @@ Conceptually includes:
 - Composition priorities and execution priorities
 - Planning Confidence
 - Global balance expectations
-- Constraints that Artwork Authoring realises as Artwork Representation, and that Region Construction must respect
+- Constraints that Artwork Authoring realises as Artwork Representation; later structural domains respect that lineage through the Representation / Region Model
 
 #### Primary writer
 
@@ -384,7 +384,7 @@ Artwork Planning
 
 #### Typical readers
 
-Artwork Authoring, Region Construction, Paintability Evaluation, Geometry Refinement, Label Planning, Quality Validation
+Artwork Authoring, Quality Validation
 
 #### Lifecycle role
 
@@ -452,11 +452,11 @@ Ensures colour identity is an authored concern, not an export-time renumbering a
 ### 6. Region Design
 
 **Region Model architecture:** `Documentation/REGION_MODEL_ARCHITECTURE.md` (Milestone E3.12).  
-**Domain architecture:** `Documentation/REGION_CONSTRUCTION_ARCHITECTURE.md` (Milestone E3.13).
+**Domain architecture:** `Documentation/REGION_CONSTRUCTION_ARCHITECTURE.md` (Milestone E3.23).
 
 #### Meaning
 
-The authored set of paintable regions and their relationships.
+The authored set of paintable regions and their relationships — the Region Model for the Generation Run.
 
 Conceptually includes:
 
@@ -464,17 +464,18 @@ Conceptually includes:
 - Colour assignment intent per region
 - Topology and adjacency
 - Hierarchy or nesting relationships where authored
+- Region Construction Decisions / State / Confidence when carried as construction truth
 - Region role signals needed by later evaluation (for example structural vs decorative), when such signals are part of authorship
 
 #### Primary writer
 
 Region Construction
 
-Geometry Refinement may update Region Design only when topology or shape-driven identity changes are lawful under intent and plan constraints.
+Geometry Refinement may update Region Design only when topology or shape-driven identity changes are lawful under Artwork Representation and Region Model lineage.
 
 #### Typical readers
 
-Paintability Evaluation, Geometry Refinement, Label Planning, Quality Validation, Export
+Geometry Refinement, Paintability Evaluation, Label Planning, Quality Validation, Export
 
 #### Lifecycle role
 
@@ -484,7 +485,7 @@ This is where the artwork becomes a set of intentional paintable units.
 
 - Regions are authored paintable units, not unnamed segment leftovers
 - Topology and colour assignment intent are explicit
-- Deterministic for the same plan, intent, and configuration
+- Deterministic for the same Artwork Representation, Authoring Confidence, provenance, and configuration
 
 #### Non-contents
 
@@ -496,7 +497,7 @@ This is where the artwork becomes a set of intentional paintable units.
 
 ### 7. Geometry
 
-**Domain architecture:** `Documentation/GEOMETRY_REFINEMENT_ARCHITECTURE.md` (Milestone E3.14) — primary writer after Region Construction.
+**Domain architecture:** `Documentation/GEOMETRY_REFINEMENT_ARCHITECTURE.md` (Milestone E3.14) — primary Geometry owner after Region Construction establishes the Region Model.
 
 #### Meaning
 
@@ -508,12 +509,11 @@ Conceptually includes:
 - Paintable shape authority for each region
 - Spatial relationships required for evaluation, labelling, and export projection
 
-Geometry is provisional after Region Construction and becomes refined under Geometry Refinement.
+Geometry is owned by Geometry Refinement. Region Construction prepares the Region Model that Geometry Refinement improves; Construction does not own Geometry.
 
 #### Primary writers
 
-- Region Construction — initial geometry
-- Geometry Refinement — refined geometry thereafter
+- Geometry Refinement — Geometry ownership and refinement
 
 #### Typical readers
 
@@ -716,14 +716,15 @@ Source Identity
         → Artistic Intent
             → Artwork Plan
                 → Palette Design (strategy)
-                → Region Design + Geometry (initial)
-                    → Palette Design (realised assignments)
-                    → Paintability Findings
-                        → Geometry (refined) ± lawful Region Design updates
-                            → Label Plan
-                                → Quality Record
-                                    → Publication Readiness
-                                        → Export projection (.jeska)
+                → Artwork Representation / Authoring Decisions
+                    → Region Design / Region Model
+                        → Palette Design (realised assignments)
+                        → Paintability Findings
+                            → Geometry ± lawful Region Design updates
+                                → Label Plan
+                                    → Quality Record
+                                        → Publication Readiness
+                                            → Export projection (.jeska)
 ```
 
 ### Dependency rules
@@ -747,9 +748,9 @@ The Canonical Artwork Model participates in the Generation Engine 3 artwork life
 | Understood | + Scene Understanding |
 | Interpreted | + Artistic Intent |
 | Planned | + Artwork Plan; Palette Design may be strategic |
-| Constructed | + Region Design; + Geometry (provisional); Palette Design realised |
+| Constructed | + Region Design / Region Model; Palette Design realised; Region Construction Decisions current |
 | Evaluated | + Paintability Findings |
-| Refined | Geometry current (refined); Region Design updated if lawfully required; findings refreshed as needed |
+| Refined | Geometry current; Region Design updated if lawfully required; findings refreshed as needed |
 | Labelled | + Label Plan |
 | Validated | + Quality Record; + Publication Readiness decision |
 | Published | Model remains the authorship truth that was projected; package is the consumer snapshot |
@@ -775,7 +776,7 @@ Skipping domains is not an optimisation strategy. Any future fast path must stil
 | Artwork Plan | Artwork Planning |
 | Palette Design | Artwork Planning (strategy); Region Construction (realisation) |
 | Region Design | Region Construction; Geometry Refinement for lawful topology/shape updates |
-| Geometry | Region Construction (initial); Geometry Refinement thereafter |
+| Geometry | Geometry Refinement |
 | Paintability Findings | Paintability Evaluation |
 | Label Plan | Label Planning |
 | Quality Record | Quality Validation |
@@ -990,8 +991,8 @@ If a proposed feature cannot express its results in this model, redesign the fea
 - `Documentation/ARTWORK_AUTHORING_ARCHITECTURE.md` — Authoritative Artwork Authoring architecture (Milestone E3.22); realises Artwork Plan as Artwork Representation / Authoring Decisions before Region Construction.
 - `Documentation/IMPORT_ARCHITECTURE.md` — Authoritative Import architecture (Milestone E3.11); primary writer of Source Identity and run start-state initialisation.
 - `Documentation/REGION_MODEL_ARCHITECTURE.md` — Authoritative Region Model architecture (Milestone E3.12); defines Paintable Region meaning hosted by Region Design and related facets.
-- `Documentation/REGION_CONSTRUCTION_ARCHITECTURE.md` — Authoritative Region Construction architecture (Milestone E3.13); primary writer of Region Design and initial Geometry.
-- `Documentation/GEOMETRY_REFINEMENT_ARCHITECTURE.md` — Authoritative Geometry Refinement architecture (Milestone E3.14); primary writer of Geometry after construction.
+- `Documentation/REGION_CONSTRUCTION_ARCHITECTURE.md` — Authoritative Region Construction architecture (Milestone E3.23); primary writer of Region Design / Region Model.
+- `Documentation/GEOMETRY_REFINEMENT_ARCHITECTURE.md` — Authoritative Geometry Refinement architecture (Milestone E3.14); primary owner of Geometry after Region Construction.
 - `Documentation/PAINTABILITY_EVALUATION_ARCHITECTURE.md` — Authoritative Paintability Evaluation architecture (Milestone E3.15); primary writer of Paintability Findings.
 - `Documentation/QUALITY_VALIDATION_ARCHITECTURE.md` — Authoritative Quality Validation architecture (Milestone E3.16); primary writer of Quality Record and Publication Readiness.
 - `Documentation/ANNOTATION_AND_LABEL_PLANNING_ARCHITECTURE.md` — Authoritative Annotation & Label Planning architecture (Milestone E3.17); primary writer of the Label Plan / Annotation Layer.

@@ -401,11 +401,11 @@ Refinement is progressive enrichment of one authored artwork, not a disconnected
 
 | Region Construction | Geometry Refinement |
 |---------------------|---------------------|
-| Creates Paintable Regions and initial geometry | Improves current geometry thereafter |
-| Initialises topology/boundaries | Updates topology only when lawful and necessary |
+| Creates the Region Model / Paintable Regions | Owns Geometry and improves painter-facing form |
+| Initialises topology / boundary participation | Updates topology only when lawful and necessary |
 | Establishes identity and palette realisation | Preserves identity/palette unless lawful structural change requires identity succession |
 
-Refinement must not absorb construction’s role. Construction remains the primary creator of regions.
+Refinement must not absorb construction’s role. Construction remains the primary creator of regions. Geometry ownership belongs to Geometry Refinement (`REGION_CONSTRUCTION_ARCHITECTURE.md`, Milestone E3.23).
 
 ### Canonical Artwork Model
 
@@ -413,10 +413,10 @@ Geometry Refinement writes:
 
 | Facet | Refinement contribution |
 |-------|-------------------------|
-| Geometry | Primary writer after construction — current refined geometric authority |
+| Geometry | Primary Geometry owner — current geometric authority |
 | Region Design | Lawful topology/shape-driven updates only |
 
-It reads Artistic Intent, Artwork Plan, Region Design, current Geometry, and Paintability Findings as constraints and inputs. It does not overwrite upstream intent/plan/evidence facets.
+It reads Region Design / Region Model, current Geometry (when present), Paintability Findings, and Artwork Representation lineage as constraints and inputs. It does not overwrite upstream intent/plan/representation/evidence facets.
 
 ---
 
@@ -426,8 +426,8 @@ It reads Artistic Intent, Artwork Plan, Region Design, current Geometry, and Pai
 
 | Input | Source | Purpose |
 |-------|--------|---------|
-| Region Design | Region Construction (+ prior lawful updates) | Structure being refined |
-| Current Geometry | Region Construction initially; prior refinement thereafter | Geometric truth to improve |
+| Region Design / Region Model | Region Construction (+ prior lawful updates) | Structure being refined |
+| Current Geometry | Geometry Refinement ownership (when present) | Geometric truth to improve or establish |
 | Paintability Findings / candidates | Paintability Evaluation | Lawful improvement targets and advisory options |
 | Artistic Intent / Findings | Artistic Interpretation | Binding artistic constraints |
 | Artwork Plan | Artwork Planning | Binding plan constraints |
@@ -715,7 +715,7 @@ If a proposed change violates these rules, redesign the change — do not let re
 - `Documentation/DESIGN_PRINCIPLE_GENERATION_ENGINE_3.md` — Official Generation Engine 3 design principle; painter-facing authorship over mechanical residue.
 - `Documentation/GENERATION_ENGINE_3_ARCHITECTURE.md` — Master architecture; Geometry Refinement domain summary defers to this document for role definition.
 - `Documentation/REGION_MODEL_ARCHITECTURE.md` — Authoritative Region Model; defines Paintable Region entities whose geometry is refined.
-- `Documentation/REGION_CONSTRUCTION_ARCHITECTURE.md` — Creates the Constructed foundation refinement improves.
+- `Documentation/REGION_CONSTRUCTION_ARCHITECTURE.md` — Authoritative Region Construction architecture (Milestone E3.23); creates the Region Model refinement improves without owning Geometry.
 - `Documentation/CANONICAL_ARTWORK_MODEL.md` — Hosts Geometry and lawful Region Design updates written by refinement.
 - `Documentation/ARTWORK_GRAPH_ARCHITECTURE.md` — Relational structure whose geometric/structural currency refinement updates.
 - `Documentation/ARTWORK_QUALITY_MODEL.md` — Quality posture refinement should honour without emitting final readiness.

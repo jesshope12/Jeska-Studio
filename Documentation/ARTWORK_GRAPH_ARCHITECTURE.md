@@ -648,7 +648,7 @@ When Paintability Evaluation or Quality Validation requests further refinement:
 | Scene Understanding | Analysis entities, descriptive relationships | Artwork with scene structure | Local descriptive coherence | Source identity |
 | Artistic Interpretation | Intent anchors, interpretive relationships | Links from analysis toward authorship posture | Local intent coherence | Scene understanding |
 | Artwork Planning | Plan anchors, grouping/budget targets, palette strategy anchors | Artwork-level relational constraints | Plan coherence vs intent | Artistic Intent, Interpretation Confidence, Generation Configuration |
-| Region Construction | Regions, layers (as authored), hierarchy, adjacency, boundaries, palette assignments | Traceability to intent/plan/analysis | Local structural coherence | Intent, plan, scene evidence |
+| Region Construction | Regions, layers (as authored), hierarchy, adjacency, boundary participation, palette assignments | Traceability to Artwork Representation / construction decisions | Local structural coherence | Artwork Representation, Authoring Confidence, provenance, configuration |
 | Paintability Evaluation | Findings, merge/split/refinement candidates | Evaluative annotations on existing structure | Paintability judgement of current graph | Regions, boundaries, palette, plan |
 | Geometry Refinement | Lawful refined boundary/region relationship updates | Structural/geometric currency after repairs | Local refinement coherence under intent/plan | Findings, region design, geometry, intent, plan |
 | Label Planning | Labels, label dependencies | Guidance relationships on refined structure | Local label coherence | Refined geometry, regions, palette, plan |
@@ -819,7 +819,7 @@ If a proposed feature cannot express its relational needs in the Artwork Graph, 
 - `Documentation/ARTWORK_AUTHORING_ARCHITECTURE.md` — Authoritative Artwork Authoring architecture (Milestone E3.22); adds representation anchors and realisation relationships before Region Construction.
 - `Documentation/IMPORT_ARCHITECTURE.md` — Authoritative Import architecture (Milestone E3.11); initialises the Artwork root and source-identity linkage.
 - `Documentation/REGION_MODEL_ARCHITECTURE.md` — Authoritative Region Model architecture (Milestone E3.12); defines Paintable Region entities that are primary graph nodes.
-- `Documentation/REGION_CONSTRUCTION_ARCHITECTURE.md` — Authoritative Region Construction architecture (Milestone E3.13); creates the structural heart of the graph.
+- `Documentation/REGION_CONSTRUCTION_ARCHITECTURE.md` — Authoritative Region Construction architecture (Milestone E3.23); creates the structural heart of the graph.
 - `Documentation/GEOMETRY_REFINEMENT_ARCHITECTURE.md` — Authoritative Geometry Refinement architecture (Milestone E3.14); updates geometric/structural currency on the current graph.
 - `Documentation/PAINTABILITY_EVALUATION_ARCHITECTURE.md` — Authoritative Paintability Evaluation architecture (Milestone E3.15); attaches findings and advisory candidates without mutating structure.
 - `Documentation/QUALITY_VALIDATION_ARCHITECTURE.md` — Authoritative Quality Validation architecture (Milestone E3.16); attaches quality/readiness closure without mutating structure.

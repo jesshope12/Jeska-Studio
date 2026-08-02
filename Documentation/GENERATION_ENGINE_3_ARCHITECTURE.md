@@ -95,7 +95,9 @@ Artwork Authoring          ← first execution domain (E3.22)
         ↓
 Artwork Representation
         ↓
-Region Construction
+Region Construction          ← first structural authorship (E3.23)
+        ↓
+Region Model
         ↓
 Paintability Evaluation
         ↓
@@ -111,6 +113,8 @@ Export
 The downward arrow means **authoring progression and dependency direction**. It does **not** mean a single opaque, tightly coupled processing chain.
 
 **Artwork Authoring** (`Documentation/ARTWORK_AUTHORING_ARCHITECTURE.md`, Milestone E3.22) is the first execution domain that realises the Artwork Plan as one coherent Artwork Representation. Region Construction and later domains build upon that representation; they do not replace Artwork Authoring’s ownership of representation truth.
+
+**Region Construction** (`Documentation/REGION_CONSTRUCTION_ARCHITECTURE.md`, Milestone E3.23) is the first structural authorship domain that realises the Artwork Representation as one coherent Region Model. Geometry Refinement owns Geometry thereafter; later domains build upon the Region Model without replacing construction’s ownership of structural region creation.
 
 Each named stage is an **independent domain** that:
 
@@ -131,7 +135,7 @@ Domains communicate through the Canonical Artwork Model and explicit contracts. 
 | Artistic Interpretation | What matters artistically in this scene as paint-by-number authorship? |
 | Artwork Planning | How should this artwork be authored from Artistic Intent? |
 | Artwork Authoring | How should the validated Artwork Plan be realised as Artwork Representation? |
-| Region Construction | What paintable regions and relationships realise that representation? |
+| Region Construction | How should the authored Artwork Representation become paintable regions? |
 | Paintability Evaluation | Are those regions fair, readable, and enjoyable to paint? |
 | Geometry Refinement | How do we improve geometry without abandoning artistic intent? |
 | Label Planning | Where should guidance numbers live so painters can read and navigate? |
@@ -245,12 +249,12 @@ Not every facet exists at every moment. The model grows and is refined as domain
 | Facet | Primary writer | Typical readers |
 |-------|----------------|-----------------|
 | Source identity | Import | All later domains |
-| Scene understanding | Scene Understanding | Artistic Interpretation, Region Construction (as supporting evidence) |
-| Artistic intent | Artistic Interpretation | Artwork Planning, Region Construction, Quality Validation |
-| Artwork plan | Artwork Planning | Artwork Authoring, Region Construction, Quality Validation |
+| Scene understanding | Scene Understanding | Artistic Interpretation, Quality Validation |
+| Artistic intent | Artistic Interpretation | Artwork Planning, Quality Validation |
+| Artwork plan | Artwork Planning | Artwork Authoring, Quality Validation |
 | Palette design | Artwork Planning (strategy); Region Construction may realise assignments | Region Construction, Label Planning, Export, Quality Validation |
-| Region design | Region Construction | Paintability Evaluation, Geometry Refinement, Label Planning, Quality Validation |
-| Geometry | Region Construction initially; Geometry Refinement thereafter | Paintability Evaluation, Label Planning, Quality Validation, Export |
+| Region design | Region Construction | Geometry Refinement, Paintability Evaluation, Label Planning, Quality Validation |
+| Geometry | Geometry Refinement | Paintability Evaluation, Label Planning, Quality Validation, Export |
 | Paintability findings | Paintability Evaluation | Geometry Refinement, Quality Validation |
 | Label plan | Label Planning | Quality Validation, Export |
 | Quality record | Quality Validation (and contributing evaluators) | Export gate, future tooling |
@@ -266,9 +270,9 @@ Examples of lawful progression:
 
 - Artistic Interpretation consumes Visual Evidence and records intent.
 - Artwork Planning consumes intent and produces a coherent plan.
-- Region Construction realises the plan as paintable regions and initial geometry.
+- Region Construction realises the Artwork Representation as a Region Model.
 - Paintability Evaluation judges those regions without redesigning the artwork’s purpose.
-- Geometry Refinement improves paintable form while preserving plan and intent.
+- Geometry Refinement owns Geometry and improves painter-facing form while preserving representation / construction lineage.
 - Label Planning assumes refined geometry is the surface on which guidance will live.
 - Quality Validation judges the whole authored result against the quality bar.
 - Export publishes the validated model into the ecosystem package contract.
@@ -523,47 +527,53 @@ Region construction without a first authored representation invents private real
 
 ### Region Construction
 
-**Authoritative definition:** `Documentation/REGION_CONSTRUCTION_ARCHITECTURE.md` (Milestone E3.13).  
+**Authoritative definition:** `Documentation/REGION_CONSTRUCTION_ARCHITECTURE.md` (Milestone E3.23).  
 **Region Model definition:** `Documentation/REGION_MODEL_ARCHITECTURE.md` (Milestone E3.12).
 
 #### Responsibility
 
-Realise the Artwork Representation as paintable regions: region identity, colour assignment intent, topology/adjacency, and initial authoritative geometry suitable for later refinement and evaluation.
+Realise the Artwork Representation as one coherent Region Model: Paintable Region identities, structural relationships, realised palette assignments, Region Construction Decisions, Region Construction State, and Region Construction Confidence — preparing Geometry Refinement without owning Geometry.
 
 #### Inputs
 
 - Artwork Representation
-- Artwork Plan (binding blueprint lineage)
-- Scene understanding (as supporting evidence, not as a mandate to over-segment)
+- Authoring Confidence
+- Provenance
+- Generation Configuration
 
 #### Outputs
 
-- Region design facet
-- Initial geometry facet
-- Realised palette assignments consistent with the plan
+- Region Model / Region Design
+- Region Construction Decisions
+- Region Construction State
+- Region Construction Confidence
+- Realised palette assignments under representation lineage
 
 #### Guarantees
 
 - Regions are created as authored paintable units, not as raw segments awaiting meaning
-- Topology and colour assignment intent are explicit in the model
-- Deterministic construction for the same Artwork Representation, Artwork Plan lineage, and configuration
+- Topology / structural relationships and colour assignment intent are explicit in the model
+- Deterministic construction for the same Artwork Representation, Authoring Confidence, provenance, and configuration
+- Construction preserves Artwork Representation lineage without reopening Artwork Plan, Artistic Intent, or evidence domains
 
 #### Non-responsibilities
 
+- Geometry ownership or geometry optimisation
 - Final paintability acceptance
 - Final label placement
 - Package publication
+- Reinterpreting Artistic Intent, rewriting Artwork Plan, or performing Artwork Authoring
 - Changing Freehand First painting rules
 
 #### Why it exists
 
-This is where the artwork becomes a set of paintable regions. It is the heart of paint-by-number authorship — and must remain guided by Artwork Representation and Artwork Plan lineage.
+This is where the artwork becomes a set of paintable regions. It is the heart of paint-by-number structural authorship — and must remain guided by Artwork Representation lineage rather than raw imagery, evidence, intent, or plan as direct construction inputs.
 
 #### Extension points
 
-- Alternative construction strategies behind the same contracts
+- Adaptive, difficulty-aware, and style-aware construction strategies behind the same contracts
 - Topology policies for islands, enclaves, and shared boundaries
-- Region merging/splitting policies driven by plan constraints
+- Collection-consistent construction postures via configuration
 - Studio-assisted region edits that write back into the Canonical Artwork Model
 
 ---
@@ -619,27 +629,29 @@ Paintability is too important to discover only after users struggle. It must be 
 
 #### Responsibility
 
-Improve region geometry and boundaries in response to paintability findings and authorship goals, while preserving artistic intent and plan.
+Own Geometry and improve region geometry / boundaries in response to paintability findings and authorship goals, while preserving Artwork Representation and Region Model lineage.
 
 #### Inputs
 
-- Region design and geometry
+- Region Model / Region Design
+- Geometry (when already present)
 - Paintability findings
-- Artistic intent and artwork plan (as constraints on lawful change)
+- Artwork Representation lineage (as constraint on lawful change)
 
 #### Outputs
 
-- Refined geometry facet
-- Updated region design where topology/shape changes are required and lawful
+- Geometry facet
+- Updated Region Design where topology/shape changes are required and lawful
 
 #### Guarantees
 
-- Refinement preserves intent and plan; it does not replace interpretation
+- Refinement preserves representation / construction lineage; it does not replace interpretation, planning, authoring, or construction
 - Changes remain deterministic for the same inputs and configuration
 - Refinement improves painter-facing geometry rather than chasing pixel fidelity
 
 #### Non-responsibilities
 
+- Creating the first Region Model / inventing private region sets
 - Re-interpreting the scene from scratch as a default behaviour
 - Label planning
 - Package encoding
@@ -647,7 +659,7 @@ Improve region geometry and boundaries in response to paintability findings and 
 
 #### Why it exists
 
-Initial construction and final painter-ready geometry are different jobs. Refinement is where fairness and clarity are improved without abandoning authorship.
+Region Construction and Geometry ownership are different jobs. Refinement is where painter-facing form is established and improved without abandoning the Region Model.
 
 #### Extension points
 
@@ -794,9 +806,9 @@ Authoring is incomplete until the artwork can be published into the shared Jeska
 3. **Artistic Interpretation** writes artistic intent / findings.
 4. **Artwork Planning** writes the artwork plan and palette strategy.
 5. **Artwork Authoring** realises the Artwork Plan as Artwork Representation / Authoring Decisions.
-6. **Region Construction** writes region design and initial geometry from that representation.
+6. **Region Construction** writes the Region Model / Region Design and Region Construction Decisions from that representation.
 7. **Paintability Evaluation** writes paintability findings (no silent geometry mutation).
-8. **Geometry Refinement** updates geometry (and lawful region design changes) using findings + plan/representation constraints.
+8. **Geometry Refinement** owns Geometry and updates it (with lawful Region Design changes) using findings + representation / construction constraints.
 9. **Label Planning** writes the label plan against refined geometry.
 10. **Quality Validation** writes the quality record and publication readiness.
 11. **Export** publishes only when readiness allows.
@@ -844,7 +856,7 @@ Painting must not become a dependency of generation quality.
 | Understood | Scene understanding is available |
 | Interpreted | Artistic intent is recorded |
 | Planned | Artwork plan (and palette strategy) exists |
-| Constructed | Regions and initial geometry exist |
+| Constructed | Region Model / Region Design exists; Region Construction Decisions current |
 | Evaluated | Paintability findings exist |
 | Refined | Geometry refined under intent/plan constraints |
 | Labelled | Label plan exists |
@@ -1073,7 +1085,7 @@ If a proposed change violates these rules, redesign the change — do not carve 
 - `Documentation/GENERATION_ENGINE_3_ARCHITECTURE_REVIEW.md` — Foundational architecture review (Milestone E3.10).
 - `Documentation/IMPORT_ARCHITECTURE.md` — Authoritative Import architecture (Milestone E3.11).
 - `Documentation/REGION_MODEL_ARCHITECTURE.md` — Authoritative Region Model architecture (Milestone E3.12).
-- `Documentation/REGION_CONSTRUCTION_ARCHITECTURE.md` — Authoritative Region Construction architecture (Milestone E3.13).
+- `Documentation/REGION_CONSTRUCTION_ARCHITECTURE.md` — Authoritative Region Construction architecture (Milestone E3.23).
 - `Documentation/GEOMETRY_REFINEMENT_ARCHITECTURE.md` — Authoritative Geometry Refinement architecture (Milestone E3.14).
 - `Documentation/PAINTABILITY_EVALUATION_ARCHITECTURE.md` — Authoritative Paintability Evaluation architecture (Milestone E3.15).
 - `Documentation/QUALITY_VALIDATION_ARCHITECTURE.md` — Authoritative Quality Validation architecture (Milestone E3.16).

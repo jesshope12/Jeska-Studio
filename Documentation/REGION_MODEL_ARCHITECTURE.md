@@ -614,7 +614,7 @@ Clear ownership protects the Region Model from silent divergence.
 
 | Subsystem | Ownership role |
 |-----------|----------------|
-| Region Construction | **Primary creator** of Paintable Regions, initial geometry, topology/boundary participation, and realised palette assignments — see `Documentation/REGION_CONSTRUCTION_ARCHITECTURE.md` (Milestone E3.13) |
+| Region Construction | **Primary creator** of Paintable Regions, topology/boundary participation, and realised palette assignments — see `Documentation/REGION_CONSTRUCTION_ARCHITECTURE.md` (Milestone E3.23). Geometry ownership belongs to Geometry Refinement. |
 
 Artwork Planning may define targets and constraints. It does not create Paintable Regions.
 
@@ -790,7 +790,7 @@ If a proposed feature cannot express its needs in this Region Model, redesign th
 - `Documentation/ARTWORK_PLANNING_ARCHITECTURE.md` — Artwork Plan constrains and authorises region authorship without creating regions.
 - `Documentation/ARTWORK_AUTHORING_ARCHITECTURE.md` — Plan execution framework under which region creation and enrichment proceed.
 - `Documentation/IMPORT_ARCHITECTURE.md` — Generation Run admission and identity initialisation; Import does not create regions.
-- `Documentation/REGION_CONSTRUCTION_ARCHITECTURE.md` — Authoritative Region Construction architecture (Milestone E3.13); primary creator of Paintable Regions under this model.
+- `Documentation/REGION_CONSTRUCTION_ARCHITECTURE.md` — Authoritative Region Construction architecture (Milestone E3.23); primary creator of Paintable Regions under this model.
 - `Documentation/GEOMETRY_REFINEMENT_ARCHITECTURE.md` — Authoritative Geometry Refinement architecture (Milestone E3.14); improves region geometry while preserving identity and intent.
 - `Documentation/PAINTABILITY_EVALUATION_ARCHITECTURE.md` — Authoritative Paintability Evaluation architecture (Milestone E3.15); measures paintability without mutating regions.
 - `Documentation/QUALITY_VALIDATION_ARCHITECTURE.md` — Authoritative Quality Validation architecture (Milestone E3.16); publication authority over region-bearing authorship.

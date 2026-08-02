@@ -254,7 +254,7 @@ Artwork Authoring may record Authoring Decisions that realise preservation, simp
 
 It must not execute those decisions by mutating regions, geometry, realised palette assignments, labels, paintability findings, quality records, or publication readiness.
 
-Creating Paintable Regions and geometry remains owned by Region Construction and later domains under representation and plan constraints.
+Creating Paintable Regions remains owned by Region Construction under representation constraints. Geometry ownership remains with Geometry Refinement.
 
 ---
 
@@ -290,7 +290,8 @@ Artwork Authoring is the **primary writer** of Artwork Representation, Authoring
 | Artwork Authoring | Produces the Artwork Representation that construction realises |
 | Region Construction | Creates the first Paintable Regions that embody that representation |
 
-Region Construction **reads** Artwork Representation as the first authored execution input and continues to respect the Artwork Plan as binding blueprint lineage.  
+Region Construction **reads** Artwork Representation and Authoring Confidence as the first authored execution inputs.  
+Artwork Plan lineage remains binding through the Artwork Representation — Construction does not re-consume the Artwork Plan, Artistic Intent, or evidence as construction authority.  
 It must not invent a private competing representation.
 
 ### Artwork Quality Model
@@ -443,8 +444,8 @@ Authoring Confidence makes uncertainty explicit so Region Construction does not 
 | Visual Evidence creation | Scene Understanding / Visual Analysis |
 | Artistic Findings / Artistic Intent | Artistic Interpretation |
 | Artwork Plan / Planning Decisions / Planning Confidence | Artwork Planning |
-| Region Model | Region Model / Region Construction |
-| Geometry | Region Construction / Geometry Refinement |
+| Region Model / Region Design | Region Construction |
+| Geometry | Geometry Refinement |
 | Realised palette assignments as constructed structure | Region Construction |
 | Paintability | Paintability Evaluation |
 | Quality Validation | Quality Validation |
@@ -669,7 +670,7 @@ If a proposed change violates these rules, redesign the change — do not collap
 - `Documentation/VISUAL_ANALYSIS_ARCHITECTURE.md` — Upstream structured evidence production; completed before interpretation, planning, and authoring.
 - `Documentation/VISUAL_EVIDENCE_MODEL.md` — Upstream evidence vocabulary; not an Authoring input.
 - `Documentation/SCENE_UNDERSTANDING_ARCHITECTURE.md` — Upstream observation domain; not an Authoring input.
-- `Documentation/REGION_CONSTRUCTION_ARCHITECTURE.md` — Consumes Artwork Representation as the first structural realisation domain.
+- `Documentation/REGION_CONSTRUCTION_ARCHITECTURE.md` — Authoritative Region Construction architecture (Milestone E3.23); consumes Artwork Representation as the first structural realisation domain.
 - `Documentation/GENERATION_ENGINE_3_IMPLEMENTATION_ROADMAP.md` — Implementation sequencing; Artwork Authoring follows Artwork Planning.
 - `Documentation/EXPORT_FORMAT.md` — Publication contract; representation is generation-internal unless a future format opts in.
 - `Documentation/DESIGN_PRINCIPLE_FREEHAND_FIRST.md` — Painting must not compensate for generation defects.
