@@ -87,7 +87,7 @@ It does **not** answer:
 | Observation | What is present? | Scene Understanding |
 | Structured evidence | What can we confidently observe? | Visual Analysis → Visual Evidence Model |
 | Artistic interpretation | What matters artistically? | Artistic Interpretation |
-| Artwork planning | What will be created? | Artwork Planning |
+| Artwork planning | How should this artwork be authored? | Artwork Planning |
 | Artwork authoring | How is the plan executed into authored artwork? | **Artwork Authoring** |
 | Specific structural realisation | What paintable units/geometry realise the plan? | Region Construction, Geometry Refinement, and related authoring subsystems |
 | Publication | How is validated authorship projected outward? | Export (under readiness) |
@@ -663,7 +663,7 @@ If a proposed change violates these rules, redesign the change — do not let ex
 - `Documentation/VISUAL_EVIDENCE_MODEL.md` — Upstream evidence; supporting context only during authoring.
 - `Documentation/VISUAL_ANALYSIS_ARCHITECTURE.md` — Upstream structured evidence production.
 - `Documentation/ARTISTIC_INTERPRETATION_ARCHITECTURE.md` — Authoritative Artistic Interpretation architecture (Milestone E3.20); Artistic Intent constraints authoring must preserve.
-- `Documentation/ARTWORK_PLANNING_ARCHITECTURE.md` — Artwork Plan that authoring executes.
+- `Documentation/ARTWORK_PLANNING_ARCHITECTURE.md` — Authoritative Artwork Planning architecture (Milestone E3.21); Artwork Plan that authoring executes.
 - `Documentation/IMPORT_ARCHITECTURE.md` — Authoritative Import architecture (Milestone E3.11); Source Identity provenance authoring must not rewrite or re-admit as a shortcut.
 - `Documentation/REGION_MODEL_ARCHITECTURE.md` — Authoritative Region Model architecture (Milestone E3.12); shared Paintable Region definition authoring subsystems create and enrich.
 - `Documentation/REGION_CONSTRUCTION_ARCHITECTURE.md` — Authoritative Region Construction architecture (Milestone E3.13); first structural authoring subsystem under this execution domain.

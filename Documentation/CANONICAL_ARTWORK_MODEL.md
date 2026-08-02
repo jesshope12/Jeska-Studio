@@ -290,7 +290,7 @@ Scene Understanding
 
 #### Typical readers
 
-Artistic Interpretation, Artwork Planning, Region Construction (as supporting evidence)
+Artistic Interpretation, Region Construction (as supporting evidence)
 
 #### Lifecycle role
 
@@ -362,7 +362,7 @@ Changing artistic intent is an intentional re-interpretation. Dependent facets (
 
 ### 4. Artwork Plan
 
-**Domain architecture:** `Documentation/ARTWORK_PLANNING_ARCHITECTURE.md` (Milestone E3.8).
+**Domain architecture:** `Documentation/ARTWORK_PLANNING_ARCHITECTURE.md` (Milestone E3.21).
 
 #### Meaning
 
@@ -370,12 +370,13 @@ The overall paint-by-number design strategy for the artwork — the authoritativ
 
 Conceptually includes:
 
-- Complexity posture
-- Composition priorities
-- Region-budget thinking
-- Difficulty posture
+- Planning Decisions
+- Detail, Simplification, Preservation, and Region Density Strategies
+- Complexity / difficulty posture
+- Composition priorities and execution priorities
+- Planning Confidence
 - Global balance expectations
-- Constraints that Region Construction must respect
+- Constraints that Artwork Authoring / Region Construction must respect
 
 #### Primary writer
 
@@ -383,23 +384,25 @@ Artwork Planning
 
 #### Typical readers
 
-Region Construction, Paintability Evaluation, Geometry Refinement, Label Planning, Quality Validation
+Artwork Authoring, Region Construction, Paintability Evaluation, Geometry Refinement, Label Planning, Quality Validation
 
 #### Lifecycle role
 
-Turns intent into a coherent authorship plan before regions are committed.
+Turns Artistic Intent into a coherent authorship plan before regions are committed.
 
 #### Guarantees
 
-- Coherent enough to constrain construction
+- Coherent enough to constrain authoring / construction
 - Explainable as authorship choice, not accidental algorithm residue
-- Deterministic for the same intent, understanding, and configuration
+- Deterministic for the same Artistic Intent, Interpretation Confidence, provenance, and configuration
+- Does not silently override or rewrite Artistic Intent
 
 #### Non-contents
 
 - Final region geometry
 - Stroke-level paintability acceptance
 - Final label coordinates
+- Artistic Intent / Artistic Findings (owned upstream)
 
 ---
 
@@ -983,7 +986,7 @@ If a proposed feature cannot express its results in this model, redesign the fea
 - `Documentation/VISUAL_EVIDENCE_MODEL.md` — Authoritative Visual Evidence Model (Milestone E3.5); catalogue of evidence categories stored in the Scene Understanding facet.
 - `Documentation/VISUAL_ANALYSIS_ARCHITECTURE.md` — Authoritative Visual Analysis architecture (Milestone E3.6); produces structured evidence into the Scene Understanding facet.
 - `Documentation/ARTISTIC_INTERPRETATION_ARCHITECTURE.md` — Authoritative Artistic Interpretation architecture (Milestone E3.20); primary writer of the Artistic Intent facet.
-- `Documentation/ARTWORK_PLANNING_ARCHITECTURE.md` — Authoritative Artwork Planning architecture (Milestone E3.8); primary writer of the Artwork Plan facet.
+- `Documentation/ARTWORK_PLANNING_ARCHITECTURE.md` — Authoritative Artwork Planning architecture (Milestone E3.21); primary writer of the Artwork Plan facet.
 - `Documentation/ARTWORK_AUTHORING_ARCHITECTURE.md` — Authoritative Artwork Authoring architecture (Milestone E3.9); governs progressive enrichment of authored facets after planning.
 - `Documentation/IMPORT_ARCHITECTURE.md` — Authoritative Import architecture (Milestone E3.11); primary writer of Source Identity and run start-state initialisation.
 - `Documentation/REGION_MODEL_ARCHITECTURE.md` — Authoritative Region Model architecture (Milestone E3.12); defines Paintable Region meaning hosted by Region Design and related facets.

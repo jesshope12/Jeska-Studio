@@ -290,10 +290,10 @@ Artistic Findings are the structured interpretive content that constitute and ex
 | Relationship | Meaning |
 |--------------|---------|
 | Artistic Interpretation | Determines what matters artistically |
-| Artwork Planning | Determines what will be created from that understanding |
+| Artwork Planning | Determines how that understanding will be authored |
 
-Planning **reads** Artistic Findings / Intent.  
-It must not replace Interpretation or invent a private competing intent.
+Planning **reads** Artistic Findings / Intent and Interpretation Confidence.  
+It must not replace Interpretation, invent a private competing intent, or re-consume Visual Evidence as planning authority.
 
 ### Artwork Authoring
 

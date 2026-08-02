@@ -201,7 +201,8 @@ Import must **never**:
 | Generate geometry or regions | Region Construction / Geometry Refinement (under Artwork Authoring) |
 | Modify quality information / Quality Record | Quality Validation (and evaluative contributors) |
 | Export artwork | Export |
-| Decide emphasis, preservation, or simplification | Artistic Interpretation / Artwork Planning |
+| Decide artistic emphasis, preservation, or simplification meaning | Artistic Interpretation |
+| Decide how intent will be authored (Artwork Plan) | Artwork Planning |
 | Construct labels | Label Planning |
 | Compensate inside the Painting Engine | Nobody — fix generation instead |
 | Rewrite later authored facets | Their owning domains |
@@ -624,7 +625,7 @@ If a proposed change violates these rules, redesign the change — do not weaken
 - `Documentation/SCENE_UNDERSTANDING_ARCHITECTURE.md` — First consumer of admitted Source Identity and source access.
 - `Documentation/VISUAL_ANALYSIS_ARCHITECTURE.md` — Observational producer after Import.
 - `Documentation/VISUAL_EVIDENCE_MODEL.md` — Evidence vocabulary written after Import.
-- `Documentation/ARTWORK_PLANNING_ARCHITECTURE.md` — Later planning domain; reads identity/provenance, not admission ownership.
+- `Documentation/ARTWORK_PLANNING_ARCHITECTURE.md` — Authoritative Artwork Planning architecture (Milestone E3.21); reads identity/provenance for planning, not admission ownership.
 - `Documentation/ARTWORK_AUTHORING_ARCHITECTURE.md` — Later execution domain; must not re-admit as an authoring shortcut.
 - `Documentation/REGION_MODEL_ARCHITECTURE.md` — Authoritative Region Model architecture (Milestone E3.12); Import initialises run identity but does not create Paintable Regions.
 - `Documentation/GENERATION_ENGINE_3_ARCHITECTURE_REVIEW.md` — E3.10 review identifying Import specialised architecture as next-phase work.

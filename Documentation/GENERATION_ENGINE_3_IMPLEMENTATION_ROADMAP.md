@@ -633,7 +633,8 @@ Implement the Artwork Plan as the binding generation blueprint before regions ex
 - Plan exists before regions/geometry
 - Plan is coherent enough to constrain construction
 - No region/boundary creation
-- Deterministic for same intent + understanding + configuration
+- Planning consumes Artistic Intent / Interpretation Confidence / provenance / configuration only — not Observations, Visual Evidence, regions, or geometry
+- Deterministic for same Artistic Intent + Interpretation Confidence + provenance + configuration
 
 #### Suggested tests
 

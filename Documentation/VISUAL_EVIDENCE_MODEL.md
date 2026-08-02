@@ -132,7 +132,7 @@ Separating evidence from interpretation is a core Generation Engine 3 boundary.
 Evidence should outlive the subsystem moment that created it because later domains need shared grounding:
 
 - Artistic Interpretation judges evidence
-- Artwork Planning budgets against observed structure
+- Artwork Planning realises Artistic Intent (not evidence) as an executable Artwork Plan
 - Region Construction may cite evidence without re-deriving private vision
 - Quality Validation may ask whether authorship remained faithful to intent grounded in evidence
 - Studio tooling can explain decisions without reverse-engineering pixels
@@ -374,7 +374,7 @@ Conceptually includes:
 - Scale bands at which structure appears meaningful
 
 Scale evidence answers: *At what scales does structure appear?*  
-Artwork Planning later budgets complexity; scale evidence informs that judgement.
+Artistic Interpretation may judge scale evidence when forming Intent; Artwork Planning later budgets complexity from that Intent, not by re-reading scale evidence.
 
 ---
 
@@ -565,7 +565,7 @@ Painters do not need the Visual Evidence Model to paint. They need projected geo
 | Scene Understanding | **Yes — domain owner of observational evidence** | **Yes — via Visual Analysis under domain ownership** | Admitted source / Source Identity | Domain-level observational success |
 | Visual Analysis | **Yes — analytical producer of structured evidence** | **Yes — within observation pass** | Admitted source / Source Identity / evidence contracts | Observational integrity, consistency, lineage of evidence body |
 | Artistic Interpretation | No | No | **Primary consumer** for intent decisions | May require integrity sufficiency before interpreting |
-| Artwork Planning | No | No | Supporting consumer | May require usable evidence context |
+| Artwork Planning | No | No | No — plans from Artistic Intent only | Requires Intent / Interpretation Confidence sufficiency, not evidence re-consumption |
 | Region Construction | No | No | Supporting evidence consumer | Must not treat evidence as final regions |
 | Paintability Evaluation | No | No | Optional context only | Validates authored paintability, not scene evidence meaning |
 | Geometry Refinement | No | No | Optional provenance/context | Must not rewrite evidence |
@@ -691,7 +691,7 @@ If a proposed feature cannot express its observations in this model, redesign th
 - `Documentation/SCENE_UNDERSTANDING_ARCHITECTURE.md` — Domain that owns observational evidence; observation catalogue defers to this document for category authority.
 - `Documentation/VISUAL_ANALYSIS_ARCHITECTURE.md` — Authoritative Visual Analysis architecture (Milestone E3.6); populates and validates evidence under Scene Understanding.
 - `Documentation/ARTISTIC_INTERPRETATION_ARCHITECTURE.md` — Authoritative Artistic Interpretation architecture (Milestone E3.20); judges artistic significance of evidence without rewriting it.
-- `Documentation/ARTWORK_PLANNING_ARCHITECTURE.md` — Authoritative Artwork Planning architecture (Milestone E3.8); may use evidence as supporting context without rewriting it.
+- `Documentation/ARTWORK_PLANNING_ARCHITECTURE.md` — Authoritative Artwork Planning architecture (Milestone E3.21); plans from Artistic Intent only — not Visual Evidence.
 - `Documentation/ARTWORK_AUTHORING_ARCHITECTURE.md` — Authoritative Artwork Authoring architecture (Milestone E3.9); may consult evidence as supporting context; must not rewrite it.
 - `Documentation/EXPORT_FORMAT.md` — Publication contract; evidence is not required consumer painting data.
 - `Documentation/DESIGN_PRINCIPLE_FREEHAND_FIRST.md` — Painting must not compensate for generation defects.

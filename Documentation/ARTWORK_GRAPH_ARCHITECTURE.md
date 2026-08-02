@@ -647,7 +647,7 @@ When Paintability Evaluation or Quality Validation requests further refinement:
 | Import | Artwork root, source linkage | — | Admission suitability | Authoring configuration / source material |
 | Scene Understanding | Analysis entities, descriptive relationships | Artwork with scene structure | Local descriptive coherence | Source identity |
 | Artistic Interpretation | Intent anchors, interpretive relationships | Links from analysis toward authorship posture | Local intent coherence | Scene understanding |
-| Artwork Planning | Plan anchors, grouping/budget targets, palette strategy anchors | Artwork-level relational constraints | Plan coherence vs intent | Intent, scene understanding |
+| Artwork Planning | Plan anchors, grouping/budget targets, palette strategy anchors | Artwork-level relational constraints | Plan coherence vs intent | Artistic Intent, Interpretation Confidence, Generation Configuration |
 | Region Construction | Regions, layers (as authored), hierarchy, adjacency, boundaries, palette assignments | Traceability to intent/plan/analysis | Local structural coherence | Intent, plan, scene evidence |
 | Paintability Evaluation | Findings, merge/split/refinement candidates | Evaluative annotations on existing structure | Paintability judgement of current graph | Regions, boundaries, palette, plan |
 | Geometry Refinement | Lawful refined boundary/region relationship updates | Structural/geometric currency after repairs | Local refinement coherence under intent/plan | Findings, region design, geometry, intent, plan |
@@ -815,7 +815,7 @@ If a proposed feature cannot express its relational needs in the Artwork Graph, 
 - `Documentation/VISUAL_EVIDENCE_MODEL.md` — Authoritative Visual Evidence Model (Milestone E3.5); evidence categories expressed through descriptive graph enrichment.
 - `Documentation/VISUAL_ANALYSIS_ARCHITECTURE.md` — Authoritative Visual Analysis architecture (Milestone E3.6); produces descriptive analysis entities/relationships from structured evidence.
 - `Documentation/ARTISTIC_INTERPRETATION_ARCHITECTURE.md` — Authoritative Artistic Interpretation architecture (Milestone E3.20); adds intent anchors and interpretive relationships.
-- `Documentation/ARTWORK_PLANNING_ARCHITECTURE.md` — Authoritative Artwork Planning architecture (Milestone E3.8); adds plan anchors, grouping targets, and generation constraints.
+- `Documentation/ARTWORK_PLANNING_ARCHITECTURE.md` — Authoritative Artwork Planning architecture (Milestone E3.21); adds plan anchors, grouping targets, and generation constraints.
 - `Documentation/ARTWORK_AUTHORING_ARCHITECTURE.md` — Authoritative Artwork Authoring architecture (Milestone E3.9); governs progressive structural/geometric graph enrichment under the plan.
 - `Documentation/IMPORT_ARCHITECTURE.md` — Authoritative Import architecture (Milestone E3.11); initialises the Artwork root and source-identity linkage.
 - `Documentation/REGION_MODEL_ARCHITECTURE.md` — Authoritative Region Model architecture (Milestone E3.12); defines Paintable Region entities that are primary graph nodes.

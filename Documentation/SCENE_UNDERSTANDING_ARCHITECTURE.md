@@ -141,7 +141,7 @@ Region Construction
 |----------|---------|
 | After Import | Requires admitted Source Identity and lawful source access |
 | Before Artistic Interpretation | Supplies evidence that interpretation may judge |
-| Before Artwork Planning | Planning may consult understanding as supporting context |
+| Before Artistic Interpretation (and therefore before Artwork Planning) | Understanding grounds Intent; Planning judges Intent only, not understanding directly |
 | Before Region Construction | Construction may use understanding as evidence, never as a mandate to over-segment |
 | Before all geometry authorship | No paintable regions exist yet as authored truth |
 
@@ -171,7 +171,7 @@ Scene Understanding owns the act of **observation**.
    Add analysis entities and descriptive relationships that express what was observed.
 
 6. **Supply information to later subsystems**  
-   Make observations reusable by Artistic Interpretation, Artwork Planning, Region Construction, and any future evidence-consuming domain.
+   Make observations reusable by Artistic Interpretation, Region Construction, and any future evidence-consuming domain. Artwork Planning consumes Artistic Intent, not Observations.
 
 7. **Preserve provenance of observation**  
    Keep understanding linked to Source Identity so replay, audit, and invalidation remain coherent.
@@ -451,7 +451,7 @@ Later domains consume Scene Understanding as **supporting evidence**.
 | Downstream domain | Lawful use of understanding |
 |-------------------|-----------------------------|
 | Artistic Interpretation | Primary evidence for deciding emphasise / simplify / preserve / de-emphasise |
-| Artwork Planning | Supporting context for composition, complexity, and grouping posture |
+| Artwork Planning | Does not consume understanding directly; plans from Artistic Intent only |
 | Region Construction | Supporting evidence for realising the plan — never a mandate to over-segment |
 | Geometry Refinement | Optional provenance/context; must not replace intent/plan constraints |
 | Paintability Evaluation | Not a substitute for evaluating authored regions; may provide context only if needed |
@@ -555,7 +555,7 @@ If a proposed change violates these rules, redesign the change — do not weaken
 - `Documentation/VISUAL_EVIDENCE_MODEL.md` — Authoritative Visual Evidence Model (Milestone E3.5); defines what evidence categories this domain may write.
 - `Documentation/VISUAL_ANALYSIS_ARCHITECTURE.md` — Authoritative Visual Analysis architecture (Milestone E3.6); produces structured evidence under this domain.
 - `Documentation/ARTISTIC_INTERPRETATION_ARCHITECTURE.md` — Authoritative Artistic Interpretation architecture (Milestone E3.20); consumes Visual Evidence for artistic significance, not Observations.
-- `Documentation/ARTWORK_PLANNING_ARCHITECTURE.md` — Authoritative Artwork Planning architecture (Milestone E3.8); may consult understanding as supporting planning context.
+- `Documentation/ARTWORK_PLANNING_ARCHITECTURE.md` — Authoritative Artwork Planning architecture (Milestone E3.21); plans from Artistic Intent only — not Scene Understanding.
 - `Documentation/ARTWORK_AUTHORING_ARCHITECTURE.md` — Authoritative Artwork Authoring architecture (Milestone E3.9); must not re-observe as an authoring shortcut.
 - `Documentation/IMPORT_ARCHITECTURE.md` — Authoritative Import architecture (Milestone E3.11); provides Source Identity and admitted source access this domain requires.
 - `Documentation/EXPORT_FORMAT.md` — Publication contract; understanding is not consumer painting authority.

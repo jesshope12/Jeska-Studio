@@ -432,7 +432,7 @@ Quality meaning is durable only if stored as authored evidence.
 | Import | Admission constraints relevant to quality feasibility | — | Source suitability | Source material / configuration |
 | Scene Understanding | Descriptive evidence supporting later quality-capable intent | Structural clarity for interpretation | Local descriptive coherence | Admitted source |
 | Artistic Interpretation | Intent posture for fidelity, emphasis, releasable detail | Quality priorities as authorship constraints | Local intent coherence | Scene understanding |
-| Artwork Planning | Plan-level quality budgets (complexity, fairness, composition) | Expected posture for later judgement | Plan coherence vs intent | Intent, scene understanding |
+| Artwork Planning | Plan-level quality budgets (complexity, fairness, composition) | Expected posture for later judgement | Plan coherence vs intent | Artistic Intent, Interpretation Confidence, Generation Configuration |
 | Region Construction | Structural basis on which many dimensions depend | Authored regions/relationships aiming at plan quality | Local structural coherence | Intent, plan, scene evidence |
 | Paintability Evaluation | Paintability Findings; candidate markers for repair | Dimension-specific painter-facing evidence | Paintability against plan posture | Regions, geometry, palette, plan, graph |
 | Geometry Refinement | Improved geometry/boundary outcomes | Paintability, geometry, boundary, fairness prospects | Local refinement coherence under constraints | Findings, intent, plan, structure |
@@ -591,7 +591,7 @@ If a proposed feature cannot explain which quality dimensions it improves — or
 - `Documentation/VISUAL_EVIDENCE_MODEL.md` — Authoritative Visual Evidence Model (Milestone E3.5); structured evidence vocabulary supporting later quality-capable authorship.
 - `Documentation/VISUAL_ANALYSIS_ARCHITECTURE.md` — Authoritative Visual Analysis architecture (Milestone E3.6); produces trustworthy observational evidence for later authorship.
 - `Documentation/ARTISTIC_INTERPRETATION_ARCHITECTURE.md` — Authoritative Artistic Interpretation architecture (Milestone E3.20); defines fidelity-to-intent and preservation posture for later quality judgement.
-- `Documentation/ARTWORK_PLANNING_ARCHITECTURE.md` — Authoritative Artwork Planning architecture (Milestone E3.8); records planned quality objectives and trade-off posture.
+- `Documentation/ARTWORK_PLANNING_ARCHITECTURE.md` — Authoritative Artwork Planning architecture (Milestone E3.21); records planned quality objectives and trade-off posture.
 - `Documentation/ARTWORK_AUTHORING_ARCHITECTURE.md` — Authoritative Artwork Authoring architecture (Milestone E3.9); keeps planned quality objectives binding during plan execution.
 - `Documentation/IMPORT_ARCHITECTURE.md` — Authoritative Import architecture (Milestone E3.11); admits sources into quality-capable generation runs without scoring finished artwork.
 - `Documentation/REGION_MODEL_ARCHITECTURE.md` — Authoritative Region Model architecture (Milestone E3.12); Paintable Regions are primary subjects of quality judgement.

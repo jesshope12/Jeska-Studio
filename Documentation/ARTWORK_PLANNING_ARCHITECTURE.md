@@ -1,9 +1,9 @@
 # Generation Engine 3 – Artwork Planning Architecture
 
-**Milestone:** E3.8  
+**Milestone:** E3.21  
 **Version:** 1.0.0  
 **Status:** Authoritative Architecture — Artwork Planning  
-**Last updated:** 2026-08-01
+**Last updated:** 2026-08-02
 
 ---
 
@@ -12,16 +12,16 @@
 1. [Purpose](#purpose)
 2. [Definition](#definition)
 3. [Why Artwork Planning Exists](#why-artwork-planning-exists)
-4. [Guiding Principles](#guiding-principles)
-5. [Place in the Generation Pipeline](#place-in-the-generation-pipeline)
+4. [Design Principles](#design-principles)
+5. [Place in the Architecture](#place-in-the-architecture)
 6. [Responsibilities](#responsibilities)
 7. [Non-Responsibilities](#non-responsibilities)
-8. [The Artwork Plan](#the-artwork-plan)
-9. [Relationship to Existing Architecture](#relationship-to-existing-architecture)
-10. [Inputs and Outputs](#inputs-and-outputs)
-11. [Determinism](#determinism)
+8. [Relationship to Existing Architecture](#relationship-to-existing-architecture)
+9. [Inputs](#inputs)
+10. [Outputs](#outputs)
+11. [Ownership](#ownership)
 12. [Lifecycle](#lifecycle)
-13. [Ownership](#ownership)
+13. [Determinism](#determinism)
 14. [Guarantees](#guarantees)
 15. [Extension Philosophy](#extension-philosophy)
 16. [Non-Goals for This Document](#non-goals-for-this-document)
@@ -34,18 +34,31 @@
 
 This document is the authoritative architectural definition of **Artwork Planning** for Generation Engine 3.
 
-It defines how the engine decides what artwork it intends to create **before** any geometry or regions are generated.
+It defines how the engine transforms durable Artistic Intent into a deterministic, executable Artwork Plan.
 
-Artwork Planning does not create artwork.
+Artwork Planning is the **bridge between creative reasoning and technical execution**.
 
-It creates the **authoritative plan** that every later generation subsystem must follow.
+Everything before this domain decides what matters artistically.  
+Everything after this domain realises that plan as authored structure.
+
+Artwork Planning answers:
+
+> How should this artwork be authored?
+
+It does **not** answer:
+
+- What is artistically important
+- How regions are constructed
+- How geometry is refined
+- How paintability is evaluated
+- How artwork is exported
 
 This is an architecture specification. It does **not** prescribe:
 
 - Swift types, classes, or protocols
-- Algorithms or optimisation heuristics
-- Numerical budgets, thresholds, or scoring formulas
-- Concrete encodings for plans
+- Algorithms, heuristics, or scoring formulas
+- AI models or learning systems
+- Concrete encodings for plans or planning decisions
 
 Those belong to later implementation milestones.
 
@@ -54,27 +67,18 @@ Governing documents:
 - `Documentation/DESIGN_PRINCIPLE_GENERATION_ENGINE_3.md`
 - `Documentation/GENERATION_ENGINE_3_ARCHITECTURE.md`
 - `Documentation/CANONICAL_ARTWORK_MODEL.md`
-- `Documentation/ARTWORK_GRAPH_ARCHITECTURE.md`
-- `Documentation/ARTWORK_QUALITY_MODEL.md`
-- `Documentation/SCENE_UNDERSTANDING_ARCHITECTURE.md`
-- `Documentation/VISUAL_EVIDENCE_MODEL.md`
-- `Documentation/VISUAL_ANALYSIS_ARCHITECTURE.md`
 - `Documentation/ARTISTIC_INTERPRETATION_ARCHITECTURE.md`
-- `Documentation/ARTWORK_AUTHORING_ARCHITECTURE.md` — execution domain that carries out the Artwork Plan
+- `Documentation/VISUAL_ANALYSIS_ARCHITECTURE.md`
+- `Documentation/ARTWORK_AUTHORING_ARCHITECTURE.md` — domain that executes the Artwork Plan
+- `Documentation/ARTWORK_QUALITY_MODEL.md` — quality dimensions and trade-off posture planning must balance
 
 ---
 
 ## Definition
 
-**Artwork Planning** is the Generation Engine 3 domain that transforms Artistic Findings / Artistic Intent into an executable **Artwork Plan** — the authoritative generation blueprint for the run.
+**Artwork Planning** is the Generation Engine 3 domain that determines how Artistic Intent will be realised as an executable generation blueprint, and records that blueprint as Planning Decisions and durable Artwork Plan in the Canonical Artwork Model.
 
-It answers:
-
-> What paint-by-number artwork will we create, under what quality and difficulty posture, and under what constraints must later authoring proceed?
-
-It does **not** answer:
-
-> What are the final paintable regions and boundaries?
+It behaves like an experienced paint-by-number designer studying a finished artistic brief and deciding how the page should be authored — detail distribution, preservation and simplification posture, region density, and execution priorities — without yet drawing regions or refining geometry.
 
 ### Separation of concerns
 
@@ -82,57 +86,65 @@ It does **not** answer:
 |---------|----------|-------|
 | Observation | What is present? | Scene Understanding |
 | Structured evidence | What can we confidently observe? | Visual Analysis → Visual Evidence Model |
-| Artistic interpretation | What matters artistically? | Artistic Interpretation |
-| Artwork planning | What will be created, and under what generation blueprint? | **Artwork Planning** |
+| Artistic interpretation | What artistic meaning should be derived from the evidence? | Artistic Interpretation |
+| Artwork planning | How should this artwork be authored from that intent? | **Artwork Planning** |
 | Artwork authoring | How is the plan executed into authored artwork? | Artwork Authoring |
-| Region / geometry authorship | What paintable units realise the plan? | Region Construction / Geometry Refinement (under Artwork Authoring) |
+| Region / geometry authorship | What paintable units realise the plan? | Region Construction / Geometry Refinement |
 
-Observation determines what exists.  
-Interpretation determines what matters.  
-Artwork Planning determines what will be created.  
-Artwork Authoring carries out that plan.
+Interpretation decides meaning.  
+Planning decides how that meaning will be authored.  
+Authoring executes the plan.
 
-It behaves like an experienced paint-by-number designer deciding how a finished painting page should look before drawing the first region.
+### Creative before executable
+
+| Layer | Nature | Domain family |
+|-------|--------|---------------|
+| Import | Objective admission | Pre-creative |
+| Scene Understanding / Visual Analysis | Objective observation and evidence | Pre-creative |
+| Artistic Interpretation | First creative judgement | Creative |
+| **Artwork Planning** | **Executable authorship blueprint** | **Planning** |
+| Artwork Authoring and beyond | Structural realisation and validation | Post-planning |
+
+Artwork Planning must not re-enter interpretation or observation. It plans from Intent; it does not recreate meaning or evidence.
 
 ---
 
 ## Why Artwork Planning Exists
 
-Region construction without a plan produces local shapes without global authorship.
+If Generation Engine 3 jumps from Artistic Intent to regions, it collapses into improvisational authorship:
 
 | Failure without planning | Consequence |
 |--------------------------|-------------|
 | Construction invents complexity locally | Unbalanced region density and chaotic pages |
 | Each later domain makes private design choices | Competing generation intents |
-| Artistic Findings never become executable constraints | Intent remains aspirational |
-| Quality dimensions conflict without a resolved posture | Accidental trade-offs |
+| Artistic Intent never becomes executable constraints | Intent remains aspirational |
+| Preservation and simplification conflict without resolved posture | Accidental trade-offs |
 | Difficulty settings arrive too late | Unfair or inconsistent painter experience |
-| Palette economy is improvised during construction | Incoherent colour authorship |
+| Detail and density are improvised during construction | Incoherent page authorship |
 
-Artwork Planning exists so Generation Engine 3 authors from one coherent blueprint — balancing artistic intent, quality objectives, user-selected difficulty, and generation constraints — before geometry begins.
+Artwork Planning exists so later domains inherit one coherent executable blueprint — not raw intent alone, and not silent algorithmic taste inside construction.
 
 ---
 
-## Guiding Principles
+## Design Principles
 
 Artwork Planning should:
 
 | Principle | Meaning |
 |-----------|---------|
-| Remain deterministic | Same intent, evidence context, and configuration produce the same Artwork Plan |
-| Preserve artistic intent | Planning realises intent; it does not silently discard it for convenience |
-| Produce one authoritative generation plan | No competing private plans downstream |
-| Never generate geometry directly | Plans constrain authorship; they do not draw regions |
-| Guide every later authoring subsystem | Construction, evaluation, refinement, labelling, and validation consume the plan |
-| Optimise for artwork quality and painting experience | Plans serve the Artwork Quality Model, not segmentation convenience |
+| Planning follows intent | Every planning decision realises current Artistic Intent; planning does not invent a competing artistic purpose |
+| Intent cannot be overridden | Planning may not silently discard, contradict, or rewrite Artistic Intent for construction convenience |
+| Deterministic planning | Same Artistic Intent, Interpretation Confidence, provenance, and configuration produce the same Artwork Plan |
+| Explainable planning decisions | Planning Decisions are explicit, reviewable, and auditable — not hidden taste inside a later stage |
+| One Artwork Plan per Generation Run | One current plan authority; no sanctioned competing planning side channels |
+| Fail closed | Incomplete, incoherent, or intent-violating planning must not pretend to be ready for authoring |
+| Ownership before convenience | Planning writes only what it owns; later domains may not invent private plans to bypass it |
+| Balance preservation and simplification | Planned trade-offs between protecting essential structure and calming releasable complexity are explicit |
 | Remain independent from the Painting Engine | Planning is generation authorship only |
-| Make trade-offs explicit | Quality-dimension balance is recorded in the plan, not hidden in later stages |
-| Stay explainable | Planning decisions are authorship choices, not accidental algorithm residue |
-| Fail closed for construction readiness | Incomplete/incoherent plans must not pretend to authorise region construction |
 
 ---
 
-## Place in the Generation Pipeline
+## Place in the Architecture
 
 ```
 Import
@@ -140,15 +152,14 @@ Import
 Scene Understanding
     └── Visual Analysis → Visual Evidence
     ↓
-Artistic Interpretation → Artistic Findings / Intent
+Artistic Interpretation → Artistic Intent / Findings
     ↓
 Artwork Planning   ← this domain
     ↓
-Region Construction
-    ↓
-Paintability Evaluation
-    ↓
-Geometry Refinement
+Artwork Authoring
+    ├── Region Construction
+    ├── Paintability Evaluation
+    ├── Geometry Refinement
     …
 ```
 
@@ -156,57 +167,61 @@ Geometry Refinement
 
 | Position | Meaning |
 |----------|---------|
-| After Artistic Interpretation | Requires current Artistic Intent / Findings |
-| After / with supporting observational context | May read Scene Understanding / Visual Evidence as supporting context |
-| Before Region Construction | Authorises and constrains structural authorship |
-| Before Paintability Evaluation | Defines expected fairness / difficulty posture |
-| Before Geometry Refinement | Constrains lawful geometric change |
-| Before Label Planning | Establishes readability / density posture labels must respect |
-| Before Quality Validation | Provides the planned quality objectives against which results are judged |
+| After Artistic Interpretation | Requires current Artistic Intent and Interpretation Confidence |
+| Before Artwork Authoring | Supplies stable Artwork Plan that authoring must execute |
+| Before Region Construction | Constrains lawful construction without constructing regions |
+| Before Geometry Refinement | Plan remains a constraint on lawful geometric change |
+| Before Quality Validation | Provides planned quality / difficulty posture later judgement uses |
 
-Artwork Planning is the architectural bridge between understanding an image and authoring a paint-by-number artwork.
+Artwork Planning is the bridge from creative understanding to technical execution.
 
 ---
 
 ## Responsibilities
 
-Artwork Planning owns the **generation blueprint**.
+Artwork Planning owns **how Artistic Intent will be authored**.
 
 ### Core responsibilities
 
-1. **Transform Artistic Findings into generation intent**  
-   Convert interpretive understanding into an executable plan for authorship.
+1. **Translate Artistic Intent into executable planning decisions**  
+   Convert interpretive understanding into reviewable Planning Decisions for authorship.
 
-2. **Define desired artwork characteristics**  
-   Establish what kind of paint-by-number page the run intends to create.
+2. **Balance preservation and simplification**  
+   Resolve planned Preservation Strategy and Simplification Strategy under intent and configuration.
 
-3. **Balance quality dimensions**  
-   Resolve planned trade-offs among paintability, fidelity, detail, balance, composition, and related Artwork Quality Model dimensions under intent and difficulty posture.
+3. **Determine intended detail distribution**  
+   Establish Detail Strategy — where essential detail should be retained and where releasable detail may yield.
 
-4. **Allocate complexity across the artwork**  
-   Decide where complexity may concentrate and where calm is required.
+4. **Determine intended region density**  
+   Establish Region Density Strategy / region-budget posture that constrains construction.
 
-5. **Establish simplification strategy**  
-   Turn interpretive simplification opportunities into planned simplification priorities and constraints for later lawful execution.
+5. **Determine execution priorities**  
+   Record what later authoring must protect, calm, emphasise, or economise when realising the plan.
 
-6. **Establish preservation priorities**  
-   Encode what later domains must protect when realising the plan.
+6. **Establish plan-level palette strategy**  
+   Define colour economy / harmony / numbering posture without realising region–colour assignments as constructed structure.
 
-7. **Define generation goals and constraints**  
-   Produce clear contracts later authoring stages must follow.
+7. **Produce one coherent Artwork Plan**  
+   Consolidate Planning Decisions into one durable generation blueprint for the run.
 
-8. **Establish palette strategy at plan level**  
-   Define authored colour intent / economy posture without realising final region–colour assignments as constructed structure.
+8. **Record Planning Confidence**  
+   Express how strongly the plan is supported by available intent and configuration.
 
-9. **Produce a deterministic Artwork Plan**  
-   Write one authoritative plan facet for the run.
+9. **Preserve provenance**  
+   Keep the Artwork Plan traceable to the Artistic Intent, Interpretation Confidence, Source Identity, and configuration that grounded it.
 
-10. **Enrich planning graph meaning**  
-    Attach plan anchors, grouping targets, and budget/constraint relationships to the Artwork Graph without creating authored regions.
+10. **Produce deterministic planning**  
+    Emit explicit, reviewable planning outcomes for the same inputs and configuration.
+
+11. **Enrich planning graph meaning**  
+    Attach plan anchors, grouping targets, and constraint relationships to the Artwork Graph without creating authored regions.
+
+12. **Constrain later lawful change**  
+    Provide a plan that Artwork Authoring, Construction, Refinement, and Validation must respect.
 
 ### Responsibility boundary in one sentence
 
-Artwork Planning decides what will be created and under what constraints; later domains realise that plan as paintable structure.
+Artwork Planning decides how the artwork will be authored from Artistic Intent; Artwork Authoring decides how that plan is executed into authored structure.
 
 ---
 
@@ -216,117 +231,26 @@ Artwork Planning must **never**:
 
 | Prohibited action | Rightful owner |
 |-------------------|----------------|
-| Generate geometry / boundaries | Region Construction / Geometry Refinement |
-| Create paintable regions | Region Construction |
+| Reinterpret the artwork / rewrite Artistic Intent | Artistic Interpretation |
+| Create regions | Region Construction |
+| Refine geometry / boundaries | Region Construction / Geometry Refinement |
 | Merge or split regions | Region Construction / Geometry Refinement |
+| Assign paint numbers as realised region assignments | Label Planning / palette realisation rules |
+| Evaluate paintability of authored shapes | Paintability Evaluation |
+| Validate finished artwork quality | Quality Validation |
 | Place labels | Label Planning |
-| Export artwork / write packages | Export |
-| Execute optimisation on authored geometry | Geometry Refinement / controlled refinement loops |
-| Paint or modify source pixels as authorship truth | Nobody — pixels are source medium, not authored artwork |
-| Rewrite Artistic Intent as a convenience escape | Artistic Interpretation (intentional re-interpretation only) |
-| Rewrite Visual Evidence | Scene Understanding / Visual Analysis |
-| Judge final publication readiness | Quality Validation |
+| Publish artwork / write export packages | Publication & Export |
+| Re-observe raw source imagery | Scene Understanding / Visual Analysis |
+| Consume Observations or Visual Evidence as planning authority | Observation stack owns those; Planning judges Intent only |
 | Compensate inside the Painting Engine | Nobody — fix generation instead |
 
 ### Clarifying “strategy” vs “execution”
 
-Artwork Planning may define strategies and priorities (simplification strategy, density objectives, palette strategy).
+Artwork Planning may record Detail Strategy, Simplification Strategy, Preservation Strategy, Region Density Strategy, and plan-level palette strategy.
 
-It must not execute those strategies by mutating regions, geometry, labels, or evidence.
+It must not execute those strategies by mutating regions, geometry, palettes as realised assignments, labels, or evidence.
 
-Execution belongs to later owning domains under the plan’s constraints.
-
----
-
-## The Artwork Plan
-
-The **Artwork Plan** is the authoritative generation blueprint for one authoring run.
-
-It is stored as the Artwork Plan facet of the Canonical Artwork Model (with plan-level Palette Design strategy as staged palette meaning).
-
-There is exactly one current Artwork Plan per run. Later domains must not invent competing generation intents.
-
-### What the plan is
-
-| The Artwork Plan is… | Meaning |
-|----------------------|---------|
-| Authoritative | Downstream authorship must follow it |
-| Executable as contract | Coherent enough to constrain Region Construction and later domains |
-| Deterministic | Reproducible from the same inputs and configuration |
-| Explainable | Records authorship choices, not opaque residue |
-| Pre-geometric | Exists before regions and boundaries are authored |
-
-### Conceptual planning information
-
-Exact encodings are out of scope. Architecturally, an Artwork Plan may include:
-
-#### Overall artistic intent alignment
-
-How the plan realises current Artistic Findings / Intent as generation goals.
-
-#### Complexity distribution
-
-Where complexity may live and where calm fields are required.
-
-#### Preservation priorities
-
-What must be protected during later authorship and refinement.
-
-#### Simplification priorities
-
-What may be calmed, economised, or released later — as planned priority, not executed structure.
-
-#### Difficulty strategy
-
-How user-selected or configured difficulty postures the fairness, density, and effort expectations of the artwork.
-
-#### Region density objectives
-
-Target density posture / region-budget thinking that constrains construction.
-
-#### Detail allocation
-
-Where essential detail should be retained and where non-essential detail should yield.
-
-#### Composition goals
-
-Planned compositional priorities for hierarchy, focus, and page calm.
-
-#### Palette strategy
-
-Plan-level colour economy / harmony / numbering posture. Realised region assignments come later under Region Construction, still one Palette Design facet with staged completeness.
-
-#### Quality objectives
-
-Which Artwork Quality Model dimensions are prioritised or protected for this run’s posture, and what trade-off balance is planned.
-
-#### Constraints for later authoring stages
-
-Explicit contracts Region Construction, Paintability Evaluation, Geometry Refinement, Label Planning, and Quality Validation must respect.
-
-#### Grouping / object targets
-
-Intended groupings or organisational targets that construction may realise — still not final region topology.
-
-### What the Artwork Plan is not
-
-| The plan is not… | Because… |
-|------------------|----------|
-| Final regions or boundaries | Geometry authorship is later |
-| A segmentation mask | Planning is design, not extraction |
-| Executed simplification | Structural mutation is later |
-| Final label coordinates | Label Planning is later |
-| A second Artistic Intent | Intent remains upstream interpretive truth; the plan realises it |
-| A quality score of finished artwork | Quality Validation judges results against planned objectives |
-| Permission for later domains to ignore intent | Plan preserves intent; it does not cancel it |
-
-### Plan ↔ Palette Design (staged)
-
-| Stage | Meaning |
-|-------|---------|
-| Plan-level palette strategy | Owned/written by Artwork Planning as strategy |
-| Realised palette assignments | Completed through Region Construction consistently with the plan |
-| Architectural rule | One Palette Design facet; no competing palettes |
+Executing structural or colour change remains owned by later domains under plan and intent constraints.
 
 ---
 
@@ -337,12 +261,12 @@ Intended groupings or organisational targets that construction may realise — s
 | Relationship | Meaning |
 |--------------|---------|
 | Artistic Interpretation | Determines what matters artistically |
-| Artwork Planning | Determines what will be created from that understanding |
+| Artwork Planning | Determines how that understanding will be authored |
 
-Planning **reads** Artistic Findings / Intent.  
+Planning **reads** Artistic Intent / Findings and Interpretation Confidence.  
 It must not replace Interpretation or invent a private competing intent.
 
-If planning cannot realise intent under constraints, it fails closed or requires intentional upstream re-interpretation / configuration change — it does not silently rewrite intent.
+If planning cannot realise intent under configuration constraints, it fails closed or requires intentional upstream re-interpretation / configuration change — it does not silently rewrite intent.
 
 ### Canonical Artwork Model
 
@@ -350,21 +274,20 @@ Artwork Planning is the **primary writer** of the Artwork Plan facet and of plan
 
 | Model interaction | Rule |
 |-------------------|------|
-| Reads | Artistic Intent / Findings; Scene Understanding / Visual Evidence as supporting context; Source Identity for provenance; authoring configuration |
-| Writes | Artwork Plan facet; Palette Design strategy |
-| Enriches | Plan anchors, grouping targets, constraint relationships in the Artwork Graph |
+| Reads | Artistic Intent (including Artistic Findings and Interpretation Confidence); Source Identity for provenance; authoring / generation configuration |
+| Writes | Artwork Plan facet, including Planning Decisions and Planning Confidence; Palette Design strategy |
+| Enriches | Plan anchors, grouping targets, and constraint relationships in the Artwork Graph |
 | Must never modify | Artistic Intent, Visual Evidence, Source Identity, Region Design, Geometry, Paintability Findings, Label Plan, Quality Record, Publication Readiness |
 
-### Artwork Graph
+### Artwork Authoring
 
-Artwork Planning adds:
+| Relationship | Meaning |
+|--------------|---------|
+| Artwork Planning | Creates the authoritative generation blueprint |
+| Artwork Authoring | Executes that blueprint through later subsystems |
 
-- Plan-level constraints on the Artwork root
-- Grouping / region-budget / difficulty posture as relational targets
-- Palette strategy anchors
-- Constraint relationships later domains must respect
-
-It does **not** create authored regions, boundaries, or labels.
+Authoring **reads** the Artwork Plan as binding.  
+It must not create, replace, or casually rewrite the plan.
 
 ### Artwork Quality Model
 
@@ -375,63 +298,240 @@ Artwork Planning is where quality-dimension trade-offs become an explicit planne
 | Reads Quality Model dimensions as architectural targets | Plans toward painter-facing quality |
 | Records quality objectives / trade-off balance in the plan | Makes compromises reviewable |
 | Does not write Quality Record or Publication Readiness | Validation remains later |
-| Sets expected fairness/difficulty posture | Paintability Evaluation and Validation judge against planned posture |
+| Sets expected fairness / difficulty / density posture | Later domains judge against planned posture |
 
-### Scene Understanding / Visual Evidence Model
+### Visual Analysis / Visual Evidence Model / Scene Understanding
 
-Planning may consult observational evidence as **supporting context** for feasible complexity allocation and composition goals.
+Observation and evidence are complete before Artistic Interpretation.
 
-Evidence remains observational truth. Planning must not rewrite evidence, and must not treat evidence as an automatic region mandate.
+Artwork Planning does **not** consume Observations or Visual Evidence as planning inputs.  
+Those domains grounded Artistic Intent; Planning judges Intent, not evidence.
+
+### Artwork Graph
+
+Artwork Planning adds:
+
+- Plan anchors
+- Grouping / region-budget / difficulty posture as relational targets
+- Palette strategy anchors
+- Constraint relationships later domains must respect
+
+It does **not** create authored regions, boundaries, or labels.
 
 ---
 
-## Inputs and Outputs
+## Inputs
 
-### Reads
+### Accepted inputs
 
-| Input | Source | Purpose |
-|-------|--------|---------|
-| Artistic Intent / Artistic Findings | Artistic Interpretation | Primary generation purpose |
-| Scene Understanding / Visual Evidence | Observation stack | Supporting context for feasible allocation |
-| Artwork Graph interpretive + descriptive meaning | Artwork Graph | Addressable entities/targets for plan anchors |
-| Authoring configuration | Run configuration | Difficulty, collection rules, size class, style posture |
-| Source Identity | Import | Provenance / run linkage |
-| Artwork Quality Model (architectural) | Quality architecture | Dimensions and lawful trade-off reasoning |
+Artwork Planning accepts only trustworthy planning foundations:
 
-### Creates
+| Input | Meaning |
+|-------|---------|
+| Artistic Intent | Durable interpretive truth for the run, including Artistic Findings |
+| Interpretation Confidence | Explicit certainty / sufficiency of the artistic reading |
+| Provenance | Source Identity and run / artwork linkage from Import |
+| Generation Configuration | Deterministic planning posture — difficulty, collection, style, size class, and related configuration identity |
+
+### Forbidden inputs
+
+Artwork Planning must **not** consume:
+
+| Forbidden input | Reason |
+|-----------------|--------|
+| Raw source imagery | Observation and interpretation are complete; re-pixel analysis would recreate upstream domains |
+| Observations | Observations are pre-evidence Scene Understanding records; Planning judges Intent only |
+| Visual Evidence | Evidence grounded Intent; Planning must not re-derive meaning from evidence as a parallel authority |
+| Region Models | Regions do not exist yet and would invert the pipeline |
+| Geometry | Geometry authorship is later |
+| Artwork Authoring outputs | Authoring consumes Planning; Planning must not require authored structure |
+| Paintability Findings / Quality Record | Later evaluative artefacts |
+
+Artwork Planning must not proceed as if successful when Artistic Intent is absent, incomplete, or Interpretation Confidence signals that intent is insufficient for planning — unless an explicit, reviewable degraded-planning policy is part of configuration and still deterministic.
+
+---
+
+## Outputs
+
+Artwork Planning produces architectural concepts — not algorithms, scores, or implementation types.
+
+### Primary outputs
+
+#### Artwork Plan
+
+The durable Canonical Artwork Model facet that carries the run’s executable generation blueprint.
+
+Planning Decisions populate and explain the Artwork Plan. There is one planning authority for the run. Decisions do not exist as a competing side channel beside the Plan.
+
+#### Planning Decisions
+
+Structured planning outcomes that make authorship strategy explicit, auditable, and reusable.
+
+Decisions explain detail distribution, preservation/simplification posture, region density, execution priorities, and related planning judgements grounded in Artistic Intent.
+
+#### Detail Strategy
+
+Planning posture describing where essential detail should survive authorship and where releasable detail may later yield.
+
+Detail Strategy is plan posture, not geometry retention mandate.
+
+#### Simplification Strategy
+
+Planning posture describing where observed complexity may later be calmed, merged, or released under intent.
+
+Simplification Strategy records planned opportunity and priority. It does not execute merges, splits, colour reduction, or region mutation.
+
+#### Preservation Strategy
+
+Planning posture describing what must be protected against later convenience-driven loss when realising the plan.
+
+Preservation Strategy is authorship protection posture, not locked shapes.
+
+#### Region Density Strategy
+
+Planning posture describing intended region density / region-budget thinking that constrains construction.
+
+Region Density Strategy guides later construction trade-offs without becoming a region model.
+
+#### Planning Confidence
+
+Planning confidence in the executable blueprint given the available Artistic Intent, Interpretation Confidence, and configuration.
+
+Planning Confidence makes uncertainty explicit so Artwork Authoring does not inherit false certainty.
+
+#### Plan-level Palette Strategy
+
+Colour economy / harmony / numbering posture at plan level.
+
+Realised region–colour assignments remain later under Region Construction, still one Palette Design facet with staged completeness.
+
+### What these outputs are not
+
+| Outputs are not… | Because… |
+|------------------|----------|
+| Artistic Intent | Intent remains upstream interpretive truth; the plan realises it |
+| Final regions or boundaries | Geometry authorship is later |
+| Merge/split executions | Structural mutation is later |
+| Realised paint-number assignments on regions | Colour commitment and labelling are later |
+| Paintability scores of authored regions | Those require constructed geometry |
+| Permission to skip Authoring | Planning never replaces authoring |
+| Permission to ignore Intent | Plan preserves Intent; it does not cancel it |
+
+### Output destination
 
 | Output | Destination | Purpose |
 |--------|-------------|---------|
-| Artwork Plan | Canonical Artwork Model | Authoritative generation blueprint |
-| Palette Design strategy | Palette Design facet (plan stage) | Colour economy / numbering posture |
-| Plan anchors and constraint relationships | Artwork Graph | Relational planning meaning |
+| Planning Decisions | Artwork Plan facet | Structured authorship strategy |
+| Artwork Plan | Canonical Artwork Model | Durable generation blueprint for the run |
+| Detail / Simplification / Preservation / Region Density Strategy | Within Artwork Plan / Planning Decisions | Explicit planning posture for later domains |
+| Planning Confidence | Within Artwork Plan / Planning Decisions | Trust and sufficiency signalling for authoring readiness |
+| Plan-level Palette Strategy | Palette Design facet (plan stage) | Colour economy posture before realisation |
+| Plan anchors / constraint relationships | Artwork Graph | Relational expression of how authorship should proceed |
 
-### Enriches
+---
 
-- Artwork-level relational constraints
-- Grouping / density / difficulty targets
-- Explicit quality-objective posture for the run
+## Ownership
 
-### Validates
+### What Artwork Planning owns
 
-- Local coherence of the Artwork Plan
-- Alignment with current Artistic Intent (no silent intent contradiction)
-- Sufficiency of the plan as a construction contract
-- Deterministic closure of the planning pass
-- That required planning concerns for the configured posture are present
+- Artwork Plan (the Artwork Plan facet of the Canonical Artwork Model)
+- Planning Decisions
+- Planning Confidence as planning truth
+- Plan-level Palette Design strategy
+- Plan anchors and planning constraint relationships it creates in the Artwork Graph
+- Deterministic planning behaviour for the same Artistic Intent and configuration
+- Local coherence validation of its planning outputs
 
-### Deliberately does not modify
+### What it contributes
 
-| Forbidden write target | Reason |
-|------------------------|--------|
-| Artistic Intent / Findings | Owned by Artistic Interpretation |
-| Visual Evidence / Scene Understanding content | Owned by observation stack |
-| Source Identity | Owned by Import |
-| Region Design / Geometry | Owned by construction/refinement |
-| Paintability Findings | Owned by Paintability Evaluation |
-| Label Plan | Owned by Label Planning |
-| Quality Record / Publication Readiness | Owned by Quality Validation / export gate |
-| Published package contents | Owned by Export |
+- Executable authorship purpose for the run
+- Explicit detail, preservation, simplification, density, and execution posture
+- A stable input contract for Artwork Authoring
+- Constraints that protect fidelity-to-intent and planned quality during later refinement and validation
+- Explainable planning rationale for Studio audit and future regression
+
+### What it deliberately does not own
+
+| Concern | Owner |
+|---------|-------|
+| Source admission | Import |
+| Observations | Scene Understanding |
+| Visual Evidence creation | Scene Understanding / Visual Analysis |
+| Artistic Findings / Artistic Intent | Artistic Interpretation |
+| Interpretation Confidence as interpretive truth | Artistic Interpretation |
+| Region Model | Region Model / Region Construction |
+| Geometry | Region Construction / Geometry Refinement |
+| Realised palette assignments as constructed structure | Region Construction |
+| Paintability | Paintability Evaluation |
+| Quality Validation | Quality Validation |
+| Annotation / Label Plan | Annotation & Label Planning |
+| Publication | Publication & Export |
+| Painting behaviour | Painting Engine / Jeska app |
+
+---
+
+## Lifecycle
+
+### Architectural lifecycle
+
+```
+Artistic Intent
+        │
+        ▼
+Artwork Planning
+        │
+        ▼
+Artwork Plan
+        │
+        ▼
+Artwork Authoring
+```
+
+### Lifecycle ownership
+
+| Stage | Artwork Planning state | Owner of stage meaning |
+|-------|------------------------|------------------------|
+| Interpreted | Eligible once Artistic Intent is current and Interpretation Confidence allows planning | Artistic Interpretation supplies intent |
+| Planned | Artwork Plan written; Planning Decisions current; Planning Confidence recorded; palette strategy present at plan level | **Artwork Planning** |
+| Authoring and beyond | Plan remains durable constraint and execution contract | Artwork Authoring and later domains consume Plan; they do not own it |
+
+### Persistence
+
+Artwork Plan / Planning Decisions persist throughout the remainder of the authoring run:
+
+```
+Artistic Intent / Findings (durable interpretive truth)
+    + Artwork Plan / Planning Decisions (durable executable blueprint)
+        → Authored Regions / Geometry / Labels / Quality / Publication
+```
+
+Later domains **build upon** the plan. They do not erase it for local convenience.
+
+### Stability for Artwork Authoring
+
+Artwork Planning completes when:
+
+1. Planning Decisions are written
+2. Artwork Plan is current in the Canonical Artwork Model
+3. Detail, Simplification, Preservation, Region Density, and Planning Confidence posture are expressed within that plan
+4. Plan-level palette strategy is present
+5. Planning graph anchors/relationships express that plan
+6. Local plan coherence and intent alignment are validated
+7. Artwork Authoring may treat the plan as a stable input
+
+Artwork Authoring must not require Planning to keep mutating the plan during authoring, except via an intentional re-planning pass.
+
+### Re-planning
+
+Intentional re-planning:
+
+- Produces new current Planning Decisions / Artwork Plan
+- Invalidates dependent facets (regions, geometry, labels, quality, readiness; and palette realisation as needed) under Canonical Artwork Model rules
+- Does not rewrite Artistic Intent unless Interpretation is also intentionally re-run
+
+### Invalidation from upstream
+
+If Artistic Interpretation is intentionally re-run, prior Artwork Plan becomes invalidated until Artwork Planning runs again against the new Artistic Intent.
 
 ---
 
@@ -444,140 +544,30 @@ Artwork Planning must be deterministic.
 The same:
 
 - current Artistic Intent / Findings
-- supporting observational context
-- authoring / planning configuration
+- Interpretation Confidence
+- Source Identity provenance linkage
+- generation / planning configuration
 
-must always produce the same Artwork Plan (including plan-level palette strategy).
+must always produce the same Planning Decisions and Artwork Plan.
 
 ### What determinism forbids
 
 | Forbidden dependency | Why |
 |----------------------|-----|
 | Random plan exploration as authority | Non-reproducible artworks |
-| Race-sensitive or wall-clock outcomes | Unstable runs |
-| Hidden subjective variation per run | Breaks audit and regression |
-| Silent mid-pipeline re-planning without intentional orchestration | Downstream domains lose stable contracts |
-| Optimiser loops that chase scores non-deterministically | Incompatible with architecture |
+| Wall-clock or race-sensitive outcomes | Unstable runs |
+| Hidden per-run subjective variation | Breaks audit and regression |
+| Silent re-planning mid-pipeline | Downstream domains lose a stable contract |
+| Re-deriving the plan from raw pixels or Visual Evidence | Bypasses Artistic Intent authority |
+| Non-reviewable optimiser loops as plan authority | Plan cannot be replayed |
 
 ### Determinism under configuration
 
-Different difficulty, collection, or style configurations may yield different plans for the same intent/evidence.
+Different difficulty, collection, style, abstraction, or genre postures may yield different plans for the same Artistic Intent.
 
-That remains deterministic when configuration is part of the run identity.
+That is still deterministic if posture is part of the run configuration identity.
 
-Architecture must not vary; planning posture may.
-
-### Determinism vs optimisation
-
-Future planning strategies may be sophisticated.
-
-They must still be deterministic, reviewable policies — not unbounded non-deterministic optimisation presented as the plan authority.
-
-“Execute optimisation” on authored geometry remains outside this domain.
-
----
-
-## Lifecycle
-
-### Lifecycle position
-
-| Stage | Artwork Planning state |
-|-------|------------------------|
-| Interpreted | Eligible once Artistic Intent / Findings are current |
-| Planned | Artwork Plan current; palette strategy present at plan level |
-| Constructed and beyond | Plan remains authoritative constraint for later authorship |
-
-### Persistence
-
-The Artwork Plan persists throughout the remainder of the authoring run:
-
-```
-Artistic Intent / Findings
-    + Artwork Plan (authoritative blueprint)
-        → Region Design / Geometry
-            → Paintability / Refinement / Labels / Quality / Publication
-```
-
-All later authoring subsystems **consume the plan** rather than inventing independent generation decisions.
-
-### Stability for Region Construction
-
-Artwork Planning completes when:
-
-1. Artwork Plan is written and current
-2. Plan-level palette strategy is present
-3. Plan anchors / constraint relationships express the plan in the Artwork Graph
-4. Local plan coherence and intent alignment are validated
-5. Region Construction may treat the plan as a stable authoritative contract
-
-Construction must not require Planning to keep mutating the plan during construction, except via an intentional re-planning pass.
-
-### Downstream consumption rule
-
-| Domain | Relationship to plan |
-|--------|----------------------|
-| Region Construction | Realises the plan as regions / initial geometry / realised palette assignments |
-| Paintability Evaluation | Judges fairness against planned difficulty / quality posture |
-| Geometry Refinement | May improve geometry only within intent **and plan** constraints |
-| Label Planning | Respects planned density / readability posture |
-| Quality Validation | Judges results against planned quality objectives and intent |
-| Export | Publishes validated realisation of the plan; does not invent a new plan |
-
-Unlawful: a later domain discarding the plan to chase local geometric convenience.
-
-### Re-planning
-
-Intentional re-planning:
-
-- Produces a new current Artwork Plan
-- Invalidates dependent facets (regions, geometry, labels, quality, readiness; and palette realisation as needed) under Canonical Artwork Model rules
-- Does not rewrite Artistic Intent unless Interpretation is also intentionally re-run
-
-### Invalidation from upstream
-
-If Artistic Interpretation is intentionally re-run, prior Artwork Plan becomes invalidated until Artwork Planning runs again.
-
-If observation is re-run and interpretation is invalidated, planning is likewise invalidated through the dependency chain.
-
----
-
-## Ownership
-
-### What Artwork Planning owns
-
-- The Artwork Plan facet of the Canonical Artwork Model
-- Plan-level Palette Design strategy
-- Plan anchors, grouping targets, and planning constraint relationships it creates in the Artwork Graph
-- Deterministic planning behaviour for the same inputs and configuration
-- Local coherence / construction-readiness validation of the plan
-
-### What it contributes
-
-- One authoritative generation blueprint for the run
-- Explicit complexity, preservation, simplification, difficulty, composition, and quality postures
-- Contracts that prevent later domains from inventing private design intent
-- Explainable planning rationale for Studio review and future regression
-- The bridge from artistic understanding to executable authorship
-
-### What it guarantees
-
-See [Guarantees](#guarantees).
-
-### What it deliberately does not own
-
-| Concern | Owner |
-|---------|-------|
-| Source admission | Import |
-| Visual evidence | Scene Understanding / Visual Analysis |
-| Artistic Findings / Intent | Artistic Interpretation |
-| Realised region–colour assignments as constructed structure | Region Construction (Palette Design realisation stage) |
-| Region design and topology | Region Construction |
-| Geometry refinement | Geometry Refinement |
-| Paintability findings | Paintability Evaluation |
-| Label placement | Label Planning |
-| Final quality assessment / readiness | Quality Validation |
-| Package publication | Export |
-| Painting behaviour | Painting Engine / Jeska app |
+Architecture must not vary; posture may.
 
 ---
 
@@ -585,60 +575,62 @@ See [Guarantees](#guarantees).
 
 Artwork Planning guarantees:
 
-1. **Determinism** — Same intent, supporting context, and configuration produce the same Artwork Plan.
-2. **Single authoritative plan** — One current generation blueprint per run; no sanctioned competing plans.
+1. **Determinism** — Same Artistic Intent, Interpretation Confidence, provenance, and configuration produce the same Artwork Plan.
+2. **Intent grounding** — Planning Decisions are judgements about current Artistic Intent, not a silent second interpretation store.
 3. **Intent preservation** — The plan realises Artistic Intent; it does not silently contradict or discard it.
-4. **Pre-geometric purity** — Planning does not generate regions, geometry, labels, or exports.
-5. **Construction contract sufficiency** — A successful plan is coherent enough to constrain Region Construction.
-6. **Explainability** — Planning outcomes are reviewable authorship choices.
-7. **Quality-aware posture** — Planned trade-offs reference Artwork Quality Model dimensions rather than ignoring them.
-8. **Downstream obligatoriness** — Later authoring domains must consume the plan rather than invent independent generation intent.
-9. **Fail-closed readiness** — Incomplete/incoherent planning does not authorise construction as if planned.
+4. **Explicit plan** — Authorship strategy is durable and reviewable in the Canonical Artwork Model.
+5. **Non-execution** — Planning does not create regions, refine geometry, assign realised paint numbers, evaluate paintability, validate quality, or publish artwork.
+6. **Single authoritative plan** — One current Artwork Plan per Generation Run.
+7. **Authoring readiness signalling** — Incomplete/incoherent planning does not pretend to be a stable authoring input.
+8. **Downstream constraint value** — Current plan remains the lawful constraint for authoring, refinement, and planned-quality judgement.
+9. **No intent destruction** — Planning never replaces or silently rewrites Artistic Intent.
 10. **Painting Engine independence** — No dependency on runtime painting compensation.
 
 ---
 
 ## Extension Philosophy
 
-Future planning capabilities will become more sophisticated.
+Future planning capabilities will evolve.
 
-The architecture must allow new planning strategies while preserving Artwork Planning as the **single source of generation intent** for the run.
+The architecture must allow deeper planning strategy without changing Artwork Planning’s core responsibilities.
 
 ### Stable role under evolution
 
-No matter how advanced planning becomes, Artwork Planning remains:
+No matter how sophisticated planning becomes, Artwork Planning remains:
 
-> the domain that produces one authoritative, deterministic Artwork Plan from Artistic Findings / Intent and configuration — without generating geometry or executing structural authorship.
+> the domain that determines how Artistic Intent should be authored as a deterministic Artwork Plan — without reinterpreting the artwork, constructing regions, or generating geometry.
 
 ### Lawful extension patterns
 
 | Extension | How it should land |
 |-----------|--------------------|
-| Collection templates / brand series rules | Configuration-bound planning postures |
-| Richer difficulty profiles | Difficulty strategy inside the plan |
-| Palette size targets and harmony policies | Plan-level palette strategy |
-| Plan previews for Studio review | Inspect/share the plan facet before expensive construction |
-| Finer complexity allocation models | Deepen plan content; do not emit regions |
-| Human-guided plan overrides in Studio | Write through Artwork Plan ownership; remain determinate after apply |
-| Replaceable planning strategies | Swap techniques behind stable Artwork Plan contracts |
+| Difficulty presets | Configuration-bound planning posture; same domain role and ownership |
+| Genre-specific planning | Deepen Planning Decisions / strategies inside the Plan |
+| Style-aware planning | Configuration-bound bias over the same Artistic Intent |
+| Adaptive detail planning | Deepen Detail Strategy under configuration; still one Plan authority |
+| Collection-wide consistency | Shared posture across runs; still one Plan authority per Generation Run |
+| Richer palette size / harmony policies | Plan-level palette strategy |
+| Human-in-the-loop plan overrides in Studio | Write through Plan ownership; remain explicit and determinate after apply |
+| Replaceable planning strategies | Swap techniques behind stable Plan / Planning Decision contracts |
 
 ### Unlawful extension patterns
 
 | Anti-pattern | Why unlawful |
 |--------------|--------------|
-| Planning that emits regions or boundaries | Steals construction |
+| “Planning” that emits regions or boundaries | Steals construction |
 | Planning that executes merges/splits | Steals structural authorship |
-| Parallel “quick plan” used only by Export | Creates competing generation intent |
-| Non-deterministic optimiser as plan authority | Breaks reproducibility |
-| Later domains inventing private plans | Destroys single-blueprint rule |
-| Painting Engine re-planning at paint time | Violates generation/painting boundary |
-| Planning that rewrites Artistic Intent silently | Destroys interpret/plan boundary |
+| Planning that rewrites Artistic Intent | Destroys interpret/plan boundary |
+| Planning that re-reads raw pixels or Visual Evidence as authority | Bypasses Artistic Intent |
+| Non-deterministic creative variation as authority | Breaks replay and quality regression |
+| Runtime re-planning inside Painting Engine | Violates generation/painting boundary |
+| Side-channel plan used by Export while Plan says otherwise | Creates competing authorship truth |
+| Parallel planning pipelines per technique | Fragments one-run planning authority |
 
 ### Configuration vs architecture
 
-Planning posture may vary by difficulty, collection, or style.
+Planning posture may vary by style, abstraction, genre, difficulty, or collection configuration.
 
-Architecture must not vary per feature convenience. New capabilities extend the Artwork Plan under this domain; they do not create parallel planning pipelines.
+Architecture must not vary per technique convenience. New capabilities extend Planning Decisions / Plan under this domain; they do not create parallel planning pipelines.
 
 ---
 
@@ -646,12 +638,13 @@ Architecture must not vary per feature convenience. New capabilities extend the 
 
 This milestone intentionally does **not** define:
 
-- Algorithms or optimisation heuristics for budgets, density, or palette sizing
-- Numerical thresholds or scoring equations
+- Algorithms or heuristics for density, detail allocation, or palette sizing
+- AI models or training regimes
+- Numerical weights or scoring equations
 - Swift types or storage schemas
-- Concrete difficulty tables
-- UI for plan preview or override tooling
-- Region Construction internals beyond consumption of the plan
+- Thresholds for “enough planning”
+- UI for plan visualisation or override tooling
+- Artwork Authoring internals beyond consumption of stable plan
 - Changes to Freehand First, Painting Engine behaviour, or `.jeska` format
 
 Those belong to later milestones after this architecture is accepted.
@@ -660,20 +653,23 @@ Those belong to later milestones after this architecture is accepted.
 
 ## Architectural Rules
 
-1. **Artwork Planning determines what will be created — not the final geometry of what is created.**
-2. **The Artwork Plan is the single authoritative generation blueprint for the run.**
-3. **Planning transforms Artistic Findings / Intent into executable generation constraints.**
-4. **Later authoring subsystems consume the plan; they do not invent competing generation intent.**
-5. **Artwork Planning never generates regions, geometry, labels, or exports.**
-6. **Artwork Planning never executes structural optimisation; it defines strategy and constraints.**
-7. **The plan preserves artistic intent and makes quality trade-offs explicit.**
-8. **Identical inputs and configuration always produce the same Artwork Plan.**
-9. **Plan-level palette strategy is planning; realised assignments are construction under that strategy.**
-10. **Artwork Planning remains completely independent from the Painting Engine.**
-11. **Extensions deepen planning capability without changing the domain’s blueprint role.**
-12. **If a feature requires drawing or mutating paintable structure, it does not belong in Artwork Planning.**
+1. **Artwork Planning is the bridge from Artistic Intent to executable authorship — it does not reinterpret the artwork.**
+2. **Artwork Planning determines how Artistic Intent will be authored — not what is artistically important, and not the final geometry of what is created.**
+3. **Planning accepts Artistic Intent, Interpretation Confidence, Provenance, and Generation Configuration; it does not consume raw imagery, Observations, Visual Evidence, Region Models, or Geometry.**
+4. **Artwork Authoring, not Artwork Planning, owns plan execution.**
+5. **Artistic Interpretation, not Artwork Planning, owns Artistic Findings and Artistic Intent.**
+6. **Artwork Planning never creates regions, refines geometry, assigns realised paint numbers, evaluates paintability, validates quality, or publishes artwork.**
+7. **Artwork Planning never overrides or silently rewrites Artistic Intent.**
+8. **Artwork Plan, Planning Decisions, and Planning Confidence are explicit, durable, and reusable by later domains.**
+9. **There is one current Artwork Plan per Generation Run.**
+10. **The same Artistic Intent and configuration always produce the same planning outcomes.**
+11. **The plan constrains lawful later change; convenience may not silently discard it.**
+12. **Strategies may be recorded; structural or colour execution may not occur here.**
+13. **Artwork Planning remains completely independent from the Painting Engine.**
+14. **Extensions deepen planning strategy without changing the domain’s core responsibilities.**
+15. **If a feature requires reinterpretation, geometry authorship, realised palette commitment, labelling, quality scoring, or publication, it does not belong in Artwork Planning.**
 
-If a proposed change violates these rules, redesign the change — do not collapse planning into construction or interpretation.
+If a proposed change violates these rules, redesign the change — do not collapse planning into interpretation, observation, or construction.
 
 ---
 
@@ -681,19 +677,16 @@ If a proposed change violates these rules, redesign the change — do not collap
 
 - `Documentation/DESIGN_PRINCIPLE_GENERATION_ENGINE_3.md` — Official Generation Engine 3 design principle.
 - `Documentation/GENERATION_ENGINE_3_ARCHITECTURE.md` — Master architecture; Artwork Planning domain summary defers to this document for role definition.
-- `Documentation/CANONICAL_ARTWORK_MODEL.md` — Defines the Artwork Plan and Palette Design facets.
+- `Documentation/CANONICAL_ARTWORK_MODEL.md` — Defines the Artwork Plan and Palette Design facets this domain writes.
 - `Documentation/ARTWORK_GRAPH_ARCHITECTURE.md` — Plan anchors, grouping targets, and constraint relationships.
 - `Documentation/ARTWORK_QUALITY_MODEL.md` — Quality dimensions and trade-off reasoning planning must balance.
-- `Documentation/SCENE_UNDERSTANDING_ARCHITECTURE.md` — Observational domain available as supporting context.
-- `Documentation/VISUAL_EVIDENCE_MODEL.md` — Evidence vocabulary available as supporting context.
-- `Documentation/VISUAL_ANALYSIS_ARCHITECTURE.md` — Produces structured evidence planning may consult.
-- `Documentation/ARTISTIC_INTERPRETATION_ARCHITECTURE.md` — Authoritative Artistic Interpretation architecture (Milestone E3.20); produces Artistic Findings / Intent that planning realises.
-- `Documentation/ARTWORK_AUTHORING_ARCHITECTURE.md` — Authoritative Artwork Authoring architecture (Milestone E3.9); executes the Artwork Plan through coordinated authoring subsystems.
-- `Documentation/IMPORT_ARCHITECTURE.md` — Authoritative Import architecture (Milestone E3.11); establishes Generation Run identity/provenance planning may read.
-- `Documentation/REGION_MODEL_ARCHITECTURE.md` — Authoritative Region Model architecture (Milestone E3.12); planning constrains and authorises regions without creating them.
-- `Documentation/REGION_CONSTRUCTION_ARCHITECTURE.md` — Authoritative Region Construction architecture (Milestone E3.13); realises the Artwork Plan as Paintable Regions.
-- `Documentation/GEOMETRY_REFINEMENT_ARCHITECTURE.md` — Authoritative Geometry Refinement architecture (Milestone E3.14); improves geometry while the Artwork Plan remains binding.
-- `Documentation/EXPORT_FORMAT.md` — Publication contract; the plan is generation-internal unless a future format opts in.
+- `Documentation/ARTISTIC_INTERPRETATION_ARCHITECTURE.md` — Authoritative Artistic Interpretation architecture (Milestone E3.20); produces Artistic Intent that planning realises.
+- `Documentation/VISUAL_ANALYSIS_ARCHITECTURE.md` — Upstream structured evidence production; completed before interpretation and planning.
+- `Documentation/VISUAL_EVIDENCE_MODEL.md` — Upstream evidence vocabulary; grounded Intent, not a Planning input.
+- `Documentation/SCENE_UNDERSTANDING_ARCHITECTURE.md` — Upstream observation domain; not a Planning input.
+- `Documentation/ARTWORK_AUTHORING_ARCHITECTURE.md` — Consumes Artwork Plan as the binding execution contract.
+- `Documentation/GENERATION_ENGINE_3_IMPLEMENTATION_ROADMAP.md` — Implementation sequencing; Artwork Planning follows Artistic Interpretation.
+- `Documentation/EXPORT_FORMAT.md` — Publication contract; plan is generation-internal unless a future format opts in.
 - `Documentation/DESIGN_PRINCIPLE_FREEHAND_FIRST.md` — Painting must not compensate for generation defects.
 - `Documentation/PAINTING_ENGINE_ARCHITECTURE.md` — Consume-only relationship to published artwork.
 - `Documentation/PROJECT_RULES.md` — Core Studio project rules.

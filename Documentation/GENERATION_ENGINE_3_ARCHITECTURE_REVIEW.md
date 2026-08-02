@@ -47,7 +47,7 @@ This review improves clarity and consistency. It does **not** redesign the engin
 | `VISUAL_EVIDENCE_MODEL.md` | E3.5 |
 | `VISUAL_ANALYSIS_ARCHITECTURE.md` | E3.6 |
 | `ARTISTIC_INTERPRETATION_ARCHITECTURE.md` | E3.20 (supersedes E3.7) |
-| `ARTWORK_PLANNING_ARCHITECTURE.md` | E3.8 |
+| `ARTWORK_PLANNING_ARCHITECTURE.md` | E3.21 |
 | `ARTWORK_AUTHORING_ARCHITECTURE.md` | E3.9 |
 
 These documents are treated as the authoritative Generation Engine 3 architecture for this review.

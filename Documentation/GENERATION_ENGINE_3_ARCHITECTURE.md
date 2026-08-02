@@ -121,7 +121,7 @@ Domains communicate through the Canonical Artwork Model and explicit contracts. 
 | Import | What source material are we authoring from, and is it admissible? |
 | Scene Understanding | What is structurally and visually present in the scene? |
 | Artistic Interpretation | What matters artistically in this scene as paint-by-number authorship? |
-| Artwork Planning | What overall paint-by-number design will we author? |
+| Artwork Planning | How should this artwork be authored from Artistic Intent? |
 | Artwork Authoring | How is the Artwork Plan executed into one coherent authored artwork? |
 | Region Construction | What paintable regions and relationships realise that plan? |
 | Paintability Evaluation | Are those regions fair, readable, and enjoyable to paint? |
@@ -237,9 +237,9 @@ Not every facet exists at every moment. The model grows and is refined as domain
 | Facet | Primary writer | Typical readers |
 |-------|----------------|-----------------|
 | Source identity | Import | All later domains |
-| Scene understanding | Scene Understanding | Artistic Interpretation, Artwork Planning |
+| Scene understanding | Scene Understanding | Artistic Interpretation, Region Construction (as supporting evidence) |
 | Artistic intent | Artistic Interpretation | Artwork Planning, Region Construction, Quality Validation |
-| Artwork plan | Artwork Planning | Region Construction, Quality Validation |
+| Artwork plan | Artwork Planning | Artwork Authoring, Region Construction, Quality Validation |
 | Palette design | Artwork Planning (strategy); Region Construction may realise assignments | Region Construction, Label Planning, Export, Quality Validation |
 | Region design | Region Construction | Paintability Evaluation, Geometry Refinement, Label Planning, Quality Validation |
 | Geometry | Region Construction initially; Geometry Refinement thereafter | Paintability Evaluation, Label Planning, Quality Validation, Export |
@@ -415,31 +415,35 @@ Without a dedicated interpretation domain, generation collapses into mechanical 
 
 ### Artwork Planning
 
-**Authoritative definition:** `Documentation/ARTWORK_PLANNING_ARCHITECTURE.md` (Milestone E3.8).
+**Authoritative definition:** `Documentation/ARTWORK_PLANNING_ARCHITECTURE.md` (Milestone E3.21).
 
 #### Responsibility
 
-Translate artistic intent into an overall paint-by-number plan: complexity posture, palette strategy, composition priorities, region-budget thinking, and difficulty posture.
+Translate Artistic Intent into an executable Artwork Plan: detail, preservation, simplification, and region-density strategies; execution priorities; plan-level palette strategy; and Planning Confidence.
 
 #### Inputs
 
-- Artistic intent
-- Scene understanding (as supporting context)
-- Authoring constraints (conceptual: target difficulty, size class, collection rules)
+- Artistic Intent
+- Interpretation Confidence
+- Provenance (Source Identity / run linkage)
+- Generation Configuration (difficulty, size class, collection, style, and related posture)
 
 #### Outputs
 
-- Artwork plan facet
+- Artwork Plan facet (including Planning Decisions and Planning Confidence)
 - Palette design strategy (authored colour intent at plan level)
 
 #### Guarantees
 
-- The plan is coherent enough to constrain Region Construction
+- The plan is coherent enough to constrain Artwork Authoring / Region Construction
 - Planning decisions are explainable as authorship choices, not accidental algorithm outputs
-- Deterministic planning for the same inputs and configuration
+- Deterministic planning for the same Artistic Intent, Interpretation Confidence, provenance, and configuration
+- Planning never overrides or silently rewrites Artistic Intent
 
 #### Non-responsibilities
 
+- Reinterpreting the artwork or rewriting Artistic Intent
+- Consuming raw imagery, Observations, Visual Evidence, Region Models, or Geometry
 - Constructing final region geometry
 - Evaluating stroke-level paintability of finished shapes
 - Label coordinate placement
@@ -447,12 +451,13 @@ Translate artistic intent into an overall paint-by-number plan: complexity postu
 
 #### Why it exists
 
-Region construction without a plan produces local shapes without global authorship. Planning is where balance, palette economy, and composition become first-class.
+Region construction without a plan produces local shapes without global authorship. Planning is where balance, palette economy, and composition become first-class — bridging creative intent and technical execution.
 
 #### Extension points
 
 - Collection templates and brand/series planning rules
 - Difficulty profiles
+- Genre-specific / style-aware planning posture
 - Palette size targets and harmony policies
 - Plan previews for Studio review before expensive construction
 
@@ -1005,7 +1010,7 @@ If a proposed change violates these rules, redesign the change — do not carve 
 - `Documentation/VISUAL_EVIDENCE_MODEL.md` — Authoritative Visual Evidence Model (Milestone E3.5).
 - `Documentation/VISUAL_ANALYSIS_ARCHITECTURE.md` — Authoritative Visual Analysis architecture (Milestone E3.6).
 - `Documentation/ARTISTIC_INTERPRETATION_ARCHITECTURE.md` — Authoritative Artistic Interpretation architecture (Milestone E3.20).
-- `Documentation/ARTWORK_PLANNING_ARCHITECTURE.md` — Authoritative Artwork Planning architecture (Milestone E3.8).
+- `Documentation/ARTWORK_PLANNING_ARCHITECTURE.md` — Authoritative Artwork Planning architecture (Milestone E3.21).
 - `Documentation/ARTWORK_AUTHORING_ARCHITECTURE.md` — Authoritative Artwork Authoring architecture (Milestone E3.9).
 - `Documentation/GENERATION_ENGINE_3_ARCHITECTURE_REVIEW.md` — Foundational architecture review (Milestone E3.10).
 - `Documentation/IMPORT_ARCHITECTURE.md` — Authoritative Import architecture (Milestone E3.11).
