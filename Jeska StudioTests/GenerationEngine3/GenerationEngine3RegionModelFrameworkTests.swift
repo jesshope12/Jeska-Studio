@@ -163,6 +163,7 @@ final class GenerationEngine3RegionModelFrameworkTests: XCTestCase {
             .structuralRelationship,
             .boundaryParticipation,
             .paletteRealisation,
+            .constructionPriority,
             .confidence,
         ]
 

@@ -29,6 +29,9 @@ nonisolated enum GenerationEngine3RegionConstructionDecisionCategory: String, Se
     /// Realised palette assignment under Artwork Representation lineage.
     case paletteRealisation
 
+    /// Construction sequencing, priority, and order posture under Artwork Representation lineage.
+    case constructionPriority
+
     /// Region Construction Confidence markers as decision content.
     case confidence
 }
