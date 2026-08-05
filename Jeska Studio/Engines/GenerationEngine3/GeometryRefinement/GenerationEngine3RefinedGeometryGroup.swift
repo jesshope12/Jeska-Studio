@@ -55,7 +55,7 @@ nonisolated enum GenerationEngine3RefinedGeometryGroupKind: String, Sendable, Ha
             return .topologicalCurrency
         case .identityContinuity:
             return .identityContinuity
-        case .confidence:
+        case .refinementPriority, .confidence:
             return nil
         }
     }

@@ -197,6 +197,7 @@ final class GenerationEngine3RefinedGeometryFrameworkTests: XCTestCase {
             .regionReadability,
             .topologicalCurrency,
             .identityContinuity,
+            .refinementPriority,
             .confidence,
         ]
 

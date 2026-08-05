@@ -32,6 +32,9 @@ nonisolated enum GenerationEngine3GeometryRefinementDecisionCategory: String, Se
     /// Region identity continuity preservation, or explicit lawful succession.
     case identityContinuity
 
+    /// Refinement sequencing, priority, and order posture under Region Model lineage.
+    case refinementPriority
+
     /// Geometry Refinement Confidence markers as decision content.
     case confidence
 }
