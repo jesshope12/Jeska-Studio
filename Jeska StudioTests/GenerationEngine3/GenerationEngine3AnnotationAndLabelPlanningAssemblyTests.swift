@@ -873,8 +873,8 @@ final class GenerationEngine3AnnotationAndLabelPlanningAssemblyTests: XCTestCase
             context: original.context,
             ordinal: original.ordinal,
             descriptor: "unrelatedPlanningSubsystem.decision",
-            labelAssociation: original.labelAssociation,
-            labelPlacement: original.labelPlacement,
+            labelAssociation: original.decision.labelAssociation,
+            labelPlacement: original.decision.labelPlacement,
             sourceQualityValidationDecisionIdentifier: original.sourceQualityValidationDecisionIdentifier
         )
         let malformedWrapped = try GenerationEngine3AnnotationAndLabelPlanningStrategyDecision(
