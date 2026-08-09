@@ -20,8 +20,8 @@ import Foundation
 /// through source strategy decision identifiers.
 ///
 /// This is the initial authoritative refined-geometry authorship result for the
-/// pass. Completion, consolidation, and evaluation-ready publication remain
-/// later milestones.
+/// pass. Completion, consolidation, and evaluation-ready publication are owned
+/// by Refined Geometry Assembly.
 nonisolated struct GenerationEngine3PrimaryGeometryRefinement: Sendable, Hashable, Codable {
     /// Domain that owns Primary Geometry Refinement.
     static let owningDomain: GenerationEngine3Domain = .geometryRefinement

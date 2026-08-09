@@ -205,7 +205,7 @@ nonisolated struct GenerationEngine3SecondaryGeometryRefiner: GenerationEngine3S
 
         // Ownership / CAM preservation: Secondary Geometry Refinement must not
         // mutate model identity, lifecycle, facets, or provenance. Refined
-        // Geometry Assembly and facet writes are later milestones.
+        // Refined Geometry Assembly consolidates completed refinement; facet writes remain later.
         guard run.canonicalArtwork.identity == identityBefore,
               run.lifecycleStage == lifecycleBefore,
               run.canonicalArtwork.facets == facetsBefore,

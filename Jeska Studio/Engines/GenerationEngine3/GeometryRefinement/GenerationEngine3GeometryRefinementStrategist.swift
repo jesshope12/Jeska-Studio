@@ -145,7 +145,7 @@ nonisolated struct GenerationEngine3GeometryRefinementStrategist: GenerationEngi
 
         // Ownership / CAM preservation: Geometry Refinement Strategy must not mutate
         // model identity, lifecycle, facets, or provenance. Refined Geometry
-        // Assembly and facet writes are later milestones.
+        // Refined Geometry Assembly consolidates completed refinement; facet writes remain later.
         guard run.canonicalArtwork.identity == identityBefore,
               run.lifecycleStage == lifecycleBefore,
               run.canonicalArtwork.facets == facetsBefore,
