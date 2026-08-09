@@ -1,9 +1,15 @@
 # Generation Engine 3 – Annotation & Label Planning Architecture
 
-**Milestone:** E3.17  
-**Version:** 1.0.0  
+**Milestone:** E3.45  
+**Version:** 2.0.0  
 **Status:** Authoritative Architecture — Annotation & Label Planning  
-**Last updated:** 2026-08-01
+**Last updated:** 2026-08-09
+
+This document supersedes the Milestone E3.17 Annotation & Label Planning boundaries where they conflict — especially domain position after Quality Validation and before Publication, admission gated on Quality Validation `validationReady`, non-mutating planning ownership, separation from Publication Readiness / finished publication authority, separation from Quality Validation, and separation from Painting Engine interaction.
+
+Older Architecture v1.0 documents that still place Annotation & Label Planning before Quality Validation, treat Quality Validation as a post-label publication judge, treat Annotation as an Artwork Authoring enrichment step that prepares guidance for Quality Validation, or allow Artwork Plan as an independent planning authority, are **non-authoritative for Annotation & Label Planning role definition** where they conflict with this document. Conflicts are recorded in [Architectural Conflicts](#architectural-conflicts).
+
+E3.38–E3.44 Quality Validation architecture remains authoritative for Quality Validation. This document does not redesign completed domains.
 
 ---
 
@@ -12,21 +18,38 @@
 1. [Purpose](#purpose)
 2. [Definition](#definition)
 3. [Why Annotation & Label Planning Exists](#why-annotation--label-planning-exists)
-4. [Guiding Principles](#guiding-principles)
-5. [Place in the Generation Pipeline](#place-in-the-generation-pipeline)
+4. [Design Principles](#design-principles)
+5. [Place in the Architecture](#place-in-the-architecture)
 6. [Responsibilities](#responsibilities)
 7. [Non-Responsibilities](#non-responsibilities)
-8. [Annotation Layer](#annotation-layer)
-9. [Label Planning](#label-planning)
-10. [Relationship to Existing Architecture](#relationship-to-existing-architecture)
-11. [Inputs and Outputs](#inputs-and-outputs)
-12. [Lifecycle](#lifecycle)
-13. [Ownership](#ownership)
-14. [Guarantees](#guarantees)
-15. [Extension Philosophy](#extension-philosophy)
-16. [Non-Goals for This Document](#non-goals-for-this-document)
-17. [Architectural Rules](#architectural-rules)
-18. [Related Documents](#related-documents)
+8. [Annotation Planning vs Label Planning](#annotation-planning-vs-label-planning)
+9. [Number Placement Boundary](#number-placement-boundary)
+10. [Painting Interaction Boundary](#painting-interaction-boundary)
+11. [What Constitutes Annotation & Label Planning](#what-constitutes-annotation--label-planning)
+12. [Relationship to Existing Architecture](#relationship-to-existing-architecture)
+13. [Inputs](#inputs)
+14. [Outputs](#outputs)
+15. [Ownership](#ownership)
+16. [Lifecycle](#lifecycle)
+17. [Provenance and Lineage](#provenance-and-lineage)
+18. [Confidence](#confidence)
+19. [Diagnostics](#diagnostics)
+20. [Failure Model](#failure-model)
+21. [Determinism](#determinism)
+22. [Strategy Boundary](#strategy-boundary)
+23. [Primary Boundary](#primary-boundary)
+24. [Secondary Boundary](#secondary-boundary)
+25. [Assembly Boundary](#assembly-boundary)
+26. [Downstream Boundary](#downstream-boundary)
+27. [Publication Boundary](#publication-boundary)
+28. [Architectural Questions Resolved](#architectural-questions-resolved)
+29. [Implementation Sequence](#implementation-sequence)
+30. [Guarantees](#guarantees)
+31. [Extension Philosophy](#extension-philosophy)
+32. [Architectural Conflicts](#architectural-conflicts)
+33. [Non-Goals for This Document](#non-goals-for-this-document)
+34. [Architectural Rules](#architectural-rules)
+35. [Related Documents](#related-documents)
 
 ---
 
@@ -34,26 +57,36 @@
 
 This document is the authoritative architectural definition of **Annotation & Label Planning** for Generation Engine 3.
 
-It defines how the engine creates the annotation layer that accompanies Paintable Regions.
+It defines how the engine plans paint-by-number annotations and labels for an authoritative, quality-validated generated artwork so that **Publication** may later begin.
 
-The Paintable Regions define what is painted.
+Annotation & Label Planning is the **first planning domain after Quality Validation**.
 
-The Annotation Layer defines how the artwork is communicated to the painter.
+Everything before this domain admits, observes, interprets, plans, authors, constructs, refines, evaluates paintability, and validates overall quality.  
+Everything after this domain publishes and exports finished Jeska artwork.
 
-Its primary responsibility is Label Planning, but the architecture should support future annotation types without changing the subsystem’s role.
+Annotation & Label Planning answers:
 
-Annotations must always remain separate from authored geometry.
+> Given an authoritative, quality-validated generated artwork, how should its paint-by-number annotations and labels be planned so that the artwork can proceed to Publication?
 
-Annotations communicate the artwork.
+It does **not** answer:
 
-They do not modify the artwork.
+- Does the completed generated artwork satisfy overall quality requirements to continue? *(Quality Validation)*
+- Can refined geometry support paint-by-number interaction? *(Paintability Evaluation)*
+- How should geometry be refined? *(Geometry Refinement)*
+- What paintable regions should first exist? *(Region Construction)*
+- May this artwork be published as finished Jeska artwork? *(Publication)*
+- What package bytes should be written? *(Publication / Export)*
+- How should the painter interact with labels while painting? *(Painting Engine / Jeska app)*
 
 This is an architecture specification. It does **not** prescribe:
 
 - Swift types, classes, or protocols
-- Number-placement algorithms or techniques
-- Rendering behaviour for labels or overlays
-- Concrete encodings, memory layouts, or persistence schemas
+- Algorithms, heuristics, or scoring formulas
+- Label placement, collision, or readability algorithms
+- Number placement techniques
+- Rendering, typography, or overlay behaviour
+- Concrete encodings for plans, decisions, or confidence
+- Framework records or strategies
 
 Those belong to later implementation milestones.
 
@@ -61,468 +94,649 @@ Governing documents:
 
 - `Documentation/DESIGN_PRINCIPLE_GENERATION_ENGINE_3.md`
 - `Documentation/GENERATION_ENGINE_3_ARCHITECTURE.md`
-- `Documentation/REGION_MODEL_ARCHITECTURE.md`
-- `Documentation/REGION_CONSTRUCTION_ARCHITECTURE.md`
-- `Documentation/GEOMETRY_REFINEMENT_ARCHITECTURE.md`
-- `Documentation/PAINTABILITY_EVALUATION_ARCHITECTURE.md`
-- `Documentation/QUALITY_VALIDATION_ARCHITECTURE.md`
 - `Documentation/CANONICAL_ARTWORK_MODEL.md`
-- `Documentation/ARTWORK_GRAPH_ARCHITECTURE.md`
-- `Documentation/ARTWORK_QUALITY_MODEL.md`
+- `Documentation/QUALITY_VALIDATION_ARCHITECTURE.md` — upstream domain that supplies `validationReady` Quality Validation
+- `Documentation/PAINTABILITY_EVALUATION_ARCHITECTURE.md`
+- `Documentation/GEOMETRY_REFINEMENT_ARCHITECTURE.md`
+- `Documentation/REGION_MODEL_ARCHITECTURE.md`
 - `Documentation/ARTWORK_AUTHORING_ARCHITECTURE.md`
+- `Documentation/PUBLICATION_AND_EXPORT_ARCHITECTURE.md` — later publication projection; not this domain
+- `Documentation/ARTWORK_QUALITY_MODEL.md` — quality meaning that may inform planning posture without transferring ownership
+- `Documentation/DESIGN_PRINCIPLE_FREEHAND_FIRST.md` — painting must not compensate for failed generation planning
 
 ---
 
 ## Definition
 
-**Annotation & Label Planning** is the Generation Engine 3 authoring subsystem that creates the authoritative **Annotation Layer** for current authored Paintable Regions — primarily through Label Planning — so painters can identify and navigate the artwork without the subsystem mutating geometry, topology, intent, or plan.
+**Annotation & Label Planning** is the Generation Engine 3 domain that plans how authoritative paint-by-number annotations and labels will be represented and positioned for a quality-validated generated artwork — recording Annotation Plans, Label Plans, Annotation / Label Decisions, Annotation / Label Confidence, and Annotation / Label State as durable planning truth for the Generation Run — without mutating upstream artefacts, without redoing Quality Validation, without rendering labels into published artwork, and without deciding finished publication readiness.
 
-It answers:
-
-> How should the authored artwork be communicated to the painter through annotations, especially region labels?
-
-It does **not** answer:
-
-> What paintable regions should exist?
-> How should geometry be refined?
-> Is the artwork publication-ready?
-> How should labels be rendered at paint time?
-
-### Naming relationship to Label Planning
-
-Existing Generation Engine 3 documents refer to this domain as **Label Planning** when discussing the Label Plan facet.
-
-This milestone specialises that domain as **Annotation & Label Planning**:
-
-| Term | Meaning |
-|------|---------|
-| Annotation & Label Planning | Subsystem / domain name |
-| Annotation Layer | Authoritative communication layer the subsystem owns |
-| Label Planning | Primary current responsibility within the Annotation Layer |
-| Label Plan | Canonical Artwork Model facet carrying label/guidance planning meaning |
-
-Where older text says “Label Planning”, it refers to this same domain’s primary responsibility.
+It behaves like an experienced studio annotation planner examining a completed, quality-validated paint-by-number page and deciding how numbers and guidance should be planned — without redrawing the page, inventing regions, repairing geometry, re-validating quality, rendering the published package, or approving commercial release.
 
 ### Separation of concerns
 
 | Concern | Question | Owner |
 |---------|----------|-------|
-| Region / geometry authorship | What is painted? | Region Construction / Geometry Refinement |
-| Paintability evaluation | How paintable is current authorship? | Paintability Evaluation |
-| **Annotation & Label Planning** | **How is authored artwork communicated to the painter?** | **Annotation & Label Planning** |
-| Quality validation | May this annotated authorship be published? | Quality Validation |
-| Export | How is validated authorship projected? | Export |
-| Live guidance rendering / fading | How do labels behave while painting? | Painting Engine / Jeska app |
+| Region construction | What paintable units first realise the plan? | Region Construction |
+| Geometry refinement | How should authored geometry be refined? | Geometry Refinement |
+| Paintability evaluation | Can the resulting refined geometry support paint-by-number interaction? | Paintability Evaluation |
+| Quality validation | Does the completed generated artwork satisfy overall quality requirements to continue? | Quality Validation |
+| **Annotation & Label Planning** | **How should required paint-by-number annotations and labels be planned?** | **Annotation & Label Planning** |
+| Publication | How is planned authorship projected / may finished artwork be published? | Publication & Export |
+| Painting interaction | How does the user paint and interact with guidance? | Painting Engine / Jeska app |
 
-Annotations communicate.
+Quality Validation decides whether annotation planning may begin.  
+Annotation & Label Planning decides how annotations and labels are planned.  
+Publication owns finished publication authority later.  
+Painting interaction remains outside Generation Engine 3 generation-domain ownership.
 
-They do not create, repair, or approve artwork.
+These responsibilities must never collapse into one domain.
 
 ---
 
 ## Why Annotation & Label Planning Exists
 
-Numbers and guidance are part of the authored experience.
+Quality-validated generation is not automatically annotated.
 
-Without a dedicated annotation domain:
+Without a dedicated annotation and label planning domain:
 
 | Failure without Annotation & Label Planning | Consequence |
 |---------------------------------------------|-------------|
-| Consumers invent label positions ad hoc | Non-deterministic, uneven painter guidance |
-| Labels are treated as export afterthoughts | Readability and calm are accidental |
+| Publication invents label positions ad hoc | Non-deterministic, uneven painter guidance |
+| Labels are treated as export afterthoughts | Readability and calm become accidental |
 | Domains mutate geometry to make labelling easier | Authorship quality is sacrificed for placement convenience |
-| Multiple private annotation stores appear | Export and validation disagree about guidance |
-| Painting Engine invents guidance policy | Generation/painting boundary erodes |
+| Multiple private annotation stores appear | Publication and consumers disagree about guidance |
+| Painting Engine invents generation guidance policy | Generation / painting boundary erodes |
+| Quality Validation is asked to invent labels | Validation and planning collapse into one unsafe step |
 
-Annotation & Label Planning exists so communication guidance is an **authored, deterministic, non-destructive layer** attached to Paintable Regions — planned in generation, judged in Quality Validation, projected by Export, and consumed (not redesigned) by the Painting Engine.
+Annotation & Label Planning exists so paint-by-number communication guidance is a **first-class, deterministic, non-mutating planning surface** grounded in an explicit authoritative input boundary — durable enough for Publication to know whether packaging/projection may begin from an authoritative plan, honest enough never to pretend publication approval, rendering, or upstream repair occurred when only planning did.
 
 ---
 
-## Guiding Principles
+## Design Principles
 
-Annotation & Label Planning should:
+Annotation & Label Planning must follow established Generation Engine 3 principles:
 
 | Principle | Meaning |
 |-----------|---------|
-| Remain deterministic | Same refined authored state, palette identity, plan posture, and configuration produce the same annotation plan |
-| Preserve authored artwork | Never mutate geometry, topology, palette identity, intent, or plan to make annotation easier |
-| Never modify geometry | Annotations are separate from Geometry authority |
-| Communicate rather than create | Attach guidance to existing regions; do not invent regions for labelling convenience |
-| Produce one authoritative annotation layer | No competing private label/annotation stores for Export or validation |
-| Support future annotation capabilities | Extend the Annotation Layer without changing the subsystem’s communication role |
-| Remain independent from the Painting Engine | Plan annotations in generation; do not own live rendering, fading, or brush behaviour |
-| Preserve readability and clarity | Guidance should help painters identify regions without harming visual calm |
-| Respect plan posture | Readability / difficulty posture from the Artwork Plan constrains annotation choices |
-| Stay non-destructive | Annotation enrichment must leave Region Design and Geometry intact |
+| Single responsibility | Plan annotations and labels for Publication readiness of planning artefacts; do nothing else |
+| Deterministic execution | Identical authoritative inputs, provenance, and configuration produce identical planning outcomes |
+| Immutable upstream ownership | Never mutate Artwork Authoring, Region Construction, Geometry Refinement, Paintability Evaluation, or Quality Validation outputs |
+| Explicit ownership | Own only Annotation & Label Planning artefacts |
+| Provenance preservation | Preserve upstream provenance and add planning provenance |
+| Lineage preservation | Keep every planning result traceable to originating upstream authorities |
+| Diagnostic transparency | Record planning execution, decisions, confidence, readiness, rejection, and failures |
+| Fail-closed execution | Invalid or incomplete upstream inputs block planning; incomplete planning blocks Publication |
+| No cross-domain responsibility leakage | Do not refine geometry, redo paintability, re-validate quality, publish, or export |
+| No premature downstream behaviour | Do not implement Publication, export, rendering, or painting interaction |
+
+Additional domain principles:
+
+| Principle | Meaning |
+|-----------|---------|
+| Plan rather than modify | Write planning truth; never mutate upstream artefacts |
+| Honesty over optimism | Absence of a plan is not proof that publication may invent guidance |
+| Downstream of Quality Validation only | Begin only after Quality Validation reaches `validationReady` |
+| Planning readiness is not publication readiness | Completing Annotation & Label Planning never means the artwork is commercially publishable |
+| Explicit input boundary | Consume only required authoritative inputs; do not reach backwards because earlier representations exist |
+| Operate on authoritative generated representations | Never rediscover visual information from raw imagery |
+| Communicate rather than create | Attach guidance plans to existing regions; do not invent regions for labelling convenience |
 
 ---
 
-## Place in the Generation Pipeline
+## Place in the Architecture
 
-```
+### Generation Engine 3 pipeline
+
+```text
+Infrastructure
+        ↓
+Canonical Artwork Model
+        ↓
 Import
-    ↓
-Scene Understanding / Visual Analysis
-    ↓
+        ↓
+Scene Understanding
+        ↓
+Visual Analysis
+        ↓
 Artistic Interpretation
-    ↓
+        ↓
 Artwork Planning
-    ↓
+        ↓
 Artwork Authoring
-    ├── Region Construction
-    ├── Paintability Evaluation
-    ├── Geometry Refinement
-    ├── Annotation & Label Planning   ← creates Annotation Layer / Label Plan
-    ├── Quality Validation            ← judges annotated authorship, including label quality
-    └── Export / Export Preparation   ← projects annotation publication data when ready
+        ↓
+Region Construction
+        ↓
+Geometry Refinement
+        ↓
+Paintability Evaluation
+        ↓
+Quality Validation
+        ↓
+Annotation & Label Planning   ← this domain
+        ↓
+Publication
+```
+
+Annotation & Label Planning sits **immediately after Quality Validation** and **immediately before Publication**.
+
+It begins **only** after:
+
+```text
+Quality Validation == validationReady
 ```
 
 ### Architectural role
 
 | Layer | Role relative to Annotation & Label Planning |
 |-------|----------------------------------------------|
-| Region Construction / Geometry Refinement | Provide authored regions and current geometry annotations attach to |
-| Artwork Plan / Palette Design | Provide readability posture and numbering identity |
-| Annotation & Label Planning | Create the Annotation Layer (Label Plan as primary current content) |
-| Quality Validation | Judge number-placement quality and whole-artwork readiness of annotated authorship |
-| Export / Export Preparation | Project validated annotation/guidance data into the package contract |
+| Quality Validation | gate; supplies authoritative Quality Validation in `validationReady` state |
+| Paintability Evaluation | Supplies authoritative Paintability Evaluation consumed only where planning has an explicit reason |
+| Geometry Refinement | Supplies authoritative Refined Geometry consumed for placement planning against current form |
+| Region Construction | Supplies authoritative Region Model consumed for region/label association |
+| Artwork Authoring | Supplies authoritative Artwork Representation consumed only where planning has an explicit reason |
+| Annotation & Label Planning | Plans annotations and labels and Publication-eligible planning readiness |
+| Publication | Later projection / finished publication authority — not owned here |
 
 ### Standard ownership chain
 
-Annotation & Label Planning sits in the **Author** stage of:
+Annotation & Label Planning sits in the **Annotate** stage family of:
 
-> Observe → Interpret → Plan → **Author** → Validate → Publish
+> Observe → Interpret → Plan → Author → Validate → **Annotate** → Publish
 
-It authors communication guidance. It does not validate publication readiness and does not publish packages.
+It is a planning domain. It measures nothing about overall completed-generation quality that Quality Validation already owns. Mutation remains owned by upstream authoring domains. Overall quality readiness remains owned by Quality Validation. Finished publication authority remains owned by Publication.
 
-### Lifecycle note on “validated”
+### Relation to earlier pipeline models
 
-Annotations attach to **current authored refined regions**, not to a second redesigned artwork.
+Earlier Architecture v1.0 drafts placed Annotation & Label Planning before Quality Validation, treated Annotation as an Artwork Authoring enrichment step (`Refined → Labelled`), and treated Quality Validation as the judge of annotated authorship and Publication Readiness.
 
-Quality Validation still judges the labelled/annotated authorship before finished publication. Export projects only when Publication Readiness accepts.
+Under the completed Quality Validation domain (E3.38–E3.44) and the current Engine 3 pipeline, Annotation & Label Planning is a **downstream, non-mutating consumer** of authoritative Quality Validation and related completed-generation authorities, and a **gate for Publication** — not a pre-validation authoring enrichment and not finished publication authority.
 
-Annotation planning therefore prepares communication for publication-candidate authorship; it does not replace Quality Validation, and it does not wait until after Export.
+This document therefore establishes Annotation & Label Planning as:
+
+- planning of paint-by-number annotations and labels for quality-validated artwork
+- planning-readiness authority for the next domain (Publication)
+- **not** finished publication authority
+- **not** Quality Validation
+- **not** Painting Engine interaction
+
+Publication remains a later domain. Quality Validation remains the overall-quality authority. Painting interaction remains outside this domain.
 
 ---
 
 ## Responsibilities
 
-Annotation & Label Planning owns the **Annotation Layer**, with Label Planning as the primary current responsibility.
+Annotation & Label Planning owns **planning of paint-by-number annotations and labels for Publication-eligible planning artefacts**.
 
 ### Core responsibilities
 
-1. **Plan label placement**  
-   Prepare guidance placement intent for Paintable Regions against current refined geometry.
+1. **Plan annotation requirements**  
+   Decide what annotation information is required for the quality-validated artwork and how those requirements are organised.
 
-2. **Associate labels with authored regions**  
-   Bind each planned label to existing region and colour/numbering identity.
+2. **Plan label associations**  
+   Associate planned labels with existing region / colour / numbering identities from admitted authoritative representations.
 
-3. **Preserve readability**  
-   Plan annotations so painters can identify regions clearly under plan posture.
+3. **Plan label placement intent**  
+   Decide where labels should be planned against authoritative Refined Geometry and Region Model — as planning intent, not published rendering.
 
-4. **Preserve artwork clarity**  
-   Avoid guidance choices that unnecessarily harm visual calm or painter comprehension.
+4. **Plan label readability / collision / priority concepts**  
+   Own the planning responsibility for readability, collision, ordering, and priority evidence as future implementation concerns under this domain.
 
-5. **Produce deterministic annotation plans**  
-   Ensure reproducible Annotation Layer outcomes for the same inputs and configuration.
+5. **Produce Annotation Decisions and Label Decisions**  
+   Record structured, explainable planning decisions.
 
-6. **Create the Annotation Layer**  
-   Establish one authoritative communication layer in the Canonical Artwork Model / Artwork Graph.
+6. **Own Annotation / Label Confidence and State**  
+   Signal planning certainty and domain readiness without upgrading upstream confidence.
 
-7. **Prepare annotation information for export**  
-   Leave publication-relevant guidance meaning ready for Export projection after Quality Validation.
+7. **Preserve provenance and lineage**  
+   Extend the completed-generation chain with planning provenance and lineage.
 
-8. **Maintain non-destructive separation from geometry**  
-   Keep annotation meaning distinct from Geometry and Region Design authority.
+8. **Produce deterministic Annotation Plan and Label Plan**  
+   Ensure reproducible planning outcomes for the same admitted inputs and configuration.
 
-9. **Support local annotation coherence**  
-   Ensure labels associate only with existing region/colour identities and remain consistent with current refined form.
+9. **Signal planning readiness for Publication**  
+   Publish domain readiness only when Assembly consolidates an authoritative plan suitable for Publication to begin.
 
-10. **Leave room for future annotation types**  
-    Extend the same Annotation Layer role without inventing parallel communication pipelines.
+10. **Remain non-destructive**  
+    Never mutate upstream geometry, regions, paintability, or quality validation to make planning easier.
+
+### Ownership summary
+
+Annotation & Label Planning owns:
+
+- Annotation Planning
+- Label Planning
+- Annotation Decisions
+- Label Decisions
+- Annotation Confidence
+- Label Confidence where architecturally required
+- Annotation / Label State
+- Annotation / Label provenance
+- Annotation / Label lineage
+- annotation readiness signalling
+- label readiness signalling
+- deterministic planning diagnostics
+- the conceptual Annotation Plan
+- the conceptual Label Plan
+- CAM Label Plan facet ownership as the durable label-planning surface under later implementation enrichment
+
+Later milestones may determine:
+
+- which regions require labels
+- which annotation type applies
+- where labels should be placed
+- label positioning decisions
+- label readability decisions
+- label collision decisions
+- annotation ordering
+- annotation priority
+- annotation readiness evidence
+
+E3.45 defines ownership of those responsibilities. It does not implement them.
 
 ---
 
 ## Non-Responsibilities
 
+Annotation & Label Planning does **not** own:
+
+| Concern | Rightful owner |
+|---------|----------------|
+| Artwork Authoring | Artwork Authoring |
+| Region Construction | Region Construction |
+| Geometry Refinement | Geometry Refinement |
+| Paintability Evaluation | Paintability Evaluation |
+| Quality Validation | Quality Validation |
+| Artwork generation / image generation | Upstream generation domains |
+| Region creation / geometry repair | Region Construction / Geometry Refinement |
+| Overall quality evaluation | Quality Validation |
+| Finished publication readiness | Publication |
+| Export / package bytes | Publication / Export |
+| Final rendering of published labels | Publication / consumer projection contracts |
+| Application UI | Jeska app |
+| User painting interaction | Painting Engine / Jeska app |
+
 Annotation & Label Planning must **never**:
 
-| Prohibited action | Rightful owner |
-|-------------------|----------------|
-| Modify geometry | Geometry Refinement |
-| Reconstruct regions / rewrite topology | Region Construction / Geometry Refinement |
-| Evaluate paintability | Paintability Evaluation |
-| Validate publication readiness | Quality Validation |
-| Export artwork / write package bytes | Export |
-| Alter the Artwork Plan | Artwork Planning |
-| Rewrite Artistic Intent | Artistic Interpretation |
+| Prohibited action | Rightful owner / reason |
+|-------------------|-------------------------|
+| Modify Artwork Representation / Authoring output | Artwork Authoring |
+| Modify Region Model / rewrite topology | Region Construction |
+| Modify Refined Geometry | Geometry Refinement |
+| Rerun or rewrite Paintability Evaluation | Paintability Evaluation |
+| Rerun or rewrite Quality Validation | Quality Validation |
 | Invent regions to make labelling easier | Nobody — preserve authorship quality |
-| Reassign palette/colour identity as a placement shortcut | Nobody — palette identity is authored truth |
-| Own live label fading, brush rendering, or paint-time overlay behaviour | Painting Engine / Jeska app |
+| Reassign palette / colour identity as a placement shortcut | Nobody — palette identity is authored truth |
+| Decide commercial publication readiness | Publication |
+| Write package bytes / export artefacts | Publication / Export |
+| Own tapping, filling, brush, Pencil, focus, reveal, undo/redo | Painting Engine / Jeska app |
+| Rediscover regions from raw pixels | Forbidden input path |
 
-Annotations communicate authored artwork. They do not become a backdoor construction, evaluation, validation, or painting subsystem.
-
----
-
-## Annotation Layer
-
-The **Annotation Layer** is the authoritative communication layer that conveys information about authored Paintable Regions to the painter and to publication projection.
-
-It is independent from authored geometry:
-
-```
-Authored artwork truth
- ├── Region Design / Geometry / Palette / …   ← what is painted
- └── Annotation Layer                        ← how it is communicated
-      ├── Label Plan (primary current content)
-      ├── Region–label associations
-      ├── Annotation metadata
-      └── Future annotation types
-```
-
-### Architectural properties
-
-| Property | Meaning |
-|----------|---------|
-| Communicative | Expresses guidance about regions; does not redefine region geometry |
-| Independent | Remains a separate meaning layer from Geometry authority |
-| Authoritative | One current Annotation Layer per Generation Run |
-| Region-associated | Annotations attach to existing Paintable Regions / identities |
-| Deterministic | Same inputs yield the same annotation plan |
-| Extensible | New annotation types enrich this layer rather than forking another |
-| Non-destructive | Creating or updating annotations must not mutate Geometry or Region Design |
-| Publication-relevant | Export may project required guidance data from validated annotation meaning |
-
-### Conceptual contents
-
-The Annotation Layer may include:
-
-| Content concept | Meaning |
-|-----------------|---------|
-| Region labels | Number/guidance placement intent for regions |
-| Region identifiers association | Binding from annotation to region / colour identity |
-| Annotation metadata | Planning posture outcomes, readability notes, locality context needed for later judgement/export |
-| Future annotation types | Additional communication aids under the same layer role |
-
-### What the Annotation Layer is not
-
-| Misconception | Clarification |
-|---------------|---------------|
-| Geometry | Geometry remains owned by Construction / Refinement |
-| A paint-time render tree | Live rendering belongs to the Painting Engine / app |
-| A second region set | Annotations do not mint Paintable Regions |
-| Optional export garnish | Guidance is authored meaning, not an afterthought |
-| Preview/line-art authority | Images are not annotation authority |
-
-This document does not define rendering behaviour.
+Annotations communicate planned guidance about authored artwork. They do not become a backdoor construction, evaluation, validation, publication, or painting subsystem.
 
 ---
 
-## Label Planning
+## Annotation Planning vs Label Planning
 
-**Label Planning** is the primary current responsibility of Annotation & Label Planning.
+### Annotation Planning
 
-It prepares number/guidance placement intent so painters can identify regions clearly without harming visual calm or paintability of the authored page.
+**Annotation Planning** is the broader domain responsibility for deciding what annotation information is required and how annotation requirements are organised for the quality-validated artwork.
 
-### Architectural concepts
+It owns the organisational planning surface for painter-facing communication requirements.
 
-| Concept | Meaning |
-|---------|---------|
-| Region association | Every planned label belongs to an existing Paintable Region / colour identity |
-| Readability | Placement intent supports painter comprehension under plan posture |
-| Deterministic placement | Same refined geometry, identities, plan posture, and configuration yield the same Label Plan |
-| Visibility | Planned guidance is intended to be locatable/usable as communication, not hidden authorship residue |
-| Non-destructive annotation | Label planning never mutates geometry, topology, or palette identity to force a placement |
+### Label Planning
 
-### Relationship to the Label Plan facet
+**Label Planning** is the specific planning responsibility for labels associated with paintable regions.
 
-The Canonical Artwork Model’s **Label Plan** facet is the primary current storage surface for Label Planning outcomes inside the Annotation Layer.
+It is the primary current concrete responsibility inside Annotation & Label Planning for Jeska paint-by-number artworks.
 
-Conceptually it includes:
+Label Planning may eventually include concepts such as:
 
-- Placement intent per region / number
-- Readability posture outcomes
-- Association between labels and region/colour identity
-- Layout decisions needed for publication of guidance geometry
+- region label identity
+- number association
+- label placement candidate
+- label readability
+- label collision
+- label priority
+- label ordering
 
-Exact coordinates, candidate search methods, and encoding are out of scope.
+Those are **future implementation concerns**. E3.45 establishes ownership only.
 
-### Label Planning rules
+### Relationship
 
-1. Labels attach only to existing authored regions/colour identities.
-2. Labels are planned against current refined geometry.
-3. Poor placement must not be “solved” by inventing regions or rewriting colour identity.
-4. Label Planning may record local coherence concerns, but publication readiness remains owned by Quality Validation.
-5. After lawful geometry/structure change, dependent label meaning becomes stale until Label Planning refreshes it.
+```text
+Annotation & Label Planning
+ ├── Annotation Planning     ← broader organisation of annotation requirements
+ └── Label Planning          ← region/number label planning responsibility
+      └── Label Plan         ← durable label-planning product / CAM facet surface
+```
+
+| Term | Meaning |
+|------|---------|
+| Annotation & Label Planning | Domain name |
+| Annotation Planning | Broader planning responsibility for required annotation information |
+| Label Planning | Specific planning responsibility for region/number labels |
+| Annotation Plan | Broader authoritative planning product |
+| Label Plan | Label-specific authoritative planning product / CAM facet surface |
+
+Where older text says “Label Planning” alone, it refers to this domain’s primary current responsibility inside Annotation & Label Planning.
+
+Annotation Planning and Label Planning remain one domain sequence. They must not become competing private stores.
+
+---
+
+## Number Placement Boundary
+
+Jeska artworks are Paint-by-Number artworks.
+
+Annotation & Label Planning may own the **plan** for where paint-by-number labels / numbers belong.
+
+It must not confuse:
+
+| Planning | Not planning |
+|----------|--------------|
+| Planning label / number placement intent | Rendering labels into the final published artwork |
+| Producing an authoritative Label Plan | Writing package bytes that project that plan |
+| Deciding planned associations and placement candidates | Approving commercial publication |
+| Recording readability / collision planning evidence | Owning paint-time overlay behaviour |
+
+```text
+Annotation & Label Planning
+        ↓
+Authoritative Label Plan / Annotation Plan
+        ↓
+Publication consumes the plan
+        ↓
+Publication / Export projects published representation
+```
+
+Publication later consumes the authoritative plan.  
+Publication is responsible for final publication / export representation.  
+Annotation & Label Planning remains responsible for the plan itself.
+
+---
+
+## Painting Interaction Boundary
+
+Annotation & Label Planning is **not** the iPad painting interaction system.
+
+It does not own:
+
+- tapping
+- filling
+- brush interaction
+- Apple Pencil behaviour
+- focus mode
+- colour assist
+- reveal
+- undo / redo
+- user painting state
+- live label fading / progress UX
+- paint-time overlay redesign of generation truth
+
+Those belong outside Generation Engine 3’s generation-domain architecture.
+
+Generation plans annotations.  
+Painting consumes published guidance behaviour.  
+Painting must not become a substitute annotation planner.
+
+---
+
+## What Constitutes Annotation & Label Planning
+
+### Domain question restated
+
+> How should paint-by-number annotations and labels be planned for this quality-validated generated artwork?
+
+### Planning meaning
+
+Annotation & Label Planning is planning truth about required painter-facing communication for the quality-validated artwork. It is not Quality Validation, not Publication Readiness, and not painting interaction.
+
+### Decision concepts (architectural, not algorithmic)
+
+Future Representation Framework / Strategy / Primary / Secondary milestones may record decisions about:
+
+| Concept family | Meaning |
+|----------------|---------|
+| Annotation requirement | What annotation information is required |
+| Label eligibility | Whether a region requires a label |
+| Label association | Binding of a label to existing region / colour / number identity |
+| Placement intent | Planned placement against authoritative geometry |
+| Readability | Planned readability evidence |
+| Collision / relationship | Planned relationship evidence among labels |
+| Ordering / priority | Deterministic planning order and priority |
+| Readiness | Planning readiness signalling as decision content |
+| Confidence | Domain-owned planning certainty markers |
+
+Exact algorithms, thresholds, and candidate search methods are out of scope for E3.45.
+
+### Authoritative generated representations only
+
+Annotation & Label Planning must operate on **authoritative generated representations**.
+
+It must not rediscover visual information from raw imagery.
+
+Examples:
+
+| Forbidden rediscovery | Required authority |
+|-----------------------|--------------------|
+| Inspect pixels to decide whether a region exists | Region Model |
+| Re-derive geometry from imagery for placement | Refined Geometry |
+| Re-evaluate paintability from pixels | Paintability Evaluation |
+| Re-judge overall quality from imagery | Quality Validation |
 
 ---
 
 ## Relationship to Existing Architecture
 
-### Region Model
+### Quality Validation
 
-Annotations communicate Paintable Regions defined by the Region Model.
+Quality Validation is the primary admission gate.
 
-| Relationship | Meaning |
-|--------------|---------|
-| Reads region identity and meaning | Knows what is being annotated |
-| Writes label/annotation association | Attaches communication to regions |
-| Does not redefine regions | Never changes what a region is |
-| Does not mint regions | Labelling convenience is not construction authority |
+| Quality Validation | Annotation & Label Planning |
+|--------------------|-----------------------------|
+| Owns overall completed-generation quality and Annotation readiness | Owns annotation / label planning after that readiness |
+| Publishes `validationReady` | Begins only when Quality Validation is `validationReady` |
+| Does not create label plans | Owns Annotation Plan / Label Plan |
+| Does not place numbers | Plans label / number placement intent |
+| Does not decide finished publication readiness | Also does not decide finished publication readiness |
 
-### Artwork Graph
+Quality Validation asks whether planning may begin.  
+Annotation & Label Planning asks how planning should proceed.
 
-Annotation & Label Planning enriches the guidance meaning layer of the Artwork Graph:
+Do not merge them.
 
-- Label nodes
-- Label-to-region relationships
-- Label dependency on current refined geometry/boundary context
-- Competition / crowding relationships among nearby labels where needed for reasoning
-- Future annotation relationship kinds under the same graph
+### Paintability Evaluation
 
-It must not fork a competing guidance graph for Export.
+| Paintability Evaluation | Annotation & Label Planning |
+|-------------------------|-----------------------------|
+| Owns painter-facing paintability of refined geometry | May consume paintability authority where planning has an explicit reason |
+| Publishes `validationReady` for Quality Validation | Must not begin from Paintability Evaluation alone |
+| Does not plan labels | Owns label planning |
+
+Annotation & Label Planning must not rerun or rewrite Paintability Evaluation.
+
+### Geometry Refinement / Region Construction / Artwork Authoring
+
+| Upstream domain | Annotation & Label Planning role |
+|-----------------|----------------------------------|
+| Region Construction | Supplies Region Model for region/label association |
+| Geometry Refinement | Supplies Refined Geometry for placement planning against current form |
+| Artwork Authoring | Supplies Artwork Representation where explicitly required |
+
+Annotation & Label Planning never repairs or rewrites those authorities.
 
 ### Artwork Quality Model
 
-Annotation quality — especially number placement suitability and related readability/calm — is part of Jeska’s quality bar.
+Number-placement suitability and guidance calm remain part of Jeska’s quality meaning.
 
-| Quality role | Annotation & Label Planning role |
-|--------------|----------------------------------|
-| Number placement / guidance quality | Produces the Label Plan / Annotation Layer being judged |
-| Region readability / calm | Plans communication that should not harm clarity |
-| Final assessment | Remains owned by Quality Validation |
+| Artwork Quality Model | Annotation & Label Planning |
+|-----------------------|-----------------------------|
+| Defines guidance / number-placement quality meaning | Plans annotations and labels under that meaning as planning responsibility |
+| Earlier docs associate final publication assessment with Quality Validation after labels | Under E3.38/E3.45, Quality Validation gates Annotation; Publication owns finished publication later |
 
-Annotation & Label Planning constructs toward guidance quality. It does not write the Quality Record or Publication Readiness.
-
-### Quality Validation
-
-Quality Validation reads the Annotation Layer / Label Plan as part of whole-artwork judgement.
-
-| Annotation & Label Planning | Quality Validation |
-|-----------------------------|--------------------|
-| Creates annotation/guidance meaning | Judges whether annotated authorship meets the bar |
-| Does not decide readiness | Owns Publication Readiness |
-| May leave locally coherent plans | May still demand refine/reject for guidance or other quality failures |
-
-### Export / Export Preparation
-
-Export projects validated annotation/guidance publication data from the current model after accepted Publication Readiness.
-
-| Annotation & Label Planning | Export / Export Preparation |
-|-----------------------------|-----------------------------|
-| Prepares authoritative annotation meaning | Projects required guidance into the package contract |
-| Does not package | Must not invent labels absent from the validated Annotation Layer |
-| Keeps annotations separate from geometry authority | Projects geometry and guidance according to `EXPORT_FORMAT.md` roles |
-
-### Artwork Authoring
-
-Annotation & Label Planning operates under the Artwork Authoring execution domain and Authoring Contract.
-
-It contributes the **Refined → Labelled** enrichment step: attach communication guidance to refined structure without restarting authorship meaning.
+Annotation & Label Planning constructs planning artefacts toward guidance quality. It does not write the Quality Record or Publication Readiness.
 
 ### Canonical Artwork Model
 
-Primary write target:
+Primary conceptual write surface under later implementation enrichment:
 
 | Facet / meaning surface | Role |
 |-------------------------|------|
-| Label Plan | Primary current Annotation Layer content |
-| Artwork Graph guidance relationships | Relational expression of annotation associations |
+| Label Plan | Durable Label Planning surface owned by this domain |
+| Future annotation enrichment under Label Plan / owned guidance relationships | Must remain under this domain’s ownership |
 
-Future annotation types should extend the Annotation Layer under this ownership rather than create competing facets that bypass Label Plan / guidance contracts without architectural revision.
+This architecture does **not** assign Publication Readiness ownership to Annotation & Label Planning.
+
+Annotation & Label Planning must not write Geometry, Region Design, Artistic Intent, Artwork Plan, Quality Record, or Publication Readiness as if those were owned here.
+
+### Publication & Export
+
+| Annotation & Label Planning | Publication & Export |
+|-----------------------------|----------------------|
+| Prepares authoritative Annotation Plan / Label Plan | Consumes those plans for publication / export projection |
+| Signals `planningReady` | Owns finished publication authority / Publication Readiness realisation |
+| Does not package | Must not invent labels absent from the authoritative plan |
+| Does not approve commercial release | Owns package publication |
+
+Dependency direction remains:
+
+```text
+Annotation & Label Planning → Publication
+```
+
+never:
+
+```text
+Publication → Annotation & Label Planning
+```
+
+### Artwork Plan / Artistic Intent / Visual Evidence
+
+These are **not** independent authorities for Annotation & Label Planning under E3.45.
+
+If posture or identity information is required, it must arrive through an admitted authoritative representation (for example Artwork Representation, Region Model, Generation Configuration), not by bypassing domain boundaries back to Artwork Plan, Artistic Intent, Visual Evidence, or Scene observations.
 
 ---
 
-## Inputs and Outputs
+## Inputs
 
-### Reads
+### Domain readiness contract from Quality Validation
 
-| Input | Source | Purpose |
-|-------|--------|---------|
-| Region Design | Region Construction (+ lawful refinement) | Regions to annotate |
-| Current Geometry | Geometry Refinement (after construction) | Form against which labels are planned |
-| Palette Design / numbering identity | Planning + Construction realisation | Colour/number identity for label association |
-| Artwork Plan | Artwork Planning | Readability / difficulty / calm posture |
-| Artwork Graph relationships | Shared authored truth | Neighbourhood and crowding context |
-| Authoring configuration | Run configuration | Deterministic annotation posture |
-| Artwork Quality Model | Quality architecture | Guidance-quality posture to honour |
+Annotation & Label Planning begins only after Quality Validation has successfully reached:
 
-### Creates
+```text
+validationReady
+```
 
-| Outcome | Meaning |
-|---------|---------|
-| Annotation Layer | Authoritative communication layer for the run |
-| Label Plan facet | Primary current annotation content |
-| Label–region associations | Binding of guidance to existing identities |
-| Graph label/guidance relationships | Relational annotation meaning |
-| Annotation metadata needed for judgement/export | Readability posture outcomes and related planning meaning |
+That state means:
 
-### Enriches
+> Quality Validation has completed sufficiently for Annotation & Label Planning to begin.
 
-| Target | Enrichment |
-|--------|------------|
-| Canonical Artwork Model | Adds Label Plan / Annotation Layer completeness for the Labelled stage |
-| Artwork Graph | Adds guidance meaning layer |
-| Export readiness inputs | Prepares annotation projection material for post-validation packaging |
-| Quality Validation inputs | Provides guidance meaning to be judged |
+It does **not** mean annotation has been performed, labels have been placed, numbers have been rendered, artwork is publication-ready, or artwork is commercially publishable.
 
-### Deliberately does not modify
+### Required authority
 
-| Forbidden write target | Reason |
-|------------------------|--------|
-| Geometry | Owned by Construction initially; Refinement thereafter |
-| Region Design / topology | Owned by Construction; lawful updates by Refinement |
-| Artistic Intent | Owned by Artistic Interpretation |
-| Artwork Plan | Owned by Artwork Planning |
-| Paintability Findings | Owned by Paintability Evaluation |
-| Quality Record / Publication Readiness | Owned by Quality Validation |
-| Source Identity / Visual Evidence | Owned by Import / observation stack |
-| Package bytes | Owned by Export |
-| Painting Engine runtime overlays / fading | Outside generation |
+| Input | Why required |
+|-------|--------------|
+| Authoritative Quality Validation (`validationReady`) | Primary admission gate; proves overall quality readiness for planning |
+| Authoritative Refined Geometry | Placement planning against current painter-facing form |
+| Authoritative Region Model | Region / identity association for labels |
+| Authoritative Paintability Evaluation | Painter-facing usability / accessibility context where planning has an explicit reason |
+| Authoritative Artwork Representation / Artwork Authoring output | Completeness / identity continuity of authored representation where planning has an explicit reason |
+| Generation Configuration | Deterministic planning posture |
+| Provenance | Traceability and identity agreement |
+| Lineage | Traceability through completed-generation authorities |
+
+### Potentially required supporting authority
+
+Supporting inputs may be admitted only when Annotation & Label Planning has a specific architectural reason.
+
+Do **not** automatically consume every previous domain.  
+Do **not** consume an input merely because it exists.
+
+Present architecture does **not** admit Artwork Plan, Artistic Intent, Visual Evidence, Scene observations, or Publication artefacts as supporting authorities.
+
+### Forbidden inputs
+
+Annotation & Label Planning must **not** directly consume:
+
+| Forbidden input | Reason |
+|-----------------|--------|
+| Raw imagery / raw pixels | Must not rediscover visual information outside authoritative representations |
+| Scene observations | Upstream observation domain; not planning authority |
+| Visual Evidence | Visual Analysis authority; not planning authority |
+| Artistic Findings / Artistic Intent | Interpretation authority; not independent planning authority |
+| Artwork Plan as an independent authority | Planning/authorship authority already realised upstream; must not bypass completed-generation boundary |
+| Unpublished intermediate generation artefacts | Non-authoritative intermediates are not planning authority |
+| Publication artefacts / package bytes | Publication is later; must not consume packaging outputs |
+| User painting state | Outside generation-domain ownership |
+| Application UI state | Outside generation-domain ownership |
+
+If information from an earlier domain is needed, it must arrive through an authoritative representation admitted by this architecture.
+
+Do not bypass domain boundaries.
+
+### Admission requirements
+
+Annotation & Label Planning cannot be admitted unless:
+
+- Quality Validation exists
+- Quality Validation is authoritative
+- Quality Validation == `validationReady`
+- required authoritative representations exist
+- identities agree
+- run identity agrees
+- configuration identity agrees
+- provenance is complete
+- lineage is complete
 
 ---
 
-## Lifecycle
+## Outputs
 
-Annotation & Label Planning occupies the **Labelled** movement in Artwork Authoring.
+### Intermediate outputs
 
-```
-Planned
-    ↓
-Constructed
-    ↓
-Evaluated
-    ↓
-Refined                      ← current geometry ready for guidance planning
-    ↓
-Labelled                     ← Annotation & Label Planning creates Annotation Layer
-    ↓
-Validated                    ← Quality Validation judges annotated authorship
-    ↓
-Publication-prepared / Published  ← Export projects geometry + annotation guidance when ready
-```
+Produced by later Strategy / Primary / Secondary milestones:
 
-### From authored regions to annotated publication candidate
+| Intermediate output | Meaning |
+|---------------------|---------|
+| Strategy decisions | Orchestration / admission / sequencing / priority / readiness requirements |
+| Primary planning decisions | Core / direct annotation and label planning evidence |
+| Secondary planning decisions | Complementary relationship planning evidence |
+| Intermediate confidence / state | Non-final planning certainty and intermediate state |
 
-1. Region Construction creates Paintable Regions.
-2. Geometry Refinement establishes current painter-facing geometry.
-3. Annotation & Label Planning attaches the Annotation Layer (Label Plan) to those regions.
-4. Quality Validation judges the annotated authorship, including guidance/number-placement quality, and decides Publication Readiness.
-5. Export / Export Preparation projects validated geometry and annotation/guidance data into the consumer package.
+Intermediate outputs are not authoritative final Annotation / Label Plans.
 
-### Currency after structural change
+### Authoritative final outputs
 
-If geometry or region structure lawfully changes after labelling:
+Produced by later Assembly only:
 
-- dependent annotation meaning becomes stale
-- Annotation & Label Planning refreshes the Annotation Layer against current authorship
-- Quality Validation re-judges before finished publication
+| Output | Meaning |
+|--------|---------|
+| Annotation Plan | Authoritative broader annotation planning product |
+| Label Plan | Authoritative label planning product / CAM Label Plan surface |
+| Annotation Decisions | Structured annotation planning explanation |
+| Label Decisions | Structured label planning explanation |
+| Annotation / Label Confidence | Domain-owned planning certainty |
+| Annotation / Label State | Domain readiness, including `planningReady` when earned |
+| Annotation / Label Provenance | Planning provenance extension |
+| Annotation / Label Lineage | Additive planning lineage |
+| Diagnostics | Transparent planning audit trail |
 
-### Lifecycle completeness
+### What outputs are not
 
-The Labelled stage is complete only when the Annotation Layer / Label Plan is present, associated with existing region/colour identities, and coherent with current refined geometry.
+| Misconception | Clarification |
+|---------------|---------------|
+| Publication Readiness | Owned by Publication, not this domain |
+| Rendered label images | Rendering / projection is later |
+| Package bytes | Export is later |
+| Quality Validation replacement | Quality Validation remains upstream and authoritative for overall quality |
+| Painting interaction state | Outside generation-domain ownership |
 
-Skipping annotation planning is not an optimisation strategy for artworks that require painter guidance.
+### Intermediate vs authoritative readiness
+
+Strategy, Primary, and Secondary may produce intermediate evidence.  
+Only Assembly may publish the authoritative final Annotation / Label Plan readiness state.
 
 ---
 
@@ -530,39 +744,629 @@ Skipping annotation planning is not an optimisation strategy for artworks that r
 
 ### What Annotation & Label Planning owns
 
-- The Annotation Layer as the authoritative communication layer
-- Label Planning as the primary current annotation responsibility
-- The Label Plan facet (and guidance relationships expressing it)
-- Deterministic annotation plans for the same inputs and configuration
-- Non-destructive region–annotation association rules
-- Local coherence of annotation meaning against current refined authorship
-- Extension surface for future annotation types under one layer
-
-### What it contributes
-
-- Painter-facing communication guidance for authored regions
-- Deterministic label/guidance preparation for validation and export
-- Separation of communication from geometry authority
-- Protection against consumer-side ad hoc label invention
-- A stable home for future annotation capabilities
-
-### What it guarantees
-
-See [Guarantees](#guarantees).
+- Annotation Planning
+- Label Planning
+- Annotation Plan
+- Label Plan
+- Annotation Decisions / Label Decisions
+- Annotation / Label Confidence
+- Annotation / Label State
+- Annotation / Label provenance and lineage
+- planning diagnostics
+- planning readiness signalling (`planningReady`)
+- CAM Label Plan facet ownership under later implementation enrichment
 
 ### What it deliberately does not own
 
 | Concern | Owner |
 |---------|-------|
-| Region creation | Region Construction |
-| Geometry mutation | Geometry Refinement |
-| Paintability evidence | Paintability Evaluation |
-| Publication readiness | Quality Validation |
-| Artwork Plan / Artistic Intent | Artwork Planning / Artistic Interpretation |
-| Package projection | Export / `EXPORT_FORMAT.md` |
-| Live label rendering, fading, brush behaviour | Painting Engine / Jeska app |
-| Artwork Authoring execution philosophy | Artwork Authoring |
-| Region Model definition | `REGION_MODEL_ARCHITECTURE.md` |
+| Quality Validation / Quality Record | Quality Validation |
+| Publication Readiness / finished publication | Publication |
+| Refined Geometry | Geometry Refinement |
+| Region Model | Region Construction |
+| Paintability Evaluation | Paintability Evaluation |
+| Artwork Representation | Artwork Authoring |
+| Package projection | Publication / Export |
+| Live painting interaction | Painting Engine / Jeska app |
+
+### Facet ownership expectation
+
+Under later implementation enrichment:
+
+| Surface | Expected writer |
+|---------|-----------------|
+| Label Plan | Annotation & Label Planning |
+| Quality Record | Quality Validation |
+| Publication Readiness | Publication (shared historical writers must not transfer finished publication authority into this domain) |
+
+E3.45 does not redesign CAM facet tables in this milestone. It establishes domain ownership for Annotation & Label Planning going forward.
+
+---
+
+## Lifecycle
+
+### Domain readiness contract from Quality Validation
+
+Annotation & Label Planning begins only after Quality Validation has successfully reached:
+
+```text
+validationReady
+```
+
+### Architectural lifecycle
+
+```text
+Quality Validation → validationReady
+        ↓
+Annotation & Label Planning admitted / eligible
+        ↓
+Annotation & Label Planning Strategy
+        ↓
+Primary Annotation / Label Planning
+        ↓
+Secondary Annotation / Label Planning
+        ↓
+Annotation & Label Planning Assembly
+        ↓
+planningReady
+        ↓
+Publication
+```
+
+### Annotation / Label State (conceptual)
+
+Architecture requires Annotation / Label State to distinguish at least:
+
+| State concept | Meaning |
+|---------------|---------|
+| Incomplete | Planning has not produced a coherent authoritative result |
+| Coherent | Planning evidence exists but is not yet signalling Publication-eligible planning readiness |
+| Planning-ready (`planningReady`) | Authoritative Annotation Plan / Label Plan is complete and suitable for Publication to begin |
+| Invalidated | Prior planning voided by intentional upstream re-authoring / re-refinement / re-evaluation / re-validation until rewritten |
+
+Exact implementation vocabulary belongs to later Representation Framework milestones. Architecture requires these meanings; it does not freeze Swift enums in this document.
+
+### Critical distinction
+
+| Statement | Meaning |
+|-----------|---------|
+| Quality Validation has completed (`validationReady`) | Overall quality validation is authoritative and Annotation & Label Planning may begin |
+| Annotation & Label Planning has completed (`planningReady`) | Authoritative Annotation Plan / Label Plan is suitable for Publication to begin |
+| The artwork is publishable / Publication Readiness accepted | **Not** established by this domain |
+
+These are not the same thing.
+
+### Why not `validationReady` or `publicationReady`
+
+| Forbidden / avoided name | Reason |
+|--------------------------|--------|
+| `validationReady` | Belongs to Quality Validation; must not be reused by this domain |
+| `publicationReady` | Would imply this domain owns Publication Readiness / finished publication authority |
+
+`planningReady` means:
+
+> Annotation and Label Planning has produced a complete authoritative plan suitable for Publication to begin.
+
+It does **not** mean:
+
+- commercial publishability
+- Publication Readiness acceptance
+- export completion
+- rendered labels
+- package bytes written
+
+### Lifecycle ownership
+
+| Transition | Owner |
+|------------|-------|
+| Quality Validation → `validationReady` | Quality Validation Assembly only |
+| Annotation & Label Planning → `planningReady` | Annotation & Label Planning Assembly only |
+| `planningReady` → Publication begins | Publication begins from this contract |
+| Finished publication readiness | Publication — not Annotation & Label Planning |
+
+Strategy, Primary, and Secondary Annotation / Label Planning subsystems must not publish authoritative `planningReady` state.
+
+Assembly owns authoritative consolidation and readiness transition after successful planning.
+
+### Persistence
+
+Annotation & Label Planning persists as durable planning truth for the remainder of the run until invalidated by intentional upstream re-authorship / re-refinement / re-evaluation / re-validation that changes admitted authorities.
+
+```text
+Completed generation authorities
+    + Quality Validation (durable overall validation truth)
+    + Annotation Plan / Label Plan (durable planning truth)
+        → Publication (later)
+```
+
+Later Publication builds upon the plan. It does not erase it for local convenience, and it must not invent missing guidance.
+
+### Invalidation from upstream
+
+If Quality Validation, Paintability Evaluation, Geometry Refinement, Region Construction, or Artwork Authoring is intentionally re-run such that admitted authorities change, prior Annotation & Label Planning becomes invalidated until planning runs again against the new admitted authoritative inputs.
+
+---
+
+## Provenance and Lineage
+
+### Provenance chain
+
+Annotation & Label Planning must preserve the complete upstream provenance chain and extend it with planning provenance:
+
+```text
+Artwork Authoring Provenance
+        ↓
+Region Construction Provenance
+        ↓
+Geometry Refinement Provenance
+        ↓
+Paintability Evaluation Provenance
+        ↓
+Quality Validation Provenance
+        ↓
+Annotation & Label Planning Provenance
+```
+
+No provenance may disappear.  
+No upstream provenance may be rewritten.
+
+Annotation & Label Planning adds its own planning provenance only.
+
+### Lineage chain
+
+Every authoritative Annotation / Label planning result must remain traceable through:
+
+```text
+Imported Artwork
+        ↓
+Canonical Artwork
+        ↓
+Artwork Authoring
+        ↓
+Region Construction
+        ↓
+Geometry Refinement
+        ↓
+Paintability Evaluation
+        ↓
+Quality Validation
+        ↓
+Annotation & Label Planning
+```
+
+Every final Annotation Plan / Label Plan result must be traceable to:
+
+- the source artwork
+- the generation run
+- the configuration
+- Region Construction
+- Geometry Refinement
+- Paintability Evaluation
+- Quality Validation
+- the Annotation & Label Planning pass
+
+Lineage is additive. It is never rewritten. No upstream lineage may disappear.
+
+Every later Primary / Secondary / Assembly decision must be able to trace back through this chain.
+
+---
+
+## Confidence
+
+Annotation & Label Planning requires its own domain-owned confidence.
+
+It must be separate from:
+
+- Region Construction Confidence
+- Geometry Refinement Confidence
+- Paintability Evaluation Confidence
+- Quality Validation Confidence
+
+### Conceptual confidence handling
+
+| Rule | Meaning |
+|------|---------|
+| Domain-owned | Annotation / Label Confidence belongs only to this domain |
+| No upstream upgrade | Planning must never upgrade upstream confidence |
+| Conservative aggregation | Later Assembly aggregates planning confidence conservatively |
+| Readiness coupling | Ambiguous / conflicting planning confidence must not publish `planningReady` |
+| Honesty | Weak/incomplete confidence remains visible; it is not silently promoted |
+
+Exact confidence calculations belong to later milestones. Architecture requires separation, non-upgrade, and conservative readiness coupling only.
+
+---
+
+## Diagnostics
+
+Annotation & Label Planning owns diagnostics concerning its own planning.
+
+Diagnostics should describe:
+
+- planning execution
+- invalid inputs
+- failed admission requirements
+- planning decisions
+- confidence
+- readiness
+- rejection
+- successful planning
+- failures
+- identity / provenance / lineage mismatches
+
+Diagnostics must never become a hidden input to later decisions.
+
+Diagnostics must never influence planning execution as a silent secondary channel.
+
+---
+
+## Failure Model
+
+Annotation & Label Planning is fail-closed.
+
+### Invalid admission boundary
+
+If Quality Validation is missing, non-authoritative, or not `validationReady`, or if required authoritative representations are missing, incomplete, invalid, inconsistent, from mismatched execution passes, missing required provenance, or missing required lineage:
+
+```text
+Invalid / incomplete admission boundary
+        ↓
+Annotation & Label Planning blocked
+```
+
+Consequences:
+
+- planning must not proceed to authoritative completion
+- no partial authoritative Annotation Plan may be published
+- no partial authoritative Label Plan may be published
+- no authoritative Decision Collection may be published
+- no authoritative Annotation / Label Confidence may be published
+- Annotation / Label State remains unchanged / non-`planningReady`
+- no publication readiness is created
+- diagnostics are recorded
+- Publication remains blocked
+
+### Failed planning requirements
+
+If admission succeeds but planning rejects the attempt to produce a coherent authoritative plan:
+
+```text
+Annotation & Label Planning executed
+        ↓
+Requirements failed / rejection recorded
+        ↓
+No Publication-eligible authoritative completion
+        ↓
+Publication blocked
+```
+
+Rejection is recorded as planning truth. Upstream artefacts are not repaired. Quality Validation is not rerun as a side effect of planning failure.
+
+### Incomplete Annotation & Label Planning
+
+```text
+Incomplete Annotation & Label Planning
+        ↓
+Publication blocked
+```
+
+No downstream domain may consume incomplete authoritative Annotation / Label Plans.
+
+### Working collection / commit discipline
+
+Architecture requires transactional behaviour:
+
+```text
+Working Collection
+        ↓
+Validation of planning commit conditions
+        ↓
+Commit
+```
+
+Failure must leave durable authoritative state unchanged.
+
+No partial authoritative output may be published.
+
+---
+
+## Determinism
+
+Annotation & Label Planning must be deterministic.
+
+Identical:
+
+- Quality Validation (`validationReady`)
+- Refined Geometry
+- Region Model
+- Paintability Evaluation
+- Artwork Authoring output
+- provenance / lineage
+- Generation Configuration
+
+must result in identical:
+
+- annotation decisions
+- label decisions
+- decision ordering
+- Annotation Plan structure
+- Label Plan structure
+- Annotation / Label Confidence
+- Annotation / Label State / readiness
+- provenance
+- lineage
+- diagnostics where deterministic
+
+No randomness.  
+No timestamp-based semantics.  
+No machine-dependent ordering.
+
+Non-reviewable exploratory judgement is unlawful as authority.
+
+This document defines the architectural requirement only. Deterministic algorithms belong to later milestones.
+
+---
+
+## Strategy Boundary
+
+Future Strategy owns orchestration only.
+
+It may determine:
+
+- planning admission
+- planning sequence
+- planning priority
+- planning order
+- planning readiness requirements
+- confidence constraints
+
+It must **not**:
+
+- perform actual annotation placement
+- create final Annotation Plan / Label Plan readiness
+- publish `planningReady`
+- mutate upstream authorities
+- invent Publication Readiness
+- render labels
+
+Strategy is fail-closed and deterministic. Strategy decisions preserve provenance and lineage.
+
+---
+
+## Primary Boundary
+
+Future Primary Annotation / Label Planning owns core / direct annotation planning responsibilities.
+
+Examples of future Primary ownership:
+
+- direct label eligibility
+- direct annotation association
+- core label placement planning
+- primary annotation ordering
+- direct readiness evidence
+
+Primary:
+
+- executes only after valid Strategy admission
+- records Primary decisions
+- produces Primary confidence
+- remains intermediate
+- must not publish final `planningReady`
+- must not perform Secondary relationship consolidation or Assembly consolidation
+- must preserve upstream objects, confidence, provenance, and lineage
+
+Primary does not depend on Secondary.
+
+---
+
+## Secondary Boundary
+
+Future Secondary Annotation / Label Planning owns complementary relationship responsibilities.
+
+Examples of future Secondary ownership:
+
+- label-to-label relationships
+- collision relationships
+- neighbouring labels
+- cross-region annotation relationships
+- global layout relationships
+
+Secondary:
+
+- executes only after valid Strategy + Primary
+- records Secondary decisions
+- produces separate Secondary confidence
+- preserves Primary decisions byte-identically
+- remains intermediate
+- must not publish final `planningReady`
+- must not replace Primary
+- must preserve provenance and lineage
+
+Primary ≠ Secondary.  
+Secondary complements Primary; it does not rewrite it.
+
+---
+
+## Assembly Boundary
+
+Future Assembly must:
+
+- consume Strategy + Primary + Secondary
+- consolidate without creating new placement decisions
+- preserve decision bodies and identifiers
+- preserve ordering
+- preserve provenance and lineage
+- aggregate confidence conservatively
+- validate completeness / identity / descriptor / lineage contracts
+- determine final Annotation / Label Planning readiness
+- publish the authoritative Annotation Plan / Label Plan
+
+Assembly must **not**:
+
+- perform new placement
+- rerun Primary
+- rerun Secondary
+- invent decisions
+- publish artwork
+- export artwork
+- accept Publication Readiness ownership
+
+Assembly alone may publish:
+
+```text
+Annotation / Label State == planningReady
+```
+
+---
+
+## Downstream Boundary
+
+Annotation & Label Planning feeds:
+
+**Publication**
+
+It must expose only its authoritative outputs.
+
+Publication must not need to invent labels because planning failed to produce an authoritative plan.
+
+### Publication contract to the next domain
+
+```text
+Quality Validation
+        ↓
+Authoritative Quality Validation (validationReady)
+        ↓
+Annotation & Label Planning
+        ↓
+Authoritative Annotation Plan / Label Plan (planningReady)
+        ↓
+Publication
+```
+
+### Authoritative surface for Publication
+
+| Exposed | Meaning |
+|---------|---------|
+| Annotation Plan | Authoritative broader annotation planning product |
+| Label Plan | Authoritative label planning product |
+| Annotation / Label Decisions | Structured planning explanation |
+| Annotation / Label Confidence | Planning certainty owned by this domain |
+| Annotation / Label State | Explicit Publication-eligible planning readiness signalling |
+| Provenance / lineage | Traceability through admitted upstream authorities |
+| Diagnostics | Transparent planning audit trail |
+
+### Not exposed as Annotation & Label Planning ownership
+
+| Not exposed as this domain’s product | Reason |
+|--------------------------------------|--------|
+| Publication Readiness | Publication owns finished publication authority |
+| Package bytes / export artefacts | Publication / Export owns packaging |
+| Quality Validation rewrite | Quality Validation remains upstream |
+| Paintability / Geometry mutation instructions | Planning does not repair |
+| Painting interaction state | Outside generation-domain ownership |
+
+This is the publication contract **to the next domain only**.
+
+It is **not** artwork publication.
+
+---
+
+## Publication Boundary
+
+The authoritative downstream relationship is:
+
+```text
+Quality Validation
+        ↓
+Annotation & Label Planning
+        ↓
+Publication
+```
+
+Annotation & Label Planning prepares publication inputs.
+
+It does **not**:
+
+- publish
+- decide commercial publication readiness
+- create publication records
+- export the final `.jeska` package
+- render final published label presentation as generation authority
+
+Publication remains a separate future domain.
+
+Publication may later consume:
+
+- authoritative Annotation Plan
+- authoritative Label Plan
+- authoritative Artwork Representation
+- authoritative Region Model
+- authoritative Refined Geometry
+- other explicitly admitted publication inputs
+
+Annotation & Label Planning must not consume future Publication artefacts.
+
+---
+
+## Architectural Questions Resolved
+
+| # | Question | Authoritative answer |
+|---|----------|----------------------|
+| 1 | What exactly is Annotation & Label Planning planning? | Paint-by-number annotations and labels for a quality-validated generated artwork, as planning truth for Publication |
+| 2 | What are its authoritative inputs? | Quality Validation (`validationReady`), Refined Geometry, Region Model, Paintability Evaluation, Artwork Authoring output, Generation Configuration, provenance, lineage |
+| 3 | Which upstream representations are necessary? | Only those listed in the accepted input boundary, each for an explicit planning reason |
+| 4 | Which upstream representations are explicitly forbidden? | Raw imagery/pixels, Scene observations, Visual Evidence, Artistic Findings, Artistic Intent, Artwork Plan as independent authority, Publication artefacts, user painting / UI state |
+| 5 | What does Annotation & Label Planning own? | Annotation Plan, Label Plan, Decisions, Confidence, State, Diagnostics, planning provenance/lineage, `planningReady` signalling |
+| 6 | What does it not own? | Authoring, Construction, Refinement, Paintability, Quality Validation, Publication Readiness/export, painting interaction |
+| 7 | What is Annotation vs Label Planning? | Annotation Planning organises required annotation information; Label Planning owns region/number label planning inside that domain |
+| 8 | What does number placement mean here? | Planning intent for where numbers/labels belong — not published rendering |
+| 9 | What constitutes planning readiness? | Annotation / Label State `planningReady`: authoritative plan suitable for Publication to begin — not commercial publishability |
+| 10 | What confidence does it own? | Annotation / Label Confidence only; never upgrades Construction, Refinement, Paintability, or Quality Validation confidence |
+| 11 | How is provenance preserved? | Upstream provenance chain is preserved intact; planning adds its own provenance and never rewrites upstream provenance |
+| 12 | How is lineage preserved? | Lineage is additive through Authoring → Construction → Refinement → Paintability → Quality Validation → Annotation & Label Planning |
+| 13 | What happens when planning fails? | Fail closed: record diagnostics/rejection; publish no partial authoritative plan; leave Publication blocked; do not repair upstream artefacts |
+| 14 | What is the boundary with Quality Validation? | Quality Validation decides whether planning may begin; Annotation & Label Planning decides how to plan labels/guidance |
+| 15 | What is the boundary with Publication? | Annotation & Label Planning prepares authoritative plans; Publication owns finished publication / export later |
+| 16 | What is the boundary with painting interaction? | Generation plans annotations; Painting Engine / app owns user interaction and paint-time behaviour |
+
+---
+
+## Implementation Sequence
+
+Annotation & Label Planning follows the established Generation Engine 3 domain sequence:
+
+```text
+Architecture
+        ↓
+Representation Framework
+        ↓
+Strategy
+        ↓
+Primary subsystem
+        ↓
+Secondary subsystem
+        ↓
+Assembly
+        ↓
+Domain Validation
+```
+
+Nothing is skipped.  
+Nothing is combined.  
+Nothing is reordered.
+
+| Milestone | Responsibility |
+|-----------|----------------|
+| **E3.45 Architecture** (this document) | Define purpose, ownership, inputs, outputs, lifecycle, boundaries |
+| **E3.46 Representation Framework** | Define durable Annotation / Label Planning records, decisions, confidence, and state |
+| **E3.47 Strategy** | Decide how planning should be sequenced / prioritised under admitted lineage |
+| **E3.48 Primary Annotation / Label Planning** | Perform core / direct annotation and label planning commitments |
+| **E3.49 Secondary Annotation / Label Planning** | Perform complementary relationship planning around primary commitments |
+| **E3.50 Annotation & Label Planning Assembly** | Consolidate authoritative Annotation Plan / Label Plan and advance domain readiness |
+| **E3.51 Annotation & Label Planning Domain Validation** | Prove the complete domain against this architecture |
+
+This document is Architecture only. Later milestones must not begin until this architecture is accepted.
+
+Exact later milestone identifiers may be adjusted by project sequencing, but the domain sequence itself must not be skipped, combined, or reordered.
 
 ---
 
@@ -570,61 +1374,108 @@ See [Guarantees](#guarantees).
 
 Annotation & Label Planning guarantees:
 
-1. **One Annotation Layer** — There is one authoritative communication layer per Generation Run.
-2. **Non-mutation** — Annotation planning does not modify geometry, topology, intent, or plan.
-3. **Region association** — Labels/annotations attach only to existing authored region/colour identities.
-4. **Determinism** — Same relevant inputs and configuration produce the same annotation plan.
-5. **Geometry independence** — Annotations remain separate from Geometry authority.
-6. **Refined-geometry basis** — Labels are planned against current refined geometry, not abandoned intermediates.
-7. **No convenience authorship** — The subsystem does not invent regions or rewrite palette identity to make labelling easier.
-8. **Export preparedness** — Annotation meaning is coherent enough for projection after accepted readiness.
-9. **Validation support** — Quality Validation can judge guidance quality from the Annotation Layer / Label Plan.
-10. **Painting Engine independence** — Generation plans annotations; paint-time behaviour remains outside this subsystem.
-11. **Extensible coherence** — Future annotation types enrich the same layer rather than forking communication truth.
-12. **Authoring-contract obedience** — Annotation planning executes under Artwork Authoring without re-planning or reinterpretation.
+1. **Non-mutation** — Planning records intent; it does not modify geometry, topology, region identity, colours, plan, authoring, paintability, or quality validation results.
+2. **Downstream-only consumption of Quality Validation** — Planning begins only from authoritative Quality Validation in `validationReady` state, plus the admitted completed-generation boundary.
+3. **Explicit input boundary** — Only architecturally required authoritative inputs are consumed; forbidden upstream representations are not admitted.
+4. **Authoritative-representation operation** — Planning never rediscovers visual information from raw imagery.
+5. **Structured planning** — Annotation / label evidence is structured and explainable, not only an opaque pass/fail bit.
+6. **Determinism** — Same admitted inputs, provenance, and configuration produce the same planning outcomes.
+7. **Confidence ownership** — Annotation / Label Confidence remains owned here and never upgrades upstream confidence.
+8. **Provenance and lineage preservation** — Upstream provenance/lineage is preserved and extended, never rewritten.
+9. **Fail-closed honesty** — Invalid admission blocks planning; incomplete or rejected planning blocks Publication.
+10. **Publication support** — Authoritative Annotation Plan / Label Plan is consumable by Publication without inventing missing guidance.
+11. **No publication pretence** — Completing Annotation & Label Planning is not Publication Readiness and does not invent commercial publishability.
+12. **No validation pretence** — Annotation & Label Planning does not replace or rewrite Quality Validation.
+13. **No painting pretence** — Annotation & Label Planning does not own painting interaction.
+14. **Assembly-owned readiness** — Only Assembly publishes authoritative `planningReady`.
+15. **Painting Engine independence** — Planning never weakens or depends on Painting Engine compensation.
+16. **Extensible stability** — New annotation / label decision classes may be added without changing this planning role.
 
 ---
 
 ## Extension Philosophy
 
-Future annotation capabilities may expand.
+Future annotation and label planning capabilities will evolve.
 
-The architecture should allow additional annotation types while preserving one coherent Annotation Layer.
+The domain should support additional planning capabilities without changing its architectural role.
 
 ### Stable role under evolution
 
-No matter how annotation types evolve, Annotation & Label Planning remains:
+No matter how planning methods change, Annotation & Label Planning remains:
 
-> the non-mutating subsystem that creates one authoritative Annotation Layer communicating authored Paintable Regions to the painter — with Label Planning as the primary current responsibility.
+> the non-mutating domain that produces deterministic Annotation Plans and Label Plans for quality-validated generated artwork and `planningReady` signalling for Publication.
 
 ### Lawful extension patterns
 
 | Extension | How it should land |
 |-----------|--------------------|
-| Richer label-placement strategies | Replace methods behind Label Plan contracts |
-| Dense-region / accessibility guidance policies | Extend Label Planning under plan posture |
-| New annotation types | Add to the Annotation Layer; keep one authoritative layer |
-| Studio-guided annotation edits | Write through this ownership; re-validate before publication |
-| Additional graph annotation relationships | Enrich guidance layer without creating a second truth |
-| Collection-specific annotation posture | Via plan/configuration; same subsystem role |
+| New annotation / label decision categories | Extend owned decisions; keep structured and deterministic |
+| Richer placement / collision / readability evidence | Attach to owned planning records without creating shadow geometry |
+| Configuration-conditioned planning posture | Via Generation Configuration; same ownership |
+| Studio visualisation of plans | Inspect model evidence; do not bypass ownership |
+| Additional complementary planning stages | Remain Primary / Secondary / Assembly under this domain sequence |
 
 ### Unlawful extension patterns
 
 | Anti-pattern | Why unlawful |
 |--------------|--------------|
-| Annotation system that mutates geometry | Steals refinement |
-| Consumer-only label invention as authorship substitute | Breaks generation ownership |
-| Parallel annotation stores preferred by Export | Forks communication truth |
-| Inventing regions for easier labelling | Steals construction / harms authorship |
-| Non-deterministic placement as authority | Breaks reproducibility |
-| Paint-time redesign of the Annotation Layer as generation truth | Violates generation/painting boundary |
-| Treating preview images as annotation authority | Breaks model ownership |
+| “Planning” that mutates geometry or regions | Steals Geometry Refinement / Region Construction |
+| Planning that decides finished publication readiness | Steals Publication |
+| Planning that rewrites Quality Validation | Steals Quality Validation |
+| Planning that rediscovers regions from pixels | Breaks authoritative-representation rule |
+| Direct consumption of Artwork Plan / Intent / Visual Evidence as substitute authorities | Breaks explicit input boundary |
+| Private placement-only pipelines with no durable plan product | Breaks first-class planning evidence |
+| Non-deterministic exploratory placement as authority | Breaks reproducibility |
+| Painting Engine runtime redesign as generation substitute | Violates generation/painting boundary |
+| Using planning to justify silent geometry/colour rewrite | Steals authorship / construction / refinement |
 
-### Configuration vs architecture
+---
 
-Annotation posture may vary with difficulty/collection configuration already expressed in the plan and run posture.
+## Architectural Conflicts
 
-Architecture must not vary per technique convenience. New annotation capabilities extend this subsystem under one Annotation Layer; they do not create parallel guidance pipelines.
+E3.45 is authoritative for Annotation & Label Planning. The following conflicts with older Architecture v1.0 materials are recorded rather than silently ignored.
+
+### Conflict A — Domain position
+
+| Source | Older claim | E3.45 authority |
+|--------|-------------|-----------------|
+| E3.17 Annotation & Label Planning Architecture | Annotation after Geometry Refinement / before Quality Validation | Annotation after Quality Validation and before Publication |
+| E3.17 pipeline diagram | Authoring branch: Annotation → Quality Validation → Export | Paintability → Quality Validation → Annotation → Publication |
+| CAM / Artwork Authoring lifecycle language | `Refined → Labelled → Validated` | Label planning is a post-validation Annotate-stage domain, not a pre-validation Author enrichment |
+| Implementation Roadmap / older Phase ordering | Annotation before Quality Validation | Quality Validation before Annotation |
+
+### Conflict B — Quality Validation relationship
+
+| Source | Older claim | E3.45 authority |
+|--------|-------------|-----------------|
+| E3.17 | Quality Validation judges annotated authorship, including label/number-placement quality, and owns Publication Readiness | Quality Validation is upstream and gates Annotation; it does not judge labels that do not yet exist under E3.38–E3.44 |
+| Artwork Quality Model | Label Planning produces guidance judged later by Quality Validation for publication | Under E3.38/E3.45, Quality Validation gates Annotation; Publication owns finished publication later |
+| Publication Architecture (E3.18) | Quality Validation supplies accepted Publication Readiness after annotated authorship | Publication remains later; Annotation prepares plans for Publication, not for a second Quality Validation pass |
+
+E3.38–E3.44 remain authoritative for Quality Validation. This conflict is resolved by accepting the completed Quality Validation architecture and relocating Annotation downstream of `validationReady`.
+
+### Conflict C — Publication authority
+
+| Source | Older claim | E3.45 authority |
+|--------|-------------|-----------------|
+| E3.17 guarantees / ownership | Annotation prepares guidance for validation and export; Quality Validation owns Publication Readiness | Annotation prepares authoritative plans for Publication; neither Annotation nor Quality Validation owns finished publication authority under E3.38/E3.45 |
+| Older readiness language | Completing labelling contributes directly to publication-candidate authorship awaiting Quality Validation | Completing Annotation publishes `planningReady` for Publication; commercial publishability remains Publication’s concern |
+
+### Conflict D — Input reach
+
+| Source | Older claim | E3.45 authority |
+|--------|-------------|-----------------|
+| E3.17 inputs | Consume Artwork Plan as readability/difficulty posture authority; Artwork Graph broadly; Artwork Quality Model as planning input authority | Consume only the explicit admitted completed-generation / validation boundary; Artwork Plan as independent authority is forbidden |
+| E3.17 “Authoring-contract obedience” framing | Annotation executes under Artwork Authoring | Annotation is a distinct post-validation domain; it may consume Artwork Representation but is not an Artwork Authoring enrichment step |
+
+### Conflict E — Number placement / painting boundary
+
+| Source | Older claim | E3.45 authority |
+|--------|-------------|-----------------|
+| Roadmap / legacy “Phase 4 — Number Placement” product language | Number Placement as a product phase that can be read as generation+rendering ownership | Annotation & Label Planning owns placement planning only; Publication owns published projection; Painting Engine owns paint-time interaction |
+| E3.17 export-preparedness language | Annotation meaning is prepared for Export after Quality Validation | Annotation meaning is prepared for Publication after Quality Validation; Export remains Publication’s mechanism |
+
+These conflicts do **not** redesign completed Quality Validation, Paintability Evaluation, Geometry Refinement, Region Construction, or Artwork Authoring domains in this milestone. They establish that E3.45 is the authoritative Annotation & Label Planning architecture going forward. Publication architecture may require later reconciliation milestones; it must not silently override E3.38 for Quality Validation or E3.45 for Annotation & Label Planning.
 
 ---
 
@@ -632,54 +1483,67 @@ Architecture must not vary per technique convenience. New annotation capabilitie
 
 This milestone intentionally does **not** define:
 
-- Number-placement algorithms or candidate-search techniques
+- Swift types, classes, actors, protocols, or orchestration APIs
+- Framework records or strategies
+- Label placement algorithms or candidate-search techniques
+- Collision algorithms
+- Readability scoring formulas or thresholds
+- Number-placement techniques
 - Rendering, typography, or overlay behaviour
-- Label fading / progress UX
-- Geometry encodings for guidance publication beyond ownership expectations
-- Swift types, classes, actors, or orchestration APIs
-- Thresholds for crowding or readability scores
-- Changes to Freehand First, Painting Engine behaviour, or `.jeska` format
-- Replacement of Quality Validation or Export
+- Annotation generation / image synthesis
+- Publication readiness algorithms
+- Export behaviour or `.jeska` package schemas
+- Tests or fixtures for implementation behaviour
+- UI for plan visualisation beyond ownership expectations
+- Changes to Freehand First or Painting Engine behaviour
+- Redesign of Quality Validation, Paintability Evaluation, Geometry Refinement, Region Construction, Artwork Authoring, or Publication documents
+- Roadmap reordering implementation
 
-Those belong to later implementation and package milestones after this architecture is accepted.
+Those belong to later representation, reconciliation, and implementation milestones after this architecture is accepted.
 
 ---
 
 ## Architectural Rules
 
-1. **Annotation & Label Planning creates the Annotation Layer; it does not modify authored geometry or regions.**
-2. **Annotations communicate Paintable Regions; they do not create them.**
-3. **Label Planning is the primary current responsibility within one authoritative Annotation Layer.**
-4. **Labels associate only with existing region/colour identities.**
-5. **Annotation planning is deterministic for the same refined authored state, plan posture, and configuration.**
-6. **The Annotation Layer remains independent from Geometry authority.**
-7. **Poor placement must not be solved by inventing regions or rewriting palette identity.**
-8. **Quality Validation judges annotated authorship; Annotation & Label Planning does not decide Publication Readiness.**
-9. **Export projects validated annotation meaning; it does not invent guidance absent from the Annotation Layer.**
-10. **After geometry/structure change, dependent annotations are refreshed by this subsystem.**
-11. **Annotation & Label Planning remains completely independent from the Painting Engine.**
-12. **Future annotation types extend this layer; they do not fork parallel communication truths.**
+1. **Annotation & Label Planning plans annotations and labels; it does not modify the quality-validated artwork.**
+2. **Annotation & Label Planning begins only after Quality Validation reaches `validationReady`.**
+3. **Annotation & Label Planning consumes only its explicit admitted input boundary — not raw imagery, Intent, Plan-as-independent-authority, Visual Evidence, Scene observations, Publication artefacts, or painting/UI state.**
+4. **Annotation & Label Planning operates only on authoritative generated representations.**
+5. **Annotation & Label Planning owns Annotation Plan, Label Plan, Decisions, Confidence, State, Diagnostics, and planning provenance/lineage only.**
+6. **Annotation / Label Confidence must never upgrade Region Construction, Geometry Refinement, Paintability Evaluation, or Quality Validation Confidence.**
+7. **Annotation & Label Planning establishes `planningReady`; it does not decide Publication Readiness.**
+8. **Annotation & Label Planning must never perform Geometry Refinement, Region Construction, Paintability Evaluation, Quality Validation, Publication, or Export.**
+9. **Number placement ownership here means planning intent, not published rendering.**
+10. **Annotation & Label Planning remains completely independent from the Painting Engine / painting interaction system.**
+11. **Deterministic admitted inputs + provenance + configuration must yield deterministic planning outcomes.**
+12. **Invalid admission blocks Annotation & Label Planning; incomplete or rejected planning blocks Publication.**
+13. **Provenance and lineage are preserved and extended; they are never rewritten.**
+14. **Strategy orchestrates only; Primary owns core planning; Secondary owns complementary relationships; Assembly alone publishes authoritative `planningReady`.**
+15. **Completing Annotation & Label Planning is not proof that artwork is commercially publishable.**
+16. **Future planning methods extend this role; they do not bypass it or collapse planning into mutation, validation, publication, or painting authority.**
+17. **Implementation follows Architecture → Framework → Strategy → Primary → Secondary → Assembly → Domain Validation with nothing skipped, combined, or reordered.**
 
-If a proposed change violates these rules, redesign the change — do not let guidance planning become construction, validation, packaging, or paint-time redesign.
+If a proposed change violates these rules, redesign the change — do not let planning become repair, validation rewrite, publication authority, or paint-time redesign.
 
 ---
 
 ## Related Documents
 
-- `Documentation/DESIGN_PRINCIPLE_GENERATION_ENGINE_3.md` — Official Generation Engine 3 design principle; painter-facing authored experience.
-- `Documentation/GENERATION_ENGINE_3_ARCHITECTURE.md` — Master architecture; Label Planning domain summary defers to this document for role definition.
-- `Documentation/REGION_MODEL_ARCHITECTURE.md` — Paintable Regions that annotations communicate.
-- `Documentation/REGION_CONSTRUCTION_ARCHITECTURE.md` — Creates regions annotations may associate with.
-- `Documentation/GEOMETRY_REFINEMENT_ARCHITECTURE.md` — Provides current geometry Label Planning plans against.
-- `Documentation/PAINTABILITY_EVALUATION_ARCHITECTURE.md` — Evaluates paintability; does not plan labels.
-- `Documentation/QUALITY_VALIDATION_ARCHITECTURE.md` — Judges annotated authorship and publication readiness.
-- `Documentation/PUBLICATION_AND_EXPORT_ARCHITECTURE.md` — Authoritative Publication & Export architecture (Milestone E3.18); projects annotation guidance after readiness.
-- `Documentation/CANONICAL_ARTWORK_MODEL.md` — Hosts the Label Plan facet within authored truth.
-- `Documentation/ARTWORK_GRAPH_ARCHITECTURE.md` — Relational home for label/guidance relationships.
-- `Documentation/ARTWORK_QUALITY_MODEL.md` — Includes number-placement / guidance quality concerns.
-- `Documentation/ARTWORK_AUTHORING_ARCHITECTURE.md` — Execution domain under which annotation planning runs.
-- `Documentation/EXPORT_FORMAT.md` — Shared package format contract that may include projected guidance data after readiness.
-- `Documentation/DESIGN_PRINCIPLE_FREEHAND_FIRST.md` — Painting must not compensate for poor generation guidance or geometry.
+- `Documentation/DESIGN_PRINCIPLE_GENERATION_ENGINE_3.md` — Official Generation Engine 3 design principle; enjoyable, fair paint-by-number authorship.
+- `Documentation/GENERATION_ENGINE_3_ARCHITECTURE.md` — Master architecture; Annotation & Label Planning domain summary defers to this document for role definition where they conflict.
+- `Documentation/QUALITY_VALIDATION_ARCHITECTURE.md` — Upstream domain that publishes `validationReady` Quality Validation; authoritative for Quality Validation under E3.38–E3.44.
+- `Documentation/PAINTABILITY_EVALUATION_ARCHITECTURE.md` — Supplies authoritative Paintability Evaluation admitted where planning has an explicit reason.
+- `Documentation/GEOMETRY_REFINEMENT_ARCHITECTURE.md` — Supplies authoritative Refined Geometry for placement planning against current form.
+- `Documentation/REGION_MODEL_ARCHITECTURE.md` — Authoritative Region Model entities labels may associate with.
+- `Documentation/REGION_CONSTRUCTION_ARCHITECTURE.md` — Creates the structural foundation later annotated.
+- `Documentation/ARTWORK_AUTHORING_ARCHITECTURE.md` — Supplies authoritative Artwork Representation admitted where planning has an explicit reason.
+- `Documentation/CANONICAL_ARTWORK_MODEL.md` — Hosts owned Label Plan facet under later implementation enrichment.
+- `Documentation/ARTWORK_GRAPH_ARCHITECTURE.md` — Relational structure on which planning evidence may hang.
+- `Documentation/ARTWORK_QUALITY_MODEL.md` — Quality meaning that may inform planning posture; finished publication assessment is not owned here.
+- `Documentation/PUBLICATION_AND_EXPORT_ARCHITECTURE.md` — Later publication projection; not owned by Annotation & Label Planning under E3.45.
+- `Documentation/EXPORT_FORMAT.md` — Shared package format contract that may include projected guidance data after Publication readiness.
+- `Documentation/DESIGN_PRINCIPLE_FREEHAND_FIRST.md` — Painting must not compensate for failed generation planning or geometry.
 - `Documentation/PAINTING_ENGINE_ARCHITECTURE.md` — Consume-only relationship to published artwork and live guidance behaviour.
 - `Documentation/PROJECT_RULES.md` — Core Studio project rules.
 - `Documentation/ROADMAP.md` — Product and engineering sequencing.
+- `Documentation/GENERATION_ENGINE_3_IMPLEMENTATION_ROADMAP.md` — Older implementation ordering; conflicts with post-validation Annotation sequencing are documented above.
