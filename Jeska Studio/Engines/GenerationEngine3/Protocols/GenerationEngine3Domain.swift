@@ -40,10 +40,10 @@ nonisolated enum GenerationEngine3Domain: String, Sendable, CaseIterable, Hashab
     /// Improve geometry under intent/plan constraints.
     case geometryRefinement
 
-    /// Author the label / guidance plan (architecture: Label Planning).
+    /// Plan annotations and labels for Publication (architecture: Annotation & Label Planning).
     case labelPlanning
 
-    /// Judge whole-artwork quality and publication readiness.
+    /// Judge whole-artwork quality and Annotation & Label Planning readiness.
     case qualityValidation
 
     /// Publish validated authorship (architecture: Export / Publication & Export).
