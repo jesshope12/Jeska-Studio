@@ -88,7 +88,8 @@ Governing documents:
 - `Documentation/PAINTABILITY_EVALUATION_ARCHITECTURE.md` — upstream domain that supplies `validationReady` Paintability Evaluation
 - `Documentation/ARTWORK_QUALITY_MODEL.md` — quality meaning overall validation may judge against
 - `Documentation/ANNOTATION_AND_LABEL_PLANNING_ARCHITECTURE.md` — next domain after this one
-- `Documentation/PUBLICATION_AND_EXPORT_ARCHITECTURE.md` — later publication projection; not this domain
+- `Documentation/PUBLICATION_ARCHITECTURE.md` — authoritative Publication architecture (E3.52); later domain after Annotation & Label Planning
+- `Documentation/PUBLICATION_AND_EXPORT_ARCHITECTURE.md` — historical E3.18; superseded for Publication role where conflicting
 - `Documentation/DESIGN_PRINCIPLE_FREEHAND_FIRST.md` — painting must not compensate for failed generation quality
 
 ---
@@ -1268,7 +1269,8 @@ If a proposed change violates these rules, redesign the change — do not let me
 - `Documentation/ARTWORK_GRAPH_ARCHITECTURE.md` — Relational structure on which validation evidence may hang.
 - `Documentation/ARTWORK_QUALITY_MODEL.md` — Quality meaning overall validation may judge against for Annotation readiness.
 - `Documentation/ANNOTATION_AND_LABEL_PLANNING_ARCHITECTURE.md` — Next domain; begins from authoritative Quality Validation readiness.
-- `Documentation/PUBLICATION_AND_EXPORT_ARCHITECTURE.md` — Later publication projection; not owned by Quality Validation under E3.38.
+- `Documentation/PUBLICATION_ARCHITECTURE.md` — Authoritative Publication architecture (E3.52); finished publication readiness not owned by Quality Validation under E3.38.
+- `Documentation/PUBLICATION_AND_EXPORT_ARCHITECTURE.md` — Historical E3.18; superseded for Publication role where conflicting.
 - `Documentation/DESIGN_PRINCIPLE_FREEHAND_FIRST.md` — Painting must not compensate for failed generation quality.
 - `Documentation/PAINTING_ENGINE_ARCHITECTURE.md` — Consume-only relationship to published artwork.
 - `Documentation/PROJECT_RULES.md` — Core Studio project rules.

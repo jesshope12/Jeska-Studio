@@ -757,7 +757,8 @@ Quality must gate publication. Without a validation domain, generation can ship 
 
 ### Export
 
-**Authoritative definition:** `Documentation/PUBLICATION_AND_EXPORT_ARCHITECTURE.md` (Milestone E3.18).
+**Authoritative definition:** `Documentation/PUBLICATION_ARCHITECTURE.md` (Milestone E3.52).  
+Historical combined Publication & Export note: `Documentation/PUBLICATION_AND_EXPORT_ARCHITECTURE.md` (E3.18; superseded for Publication role where conflicting). Package contract remains `Documentation/EXPORT_FORMAT.md`.
 
 #### Responsibility
 
@@ -1090,7 +1091,8 @@ If a proposed change violates these rules, redesign the change — do not carve 
 - `Documentation/PAINTABILITY_EVALUATION_ARCHITECTURE.md` — Authoritative Paintability Evaluation architecture (Milestone E3.15).
 - `Documentation/QUALITY_VALIDATION_ARCHITECTURE.md` — Authoritative Quality Validation architecture (Milestone E3.16).
 - `Documentation/ANNOTATION_AND_LABEL_PLANNING_ARCHITECTURE.md` — Authoritative Annotation & Label Planning architecture (Milestone E3.17).
-- `Documentation/PUBLICATION_AND_EXPORT_ARCHITECTURE.md` — Authoritative Publication & Export architecture (Milestone E3.18).
+- `Documentation/PUBLICATION_ARCHITECTURE.md` — Authoritative Publication architecture (Milestone E3.52).
+- `Documentation/PUBLICATION_AND_EXPORT_ARCHITECTURE.md` — Historical Publication & Export architecture (Milestone E3.18); superseded for Publication role where conflicting.
 - `Documentation/GENERATION_ENGINE_3_IMPLEMENTATION_ROADMAP.md` — Master engineering implementation roadmap (Milestone E3.19); Architecture v1.0 frozen for implementation.
 - `Documentation/DESIGN_PRINCIPLE_FREEHAND_FIRST.md` — Official Freehand First principle; painting must not compensate for generation.
 - `Documentation/PROJECT_RULES.md` — Mandatory project rules elevating both principles.

@@ -100,7 +100,8 @@ Governing documents:
 - `Documentation/GEOMETRY_REFINEMENT_ARCHITECTURE.md`
 - `Documentation/REGION_MODEL_ARCHITECTURE.md`
 - `Documentation/ARTWORK_AUTHORING_ARCHITECTURE.md`
-- `Documentation/PUBLICATION_AND_EXPORT_ARCHITECTURE.md` — later publication projection; not this domain
+- `Documentation/PUBLICATION_ARCHITECTURE.md` — authoritative Publication architecture (E3.52); later domain after `planningReady`
+- `Documentation/PUBLICATION_AND_EXPORT_ARCHITECTURE.md` — historical E3.18; superseded for Publication role where conflicting
 - `Documentation/ARTWORK_QUALITY_MODEL.md` — quality meaning that may inform planning posture without transferring ownership
 - `Documentation/DESIGN_PRINCIPLE_FREEHAND_FIRST.md` — painting must not compensate for failed generation planning
 
@@ -1540,7 +1541,8 @@ If a proposed change violates these rules, redesign the change — do not let pl
 - `Documentation/CANONICAL_ARTWORK_MODEL.md` — Hosts owned Label Plan facet under later implementation enrichment.
 - `Documentation/ARTWORK_GRAPH_ARCHITECTURE.md` — Relational structure on which planning evidence may hang.
 - `Documentation/ARTWORK_QUALITY_MODEL.md` — Quality meaning that may inform planning posture; finished publication assessment is not owned here.
-- `Documentation/PUBLICATION_AND_EXPORT_ARCHITECTURE.md` — Later publication projection; not owned by Annotation & Label Planning under E3.45.
+- `Documentation/PUBLICATION_ARCHITECTURE.md` — Authoritative Publication architecture (E3.52); begins from `planningReady`; not owned by Annotation & Label Planning under E3.45.
+- `Documentation/PUBLICATION_AND_EXPORT_ARCHITECTURE.md` — Historical E3.18; superseded for Publication role where conflicting.
 - `Documentation/EXPORT_FORMAT.md` — Shared package format contract that may include projected guidance data after Publication readiness.
 - `Documentation/DESIGN_PRINCIPLE_FREEHAND_FIRST.md` — Painting must not compensate for failed generation planning or geometry.
 - `Documentation/PAINTING_ENGINE_ARCHITECTURE.md` — Consume-only relationship to published artwork and live guidance behaviour.

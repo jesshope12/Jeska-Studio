@@ -2,8 +2,19 @@
 
 **Milestone:** E3.18  
 **Version:** 1.0.0  
-**Status:** Authoritative Architecture — Publication & Export  
-**Last updated:** 2026-08-01
+**Status:** Historical / Partially Superseded — Publication & Export  
+**Last updated:** 2026-08-01  
+**Supersession:** 2026-08-09
+
+> **E3.52 / `Documentation/PUBLICATION_ARCHITECTURE.md` (v2.0.0) supersedes this document for Publication role definition where position, ownership, readiness, or Export boundaries conflict.**
+>
+> Authoritative Publication rules now include:
+> - admission from Annotation & Label Planning `planningReady` (not Quality Validation Publication Readiness)
+> - Publication distinct from Export
+> - Publication owns finished readiness (`publicationReady`); Assembly alone publishes it
+> - Export remains a downstream technical projection under `Documentation/EXPORT_FORMAT.md`
+>
+> This E3.18 document is retained for historical context and may still inform Export-projection discussion, but it is **non-authoritative for Publication** where it conflicts with E3.52. Do not maintain dual Publication authority.
 
 ---
 
