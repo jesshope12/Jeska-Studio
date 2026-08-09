@@ -67,7 +67,10 @@ nonisolated struct GenerationEngine3CanonicalArtworkModel: Sendable, Hashable, C
     /// Annotation / Label Plan facet (owned by Label Planning).
     var annotation: GenerationEngine3AnnotationFacet { facets.annotation }
 
-    /// Publication Readiness facet (owned by Publication / Export).
+    /// Publication Readiness facet (owned by Publication).
+    ///
+    /// Marks finished publication-readiness presence for downstream Export.
+    /// Not package bytes, not lifecycle `.published`, and not commercial release.
     var publication: GenerationEngine3PublicationFacet { facets.publication }
 
     // MARK: - Lifecycle mutation

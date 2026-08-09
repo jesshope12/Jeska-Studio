@@ -161,7 +161,10 @@ nonisolated struct GenerationEngine3QualityFacet: Sendable, Hashable, Codable {
 
 // MARK: - Publication
 
-/// Publication Readiness facet — eligibility for export as finished Jeska artwork.
+/// Publication Readiness facet — finished publication readiness for downstream Export.
+///
+/// Owned by Publication. Presence here is not package bytes, not lifecycle
+/// `.published`, and not commercial / store publication.
 nonisolated struct GenerationEngine3PublicationFacet: Sendable, Hashable, Codable {
     static let slot: GenerationEngine3FacetSlot = .publicationReadiness
     static let owningDomain: GenerationEngine3Domain = .publication

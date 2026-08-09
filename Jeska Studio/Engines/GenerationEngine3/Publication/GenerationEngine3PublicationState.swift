@@ -30,6 +30,8 @@ nonisolated enum GenerationEngine3PublicationState: String, Sendable, Hashable, 
     ///
     /// Does **not** mean artwork is commercially publishable, store-ready,
     /// exported, rendered, delivered, or sold.
+    /// Does **not** advance Canonical Artwork Model lifecycle to `.published`
+    /// and does **not** mean a `.jeska` package (or other Export artefact) exists.
     case publicationReady
 
     /// Publication voided by intentional upstream re-authorship / re-planning / re-validation until rewritten.

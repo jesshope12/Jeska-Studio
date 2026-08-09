@@ -21,6 +21,8 @@ nonisolated enum GenerationEngine3LifecycleTransitionPolicy {
     /// Architectural stage order. Do not invent or reorder stages.
     ///
     /// Late-stage order: refined → evaluated → validated → labelled → published.
+    /// `.published` is the Export-projection completion marker after labelled
+    /// authorship — not Publication domain `publicationReady`.
     static let orderedStages: [GenerationEngine3LifecycleStage] = [
         .sourced,
         .admitted,
