@@ -605,7 +605,7 @@ final class GenerationEngine3GeometryRefinementDomainValidationTests: XCTestCase
         )
         XCTAssertEqual(
             GenerationEngine3FacetOwnershipPolicy.writers(for: .publicationReadiness),
-            [.qualityValidation, .publication]
+            [.publication]
         )
         XCTAssertEqual(
             GenerationEngine3FacetOwnershipPolicy.writers(for: .artworkPlan),

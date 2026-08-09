@@ -331,7 +331,13 @@ final class GenerationEngine3CanonicalArtworkMutationPolicyTests: XCTestCase {
         )
         XCTAssertEqual(
             GenerationEngine3FacetOwnershipPolicy.writers(for: .publicationReadiness),
-            [.qualityValidation, .publication]
+            [.publication]
+        )
+        XCTAssertFalse(
+            GenerationEngine3FacetOwnershipPolicy.allowsWrite(
+                slot: .publicationReadiness,
+                by: .qualityValidation
+            )
         )
         XCTAssertFalse(
             GenerationEngine3FacetOwnershipPolicy.allowsWrite(

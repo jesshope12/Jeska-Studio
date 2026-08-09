@@ -156,7 +156,7 @@ final class GenerationEngine3CanonicalArtworkModelValidationTests: XCTestCase {
         case .paintabilityFindings: return .paintabilityEvaluation
         case .labelPlan: return .labelPlanning
         case .qualityRecord: return .qualityValidation
-        case .publicationReadiness: return .qualityValidation
+        case .publicationReadiness: return .publication
         }
     }
 
@@ -315,7 +315,7 @@ final class GenerationEngine3CanonicalArtworkModelValidationTests: XCTestCase {
             .paintabilityFindings: [.paintabilityEvaluation],
             .labelPlan: [.labelPlanning],
             .qualityRecord: [.qualityValidation],
-            .publicationReadiness: [.qualityValidation, .publication],
+            .publicationReadiness: [.publication],
         ]
 
         for slot in GenerationEngine3FacetSlot.allCases {
@@ -587,7 +587,7 @@ final class GenerationEngine3CanonicalArtworkModelValidationTests: XCTestCase {
         try model.transitionFacetPresence(.paintabilityFindings, to: .current, by: .paintabilityEvaluation)
         try model.transitionFacetPresence(.labelPlan, to: .current, by: .labelPlanning)
         try model.transitionFacetPresence(.qualityRecord, to: .current, by: .qualityValidation)
-        try model.transitionFacetPresence(.publicationReadiness, to: .current, by: .qualityValidation)
+        try model.transitionFacetPresence(.publicationReadiness, to: .current, by: .publication)
 
         let decoded = try roundTrip(model)
 

@@ -500,7 +500,7 @@ final class GenerationEngine3PaintabilityEvaluationDomainValidationTests: XCTest
         )
         XCTAssertEqual(
             GenerationEngine3FacetOwnershipPolicy.writers(for: .publicationReadiness),
-            [.qualityValidation, .publication]
+            [.publication]
         )
     }
 

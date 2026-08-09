@@ -753,7 +753,7 @@ final class GenerationEngine3AnnotationAndLabelPlanningDomainValidationTests: XC
         )
         XCTAssertEqual(
             GenerationEngine3FacetOwnershipPolicy.writers(for: .publicationReadiness),
-            [.qualityValidation, .publication]
+            [.publication]
         )
     }
 

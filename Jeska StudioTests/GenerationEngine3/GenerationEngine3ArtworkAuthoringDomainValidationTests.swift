@@ -554,7 +554,7 @@ final class GenerationEngine3ArtworkAuthoringDomainValidationTests: XCTestCase {
         )
         XCTAssertEqual(
             GenerationEngine3FacetOwnershipPolicy.writers(for: .publicationReadiness),
-            [.qualityValidation, .publication]
+            [.publication]
         )
     }
 

@@ -142,9 +142,9 @@ final class GenerationEngine3DomainProgressionOrderingTests: XCTestCase {
         )
     }
 
-    // MARK: - Non-goals of R1 (ownership / Export unchanged)
+    // MARK: - CAM readiness facet ownership (E3.59 R2)
 
-    func testReadinessOwnershipWritersUnchangedByProgression() {
+    func testCAMReadinessFacetOwnershipIsDomainAligned() {
         XCTAssertEqual(
             GenerationEngine3FacetOwnershipPolicy.writers(for: .qualityRecord),
             [.qualityValidation]
@@ -155,7 +155,13 @@ final class GenerationEngine3DomainProgressionOrderingTests: XCTestCase {
         )
         XCTAssertEqual(
             GenerationEngine3FacetOwnershipPolicy.writers(for: .publicationReadiness),
-            [.qualityValidation, .publication]
+            [.publication]
+        )
+        XCTAssertFalse(
+            GenerationEngine3FacetOwnershipPolicy.allowsWrite(
+                slot: .publicationReadiness,
+                by: .qualityValidation
+            )
         )
     }
 

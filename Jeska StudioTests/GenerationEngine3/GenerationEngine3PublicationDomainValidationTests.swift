@@ -778,7 +778,13 @@ final class GenerationEngine3PublicationDomainValidationTests: XCTestCase {
         )
         XCTAssertEqual(
             GenerationEngine3FacetOwnershipPolicy.writers(for: .publicationReadiness),
-            [.qualityValidation, .publication]
+            [.publication]
+        )
+        XCTAssertFalse(
+            GenerationEngine3FacetOwnershipPolicy.allowsWrite(
+                slot: .publicationReadiness,
+                by: .qualityValidation
+            )
         )
 
         let forbidden: [GenerationEngine3FacetSlot] = [

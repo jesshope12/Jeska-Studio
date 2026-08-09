@@ -176,7 +176,7 @@ nonisolated enum GenerationEngine3FacetOwnershipPolicy {
         case .qualityRecord:
             return [.qualityValidation]
         case .publicationReadiness:
-            return [.qualityValidation, .publication]
+            return [.publication]
         }
     }
 

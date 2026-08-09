@@ -560,7 +560,7 @@ final class GenerationEngine3QualityValidationDomainValidationTests: XCTestCase 
         XCTAssertEqual(GenerationEngine3PrimaryQualityValidationDecision.owningDomain, .qualityValidation)
         XCTAssertEqual(GenerationEngine3SecondaryQualityValidationDecision.owningDomain, .qualityValidation)
 
-        // Quality Validation may write qualityRecord (and share publicationReadiness writers).
+        // Quality Validation may write qualityRecord only — not finished publication readiness.
         XCTAssertTrue(
             GenerationEngine3FacetOwnershipPolicy.allowsWrite(
                 slot: .qualityRecord,
@@ -582,6 +582,7 @@ final class GenerationEngine3QualityValidationDomainValidationTests: XCTestCase 
             .geometry,
             .paintabilityFindings,
             .labelPlan,
+            .publicationReadiness,
         ]
         for slot in forbidden {
             XCTAssertFalse(
@@ -604,7 +605,7 @@ final class GenerationEngine3QualityValidationDomainValidationTests: XCTestCase 
         )
         XCTAssertEqual(
             GenerationEngine3FacetOwnershipPolicy.writers(for: .publicationReadiness),
-            [.qualityValidation, .publication]
+            [.publication]
         )
     }
 
