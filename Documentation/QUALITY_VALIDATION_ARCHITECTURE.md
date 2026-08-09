@@ -1,9 +1,13 @@
 # Generation Engine 3 – Quality Validation Architecture
 
-**Milestone:** E3.16  
-**Version:** 1.0.0  
+**Milestone:** E3.38  
+**Version:** 2.0.0  
 **Status:** Authoritative Architecture — Quality Validation  
-**Last updated:** 2026-08-01
+**Last updated:** 2026-08-09
+
+This document supersedes the Milestone E3.16 Quality Validation boundaries where they conflict — especially domain position after Paintability Evaluation and before Annotation & Label Planning, input authority limited to an explicit completed-generation boundary, non-mutating overall quality ownership, separation from Publication Readiness, and separation from Paintability Evaluation and Annotation & Label Planning.
+
+Older Architecture v1.0 documents that still place Quality Validation after Label Planning, or treat Quality Validation as the finished-publication authority, are **non-authoritative for Quality Validation role definition** where they conflict with this document. Conflicts are recorded in [Architectural Conflicts](#architectural-conflicts).
 
 ---
 
@@ -12,21 +16,30 @@
 1. [Purpose](#purpose)
 2. [Definition](#definition)
 3. [Why Quality Validation Exists](#why-quality-validation-exists)
-4. [Guiding Principles](#guiding-principles)
-5. [Place in the Generation Pipeline](#place-in-the-generation-pipeline)
+4. [Design Principles](#design-principles)
+5. [Place in the Architecture](#place-in-the-architecture)
 6. [Responsibilities](#responsibilities)
 7. [Non-Responsibilities](#non-responsibilities)
-8. [Validation Philosophy](#validation-philosophy)
-9. [Validation Findings](#validation-findings)
+8. [What Is Being Validated](#what-is-being-validated)
+9. [What Constitutes Quality Validation](#what-constitutes-quality-validation)
 10. [Relationship to Existing Architecture](#relationship-to-existing-architecture)
-11. [Inputs and Outputs](#inputs-and-outputs)
-12. [Lifecycle](#lifecycle)
+11. [Inputs](#inputs)
+12. [Outputs](#outputs)
 13. [Ownership](#ownership)
-14. [Guarantees](#guarantees)
-15. [Extension Philosophy](#extension-philosophy)
-16. [Non-Goals for This Document](#non-goals-for-this-document)
-17. [Architectural Rules](#architectural-rules)
-18. [Related Documents](#related-documents)
+14. [Lifecycle](#lifecycle)
+15. [Provenance and Lineage](#provenance-and-lineage)
+16. [Diagnostics](#diagnostics)
+17. [Failure Model](#failure-model)
+18. [Determinism](#determinism)
+19. [Downstream Boundary](#downstream-boundary)
+20. [Architectural Questions Resolved](#architectural-questions-resolved)
+21. [Implementation Sequence](#implementation-sequence)
+22. [Guarantees](#guarantees)
+23. [Extension Philosophy](#extension-philosophy)
+24. [Architectural Conflicts](#architectural-conflicts)
+25. [Non-Goals for This Document](#non-goals-for-this-document)
+26. [Architectural Rules](#architectural-rules)
+27. [Related Documents](#related-documents)
 
 ---
 
@@ -34,28 +47,33 @@
 
 This document is the authoritative architectural definition of **Quality Validation** for Generation Engine 3.
 
-It defines how the engine determines whether authored artwork is ready for publication.
+It defines how the engine determines whether the completed generated artwork satisfies the overall quality requirements necessary for downstream **Annotation & Label Planning**.
 
-Generation Engine 3 should never publish artwork simply because generation has completed.
+Quality Validation is the **first overall-quality evaluative domain after Paintability Evaluation**.
 
-Artwork must first satisfy the quality expectations established throughout the architecture.
+Everything before this domain admits, observes, interprets, plans, authors, constructs, refines, and evaluates paintability.  
+Everything after this domain plans annotation/labels and later publishes.
 
-Quality Validation is responsible for deciding whether authored artwork is sufficiently complete, coherent, paintable, and faithful to the Artwork Plan to become a published Jeska painting.
+Quality Validation answers:
 
-Quality Validation behaves like the final quality review performed by an experienced editor before approving artwork for release.
+> Does the completed generated artwork satisfy the overall quality requirements necessary to continue to Annotation & Label Planning?
 
-Quality Validation is responsible for making the final architectural publication decision.
+It does **not** answer:
 
-It does not repair artwork.  
-It does not redesign artwork.  
-It does not export artwork.
+- Can refined geometry support paint-by-number interaction? *(Paintability Evaluation)*
+- How should geometry be refined? *(Geometry Refinement)*
+- What paintable regions should first exist? *(Region Construction)*
+- How should annotations and labels be planned? *(Annotation & Label Planning)*
+- May this artwork be published as finished Jeska artwork? *(Publication)*
+- What package bytes should be written? *(Publication / Export)*
 
 This is an architecture specification. It does **not** prescribe:
 
 - Swift types, classes, or protocols
-- Algorithms or validation heuristics
-- Numerical scoring formulas or thresholds
-- Concrete encodings, memory layouts, or persistence schemas
+- Algorithms, heuristics, or scoring formulas
+- Thresholds, weights, or numerical bars
+- Concrete encodings for findings, decisions, or confidence
+- Framework records or strategies
 
 Those belong to later implementation milestones.
 
@@ -63,163 +81,210 @@ Governing documents:
 
 - `Documentation/DESIGN_PRINCIPLE_GENERATION_ENGINE_3.md`
 - `Documentation/GENERATION_ENGINE_3_ARCHITECTURE.md`
-- `Documentation/REGION_MODEL_ARCHITECTURE.md`
-- `Documentation/REGION_CONSTRUCTION_ARCHITECTURE.md`
-- `Documentation/GEOMETRY_REFINEMENT_ARCHITECTURE.md`
-- `Documentation/PAINTABILITY_EVALUATION_ARCHITECTURE.md`
 - `Documentation/CANONICAL_ARTWORK_MODEL.md`
-- `Documentation/ARTWORK_GRAPH_ARCHITECTURE.md`
-- `Documentation/ARTWORK_QUALITY_MODEL.md`
+- `Documentation/REGION_MODEL_ARCHITECTURE.md`
 - `Documentation/ARTWORK_AUTHORING_ARCHITECTURE.md`
+- `Documentation/GEOMETRY_REFINEMENT_ARCHITECTURE.md`
+- `Documentation/PAINTABILITY_EVALUATION_ARCHITECTURE.md` — upstream domain that supplies `validationReady` Paintability Evaluation
+- `Documentation/ARTWORK_QUALITY_MODEL.md` — quality meaning overall validation may judge against
+- `Documentation/ANNOTATION_AND_LABEL_PLANNING_ARCHITECTURE.md` — next domain after this one
+- `Documentation/PUBLICATION_AND_EXPORT_ARCHITECTURE.md` — later publication projection; not this domain
+- `Documentation/DESIGN_PRINCIPLE_FREEHAND_FIRST.md` — painting must not compensate for failed generation quality
 
 ---
 
 ## Definition
 
-**Quality Validation** is the Generation Engine 3 publication-authority subsystem that judges whether the current Canonical Artwork Model meets Jeska’s authorship quality bar and records that judgement as the Quality Record and Publication Readiness decision — without mutating authored artwork and without projecting packages.
+**Quality Validation** is the Generation Engine 3 domain that judges whether the completed generated artwork — after Artwork Authoring, Region Construction, Geometry Refinement, and Paintability Evaluation — is sufficiently coherent, complete, consistent, and suitable to proceed to Annotation & Label Planning — recording Quality Validation Decisions, Quality Validation Confidence, and Quality Validation State as durable evaluative truth for the Generation Run — without mutating upstream artefacts, without redoing Paintability Evaluation, without creating annotation plans, and without deciding finished publication readiness.
 
-It answers:
-
-> Does this authored artwork deserve to be published as finished Jeska paint-by-number artwork?
-
-It does **not** answer:
-
-> How should hostile geometry be repaired?
-> What should the artwork mean artistically?
-> What package bytes should be written?
-> Did every stage merely emit an artefact?
+It behaves like an experienced quality editor examining a completed generated page and deciding whether it is fit to proceed to labelling — without redrawing the page, inventing a new design, placing numbers, or approving final release.
 
 ### Separation of concerns
 
 | Concern | Question | Owner |
 |---------|----------|-------|
-| Paintability evaluation | How paintable is the current authored artwork? | Paintability Evaluation |
-| **Quality validation** | **Is the authored artwork publication-ready under Jeska’s bar?** | **Quality Validation** |
-| Geometry refinement | How is authored geometry improved? | Geometry Refinement |
-| Export / Export Preparation | How is validated authorship projected into the package contract? | Export |
-| Painting | How does the user paint the published package? | Painting Engine |
+| Region construction | What paintable units first realise the plan? | Region Construction |
+| Geometry refinement | How should authored geometry be refined? | Geometry Refinement |
+| Paintability evaluation | Can the resulting refined geometry support paint-by-number interaction? | Paintability Evaluation |
+| **Quality validation** | **Does the completed generated artwork satisfy overall quality requirements to continue?** | **Quality Validation** |
+| Annotation | How should required paint-by-number annotations and labels be planned? | Annotation & Label Planning |
+| Publication | How is validated authorship projected / may finished artwork be published? | Publication & Export |
 
-Quality Validation validates and decides.
+Paintability Evaluation evaluates painter-facing suitability of refined geometry.  
+Quality Validation judges overall completed-generation quality for Annotation readiness.  
+Publication owns finished publication authority later.
 
-It does not repair.  
-It does not redesign.  
-It does not export.
+These responsibilities must never collapse into one domain.
 
 ---
 
 ## Why Quality Validation Exists
 
-Completion is not quality.
+Completed generation is not automatically valid for annotation planning.
 
-Without a dedicated publication authority:
+Without a dedicated overall-quality domain:
 
 | Failure without Quality Validation | Consequence |
 |------------------------------------|-------------|
-| Export publishes because stages finished | Unfit artwork reaches painters |
-| Paintability evidence has no approval owner | Findings remain commentary without gating power |
-| Studio or tooling marks work “done” informally | Premium bar becomes optional |
+| Annotation begins because upstream stages finished | Unfit artwork receives labels and guidance |
+| Paintability evidence has no overall-quality consumer | Painter-facing findings remain isolated from whole-artwork readiness |
+| Geometry / region / authoring inconsistencies are discovered only at packaging | Failures surface too late |
 | Domains silently “fix” while validating | Validation and mutation collapse into one unsafe step |
+| Publication readiness is invented early | Annotation and publication collapse into one unsafe gate |
 | Painting Engine is asked to compensate | Freehand First boundary erodes |
-| Readiness is invented at packaging time | Export becomes reinterpretation |
 
-Quality Validation exists so publication is a **fail-closed, deterministic, explainable decision** grounded in the Artwork Quality Model and the current authored truth — not an automatic side effect of pipeline completion.
+Quality Validation exists so overall completed-generation quality is a **first-class, deterministic, non-mutating evidence surface** grounded in an explicit authoritative input boundary — durable enough for Annotation & Label Planning to know whether planning may begin, honest enough never to pretend repair or publication approval occurred when only overall validation did.
 
 ---
 
-## Guiding Principles
+## Design Principles
 
-Quality Validation should:
+Quality Validation must follow established Generation Engine 3 principles:
 
 | Principle | Meaning |
 |-----------|---------|
-| Remain deterministic | Same current model state and configuration produce the same Quality Record and readiness decision |
-| Validate rather than modify | Record judgement and readiness; never mutate geometry, regions, intent, or plan |
-| Preserve authored artwork | Leave the Canonical Artwork Model’s authored facets intact while judging them |
-| Produce trustworthy publication decisions | Readiness is explainable, auditable, and tied to the Quality Record |
-| Fail safely | Absence of accepted readiness is refusal to publish, not invitation to invent success |
-| Support premium-quality artwork | Judge against Jeska’s authorship bar, not mechanical completeness alone |
-| Remain independent from the Painting Engine | Never rely on runtime compensation or weaken painting rules to force publish |
-| Separate evaluation from approval | Consume Paintability Findings and other evidence; own final whole-artwork approval |
-| Respect plan and intent | Confirm fulfilment of Artwork Plan and fidelity to Artistic Intent under the Quality Model |
-| Keep one publication authority | No parallel “approved anyway” channel for Export or Studio |
+| Single responsibility | Evaluate overall quality of the completed generated artwork for Annotation readiness; do nothing else |
+| Deterministic execution | Identical authoritative inputs, provenance, and configuration produce identical validation outcomes |
+| Immutable upstream ownership | Never mutate Artwork Authoring, Region Construction, Geometry Refinement, or Paintability Evaluation outputs |
+| Explicit ownership | Own only Quality Validation artefacts |
+| Provenance preservation | Preserve upstream provenance and add validation provenance |
+| Lineage preservation | Keep every validation result traceable to originating upstream authorities |
+| Diagnostic transparency | Record validation execution, decisions, confidence, readiness, rejection, and failures |
+| Fail-closed execution | Invalid or incomplete upstream inputs block validation; incomplete validation blocks Annotation |
+| No cross-domain responsibility leakage | Do not refine geometry, redo paintability, annotate, or publish |
+| No premature downstream behaviour | Do not implement Annotation, Publication, or export behaviour |
+
+Additional domain principles:
+
+| Principle | Meaning |
+|-----------|---------|
+| Evaluate rather than modify | Write validation truth; never mutate upstream artefacts |
+| Honesty over optimism | Absence of validation is not proof of quality |
+| Downstream of Paintability Evaluation only | Begin only after Paintability Evaluation reaches `validationReady` |
+| Annotation readiness is not publication readiness | Completing Quality Validation never means the artwork is publishable |
+| Explicit input boundary | Consume only required authoritative inputs; do not reach backwards because earlier representations exist |
 
 ---
 
-## Place in the Generation Pipeline
+## Place in the Architecture
 
-```
+### Generation Engine 3 pipeline
+
+```text
+Infrastructure
+        ↓
+Canonical Artwork Model
+        ↓
 Import
-    ↓
-Scene Understanding / Visual Analysis
-    ↓
+        ↓
+Scene Understanding
+        ↓
+Visual Analysis
+        ↓
 Artistic Interpretation
-    ↓
+        ↓
 Artwork Planning
-    ↓
+        ↓
 Artwork Authoring
-    ├── Region Construction
-    ├── Paintability Evaluation
-    ├── Geometry Refinement
-    ├── Label Planning
-    ├── Quality Validation      ← publication authority
-    └── Export / Export Preparation
+        ↓
+Region Construction
+        ↓
+Geometry Refinement
+        ↓
+Paintability Evaluation
+        ↓
+Quality Validation          ← this domain
+        ↓
+Annotation & Label Planning
+        ↓
+Publication
 ```
+
+Quality Validation sits **immediately after Paintability Evaluation** and **immediately before Annotation & Label Planning**.
 
 ### Architectural role
 
 | Layer | Role relative to Quality Validation |
 |-------|-------------------------------------|
-| Artwork Quality Model | Defines the quality bar and dimensional meaning validation judges against |
-| Contributing evaluators (e.g. Paintability Evaluation) | Supply evidence; do not own final readiness |
-| Quality Validation | Writes Quality Record and Publication Readiness |
-| Export / Export Preparation | Projects only when readiness accepts; does not invent readiness |
-| Artwork Authoring | Coordinates validation within progressive enrichment and controlled loops |
+| Paintability Evaluation | Supplies authoritative Paintability Evaluation in `validationReady` state |
+| Geometry Refinement | Supplies authoritative Refined Geometry consumed only where Quality Validation has an explicit reason |
+| Region Construction | Supplies authoritative Region Model consumed only where Quality Validation has an explicit reason |
+| Artwork Authoring | Supplies authoritative Artwork Representation consumed only where Quality Validation has an explicit reason |
+| Quality Validation | Judges overall completed-generation quality and Annotation readiness |
+| Annotation & Label Planning | Begins only when Quality Validation publishes Annotation-ready authoritative output |
+| Publication | Later projection / finished publication authority — not owned here |
 
 ### Standard ownership chain
 
-Quality Validation is the **Validate** stage of:
+Quality Validation sits in the **Validate** stage family of:
 
-> Observe → Interpret → Plan → Author → **Validate** → Publish
+> Observe → Interpret → Plan → Author → **Validate** → Annotate → Publish
 
-It owns architectural approval for publication. Export owns packaging projection under that approval.
+It is an evaluative domain. It measures completed generation results and records overall quality validation truth. Mutation remains owned by upstream authoring domains. Annotation planning remains owned by Annotation & Label Planning. Finished publication authority remains owned by Publication.
+
+### Relation to earlier pipeline models
+
+Earlier Architecture v1.0 drafts placed Quality Validation after Label Planning and treated it as the publication authority writing Publication Readiness for Export.
+
+Under the completed Paintability Evaluation domain (E3.31–E3.37) and the current Engine 3 pipeline, Quality Validation is a **downstream, non-mutating consumer** of authoritative Paintability Evaluation and related completed-generation authorities, and a **gate for Annotation & Label Planning** — not for finished publication.
+
+This document therefore establishes Quality Validation as:
+
+- overall quality validation of the completed generated artwork
+- Annotation readiness authority for the next domain
+- **not** finished publication authority
+
+Publication remains a later domain. Annotation remains a later domain. Paintability Evaluation remains the paintability authority.
 
 ---
 
 ## Responsibilities
 
-Quality Validation owns **whole-artwork quality judgement and publication readiness**.
+Quality Validation owns **overall quality validation of the completed generated artwork for Annotation readiness**.
 
 ### Core responsibilities
 
-1. **Evaluate readiness for publication**  
-   Decide whether the current Canonical Artwork Model may be published as finished Jeska artwork.
+1. **Validate overall artwork coherence**  
+   Judge whether the completed generated artwork is coherent as a whole for continuation.
 
-2. **Review Paintability Findings**  
-   Consume current painter-facing evidence as a required contributor to whole-artwork judgement.
+2. **Validate structural consistency**  
+   Assess whether authored structure, regions, and refined geometry remain consistent with one another under the admitted input boundary.
 
-3. **Review Artwork Quality evidence**  
-   Judge across the Artwork Quality Model dimensions using available model/graph evidence.
+3. **Validate region completeness**  
+   Assess whether required region representation is complete enough for Annotation planning to begin.
 
-4. **Confirm Artwork Plan fulfilment**  
-   Verify that authored outcomes remain coherent with the binding Artwork Plan posture.
+4. **Validate geometry consistency**  
+   Assess consistency of authoritative Refined Geometry relative to the completed generation result — without repairing geometry.
 
-5. **Confirm Region Model integrity**  
-   Verify that Paintable Regions, relationships, and related meaning remain coherent enough for publication.
+5. **Validate paintability result integrity**  
+   Assess whether authoritative Paintability Evaluation is present, coherent, and valid as upstream evaluative truth — without redoing paintability evaluation or inventing new paintability decisions.
 
-6. **Confirm authoring completion**  
-   Verify that required authored facets for publication judgement are present, current, and coherent — not merely that stages ran.
+6. **Validate colour / palette consistency where represented by admitted authoritative data**  
+   Where colour / palette meaning is carried by admitted authoritative downstream representations, judge consistency as overall quality evidence — without reopening Visual Analysis or Intent.
 
-7. **Produce deterministic Validation Findings**  
-   Record explainable whole-artwork judgement outcomes for the same inputs and configuration.
+7. **Validate artwork completeness and generation integrity**  
+   Confirm that required completed-generation authorities are present, identity-aligned, and coherent enough for Annotation readiness.
 
-8. **Produce the Publication Decision**  
-   Write Publication Readiness (for example accept, refine, or reject/review) as the authoritative export gate.
+8. **Validate internal consistency**  
+   Detect contradictions among admitted authoritative inputs that would make Annotation planning unsafe.
 
-9. **Persist auditable quality meaning**  
-   Keep the Quality Record and readiness rationale in the Canonical Artwork Model for Studio review, regression, and fail-closed Export.
+9. **Produce Quality Validation Decisions**  
+   Emit structured, deterministic validation decisions that explain overall quality judgement.
 
-10. **Support controlled refinement requests**  
-    When readiness is “refine”, leave explicit unresolved concerns visible so owning mutation domains may act under Artwork Authoring bounds — without Quality Validation mutating itself.
+10. **Assemble authoritative Quality Validation**  
+    Consolidate validation decisions into one coherent Quality Validation product for Annotation & Label Planning.
+
+11. **Record Quality Validation Confidence and Quality Validation State**  
+    Make validation certainty and domain readiness explicit without upgrading upstream confidence.
+
+12. **Preserve provenance and lineage**  
+    Keep every validation result traceable through Paintability Evaluation, Geometry Refinement, Region Construction, Artwork Authoring, and Quality Validation execution.
+
+13. **Record diagnostics**  
+    Describe validation execution, invalid inputs, failed requirements, decisions, confidence, readiness, rejection, and successful validation.
+
+14. **Fail closed**  
+    Refuse to publish authoritative completed validation when required upstream inputs are missing, incomplete, invalid, inconsistent, non-authoritative, mismatched across execution passes, or missing required provenance / lineage.
 
 ---
 
@@ -229,137 +294,138 @@ Quality Validation must **never**:
 
 | Prohibited action | Rightful owner |
 |-------------------|----------------|
-| Modify geometry | Geometry Refinement |
-| Reconstruct regions / rewrite topology as repair | Region Construction / Geometry Refinement |
-| Reinterpret artwork / rewrite Artistic Intent | Artistic Interpretation |
-| Perform artistic planning / rewrite the Artwork Plan | Artwork Planning |
-| Create labels | Label Planning |
-| Export artwork / write package bytes | Export |
-| Rewrite Paintability Findings as if evaluation | Paintability Evaluation |
-| Rewrite visual evidence or Source Identity | Observation stack / Import |
-| Weaken Painting Engine rules to force publish | Nobody — fix generation |
-| Mark unfinished drafts as published finished artwork | Nobody — fail closed |
+| Change Refined Geometry | Geometry Refinement |
+| Repair, merge, split, or reshape regions | Geometry Refinement / Region Construction |
+| Alter topology or region identity | Geometry Refinement / Region Construction |
+| Alter artwork colours / palette authorship | Artwork Authoring / Region Construction / Planning owners |
+| Modify Artwork Plan | Artwork Planning |
+| Rewrite Artwork Representation | Artwork Authoring |
+| Rerun or rewrite Paintability Evaluation | Paintability Evaluation |
+| Change Paintability Confidence | Paintability Evaluation |
+| Create new paintability decisions | Paintability Evaluation |
+| Create labels / annotation plans | Annotation & Label Planning |
+| Place numbers or guidance | Annotation & Label Planning |
+| Decide finished publication readiness | Publication |
+| Write package bytes / export artefacts | Publication / Export |
+| Reinterpret Artistic Intent / Findings | Artistic Interpretation |
+| Re-observe imagery / rewrite Visual Evidence | Scene Understanding / Visual Analysis |
+| Upgrade upstream confidence | Nobody — confidence remains owned by its domain |
+| Weaken Painting Engine completion or input rules | Nobody — fix generation |
+| Persist a private “fixed” artwork while reporting validation | Nobody — singular authored truth |
 
-Validation judges. Mutation, labelling, and packaging belong elsewhere.
+If overall quality is insufficient, Quality Validation records that fact.
 
----
+It does not fix the artwork.
 
-## Validation Philosophy
-
-### Validate rather than repair
-
-Quality Validation’s authority is judgement.
-
-If artwork is unfit, the correct act is to deny or condition readiness and leave evidence explicit — not to silently reshape the artwork while pretending only validation occurred.
-
-Repair remains owned by Geometry Refinement (or intentional structural/planning re-entry) under Artwork Authoring.
-
-### Publish only trusted artwork
-
-Publication is a privilege of authorship that meets Jeska’s bar.
-
-Trusted artwork is:
-
-- complete enough in required facets
-- coherent under Region Model / Artwork Graph integrity
-- paintable under current findings and quality judgement
-- faithful to Artistic Intent and Artwork Plan posture
-- explainably approved in the Quality Record
-
-Mechanical stage completion alone is never enough.
-
-### Fail closed rather than publish uncertainty
-
-If readiness is absent, denied, or unresolved:
-
-- Export must not present the result as finished Jeska artwork
-- Drafts, diagnostics, and Studio previews may exist for authors/engineers
-- Those artefacts are not substitutes for accepted Publication Readiness
-
-Uncertainty is refusal, not soft success.
-
-### Preserve authored artwork
-
-Validation is a read-and-record domain against current authored truth.
-
-It must not:
-
-- mutate Geometry or Region Design
-- invent alternate artworks for scoring
-- prefer preview/line-art images over Geometry authority
-- create a private “approved” fork that Export prefers over the model
-
-### Produce deterministic publication decisions
-
-Same current model state and configuration must yield the same:
-
-- Quality Record meaning
-- Publication Readiness decision
-- high-level rationale linkage between them
-
-Non-reviewable “approve because we need a package” behaviour is unlawful.
-
-### Separate evaluation from approval
-
-| Domain | Role |
-|--------|------|
-| Paintability Evaluation | Measures painter-facing risk; writes Paintability Findings |
-| Quality Validation | Approves or withholds publication; writes Quality Record and Publication Readiness |
-
-Evaluation informs approval. Evaluation is not approval. Approval is not repair.
+Any future correction belongs to an explicitly owned upstream or separate domain — not to Quality Validation.
 
 ---
 
-## Validation Findings
+## What Is Being Validated
 
-**Validation Findings** are the structured judgement meaning produced by Quality Validation and stored in the Canonical Artwork Model — primarily as the Quality Record and Publication Readiness decision, with related graph annotations where whole-artwork or subgraph judgement is attached.
+### Object of validation
 
-Exact encodings, score formulas, and thresholds are out of scope. Architecturally, Validation Findings are approval evidence and decision meaning — not mutations and not package bytes.
+The authoritative subject of Quality Validation is:
 
-### Architectural finding concepts
+**the completed generated artwork**
 
-Validation Findings may address concepts such as:
+as represented by the admitted authoritative input boundary after:
 
-| Concept | Meaning |
-|---------|---------|
-| Publication readiness | Whether the artwork is eligible for finished publication |
-| Outstanding issues | Explicit unresolved concerns blocking or conditioning readiness |
-| Integrity confirmation | Region Model / Artwork Graph / facet coherence is sufficient |
-| Quality confirmation | Artwork Quality Model dimensions are judged against Jeska’s bar |
-| Completion confirmation | Required authored facets are present, current, and coherent for publication judgement |
-| Validation outcome | Whole-artwork closure result (for example accept, refine, reject/review) |
+- Artwork Authoring
+- Region Construction
+- Geometry Refinement
+- Paintability Evaluation
 
-These are architectural concerns. They are not an exhaustive metric catalogue and not a scoring system.
+has produced durable authoritative outputs, with Paintability Evaluation in:
 
-### Relationship to model facets
+`validationReady`
 
-| Facet | Validation Findings role |
-|-------|--------------------------|
-| Quality Record | Primary durable whole-artwork judgement across quality dimensions |
-| Publication Readiness | Authoritative publication decision and gate rationale |
-| Graph quality annotations | Optional relational attachment of judgement to Artwork / subgraphs |
-| Blocking relationships | Explicit readiness-negative meaning when publication is denied |
+### Validation subject boundary
 
-### Publication Decision (conceptual outcomes)
+| Included in the subject | Excluded from the subject |
+|-------------------------|---------------------------|
+| Authoritative Paintability Evaluation | Raw imagery / pixels |
+| Authoritative Refined Geometry | Visual Evidence |
+| Authoritative Region Model | Scene observations |
+| Authoritative Artwork Authoring output (Artwork Representation) | Artistic Findings |
+| Generation Configuration | Artistic Intent |
+| Provenance and lineage carried by admitted inputs | Artwork Plan as a parallel re-planning authority |
+| | Label Plan / Annotation Layer (downstream; not yet planned) |
+| | Publication artefacts |
 
-| Outcome | Meaning |
-|---------|---------|
-| Accept | Current authored artwork may proceed to Export as finished Jeska artwork |
-| Refine | Authorship is not yet publication-ready; owning domains may improve under controlled loops |
-| Reject / Review | Authorship fails the bar or is irreducible under current constraints; do not publish as finished |
+Quality Validation evaluates the completed generation result.
 
-Exact naming may vary. Architecturally, absence of accepted readiness is fail-closed.
+It does not reopen observation, interpretation, planning, authoring, construction, refinement, or paintability to invent a different subject of validation.
 
-### What Validation Findings are not
+---
+
+## What Constitutes Quality Validation
+
+### Conceptual definition
+
+**Quality Validation** is the suitability of the completed generated artwork for continuation into Annotation & Label Planning under Jeska’s overall quality expectations for coherence, completeness, consistency, paintability-result integrity, and generation integrity.
+
+Quality Validation is overall completed-generation suitability for annotation planning.
+
+It is not painter-facing paintability measurement.  
+It is not geometric repair.  
+It is not annotation planning.  
+It is not finished publication approval.  
+It is not a claim that the Painting Engine will compensate for hostility.
+
+### Dimensions of validation
+
+Architecture establishes the following validation dimensions. They define **what** may be judged. They do not define **how** judgement is calculated.
+
+| Dimension | Meaning |
+|-----------|---------|
+| Overall artwork coherence | Whether the completed result holds together as one coherent artwork |
+| Structural consistency | Whether admitted structural authorities remain consistent with one another |
+| Region completeness | Whether region representation is complete enough to continue |
+| Geometry consistency | Whether refined geometry is consistent within the completed generation result |
+| Paintability result validity | Whether Paintability Evaluation is authoritative, coherent, and intact as upstream truth |
+| Colour / palette consistency | Consistency only where colour/palette meaning is carried by admitted authoritative data |
+| Artwork completeness | Whether required completed-generation authorities are present and coherent |
+| Internal consistency | Whether admitted authorities contradict each other unsafely |
+| Generation integrity | Whether identity, provenance, lineage, and configuration remain aligned for one run |
+| Downstream readiness | Whether Annotation & Label Planning may begin |
+
+These are architectural concerns.
+
+They are not an exhaustive metric catalogue.  
+They are not scoring formulas.  
+They are not thresholds.  
+They are not heuristics.
+
+### Decision categories owned by this domain
+
+Quality Validation owns validation decisions in categories such as:
+
+| Decision category | Meaning |
+|-------------------|---------|
+| Coherence | Whole-artwork coherence judgements |
+| Structural consistency | Consistency judgements across admitted structural authorities |
+| Completeness | Completeness judgements for required completed-generation authorities |
+| Geometry consistency | Consistency judgements about admitted Refined Geometry |
+| Paintability integrity | Integrity / validity judgements about admitted Paintability Evaluation |
+| Colour / palette consistency | Consistency judgements where colour/palette is represented by admitted data |
+| Generation integrity | Identity / provenance / lineage / configuration integrity judgements |
+| Readiness | Annotation readiness signalling as decision content |
+| Confidence | Quality Validation Confidence markers as decision content |
+
+Later implementation milestones may refine category vocabulary under this ownership. They must not invent algorithms in this architecture document.
+
+### What quality validation is not
 
 | Misconception | Clarification |
 |---------------|---------------|
-| A geometry patch | Findings do not mutate Geometry |
-| Paintability Findings | Those are contributing evidence owned by Paintability Evaluation |
-| Package contents | Export projects after readiness; validation does not package |
-| A vanity score | Judgement covers a set of concerns; it must not hide unfair geometry behind one number |
-| Studio convenience override | Human overrides still require validation through this authority |
-| Painting Engine permission | Runtime systems never grant publication readiness |
+| A geometry patch | Validation does not mutate Geometry |
+| A paintability re-run | Paintability Evaluation remains upstream evaluative truth |
+| A new Artwork Plan | Validation does not re-plan |
+| Annotation planning | Annotation & Label Planning owns guidance planning |
+| Publication Readiness | Publication owns finished publication authority |
+| The whole Paintability Evaluation | Validation may validate paintability-result integrity; it does not own paintability |
+| Upstream confidence upgrade | Quality Validation Confidence is owned here and must not rewrite Construction / Refinement / Paintability confidence |
 
 ---
 
@@ -369,194 +435,230 @@ Exact naming may vary. Architecturally, absence of accepted readiness is fail-cl
 
 | Paintability Evaluation | Quality Validation |
 |-------------------------|--------------------|
-| Owns painter-facing evidence | Owns whole-artwork approval |
-| Writes Paintability Findings | Reads current Paintability Findings |
-| Does not decide readiness | Writes Publication Readiness |
-| May indicate unresolved hostility | May accept, demand refine, or reject/review |
+| Asks: can this refined geometry support paint-by-number interaction? | Asks: does the completed generated artwork satisfy overall quality requirements to continue? |
+| Owns Paintability Evaluation artefacts | Owns Quality Validation artefacts |
+| Publishes `validationReady` | Begins only when Paintability Evaluation is `validationReady` |
+| Contributes painter-facing evaluative truth | May validate integrity/validity of that truth; does not rewrite it |
+| Does not decide Annotation readiness | Owns Annotation readiness signalling for the next domain |
+| Does not decide publication readiness | Also does not decide publication readiness |
 
-Paintability Findings are necessary contributing evidence. They are not sufficient alone as Publication Readiness.
+Quality Validation may consume authoritative Paintability Evaluation.
 
-### Artwork Quality Model
+It must not redo Paintability Evaluation.  
+It must not alter paintability decisions.  
+It must not change Paintability Confidence.  
+It must not repair geometry based on paintability findings.
 
-`Documentation/ARTWORK_QUALITY_MODEL.md` defines what quality means.
+### Geometry Refinement
 
-Quality Validation is the primary final assessor against that model:
+| Geometry Refinement | Quality Validation |
+|---------------------|--------------------|
+| Improves authored geometry | Validates geometry consistency within completed generation |
+| Owns Refined Geometry | Reads Refined Geometry; never owns or mutates it |
+| Publishes `evaluationReady` for Paintability Evaluation | Consumes Refined Geometry only as an admitted Quality Validation input |
 
-- judges dimensions as a set
-- records explainable compromises where lawful
-- does not redefine Freehand First
-- does not collapse judgement into a vanity metric that hides unfair geometry
+Quality Validation must never answer Geometry Refinement’s question.
 
-### Region Model
+### Region Construction / Region Model
 
-Quality Validation confirms Region Model integrity as part of publication judgement:
+Quality Validation may confirm region completeness and structural consistency using the authoritative Region Model.
 
-- Paintable Regions exist as coherent authored units
-- identity, relationships, and publication-relevant meaning are consistent
-- geometry authority aligns with region authorship
-- findings referring to regions are current or explicitly handled as stale/invalid
-
-Validation does not redefine what a region is and does not reconstruct regions.
-
-### Artwork Graph
-
-Quality Validation attaches whole-artwork evaluative closure to the same graph it judges:
-
-- quality annotations on Artwork and relevant subgraphs
-- publication readiness state on the Artwork
-- explicit blocking relationships when readiness is denied
-
-It must not invent a shadow topology or approve a private packaging graph.
+It preserves Region Model lineage through the admitted provenance chain. It does not reconstruct regions or redefine what a Paintable Region is.
 
 ### Artwork Authoring
 
-Quality Validation operates under the Artwork Authoring execution domain and Authoring Contract.
+Quality Validation may confirm artwork completeness and generation integrity using authoritative Artwork Authoring output.
 
-Within controlled loops:
+It does not rewrite Artwork Representation and does not become a second authoring authority.
 
-1. Validation records Quality Record and readiness
-2. “Refine” outcomes request further owned mutation/evaluation
-3. Intent and plan remain binding
-4. Stop conditions exist
-5. Loops never escape into the Painting Engine
-6. Validation itself still does not mutate authored structure
+### Artwork Quality Model
 
-### Export / Export Preparation
+Quality Validation may judge overall completed-generation quality against the meaning established by the Artwork Quality Model — as far as that meaning applies to Annotation readiness under this domain’s ownership.
 
-Export (including any Export Preparation checks) consumes accepted Publication Readiness as the authoritative gate.
+| Artwork Quality Model | Quality Validation |
+|-----------------------|--------------------|
+| Defines what quality means | Supplies structured overall validation against that meaning for Annotation readiness |
+| Owns dimensional trade-off philosophy | Interprets overall suitability without inventing private publication bars |
+| Earlier docs associate final publication assessment with this domain | E3.38 restricts this domain to Annotation readiness; finished publication remains later |
 
-| Quality Validation | Export / Export Preparation |
+### Annotation & Label Planning
+
+| Quality Validation | Annotation & Label Planning |
 |--------------------|-----------------------------|
-| Decides whether finished publication is allowed | Projects validated authorship into `.jeska` |
-| Writes readiness and Quality Record | Must not invent readiness or missing authorship |
-| Fail-closes unfinished work | Fail-closes packaging without accepted readiness |
-| Does not write package bytes | Owns package projection under `EXPORT_FORMAT.md` |
+| Asks: is the generated artwork valid and sufficiently high quality to proceed? | Asks: how should required annotations and labels be planned? |
+| Owns Quality Validation and Annotation readiness signalling | Owns Label Plan / Annotation Layer |
+| Must not create label plans | Begins only from authoritative Quality Validation readiness |
+| Does not place numbers | Plans guidance against current authored truth after readiness |
 
-Validation Findings are the authoritative input that Export Preparation requires before treating authorship as finished publication material.
+Quality Validation must not perform annotation planning.
+
+### Publication & Export
+
+| Quality Validation | Publication & Export |
+|--------------------|----------------------|
+| Establishes Annotation readiness after overall quality validation | Owns finished publication / package projection |
+| Does not decide whether artwork is publishable | Owns publication authority later |
+| Must not write package bytes | Projects only under its own publication contracts |
+
+Quality Validation must never claim that validation completion equals publishability.
 
 ### Canonical Artwork Model
 
-Primary write targets:
+Quality Validation may enrich the Canonical Artwork Model with owned evaluative artefacts under later implementation milestones.
 
-| Facet | Role |
-|-------|------|
-| Quality Record | Whole-artwork quality judgement |
-| Publication Readiness | Authoritative publication decision |
+It must not write Geometry, Region Design, Artistic Intent, Artwork Plan, Label Plan, or Publication Readiness as if those were owned here.
 
----
+### Artwork Graph
 
-## Inputs and Outputs
+Validation evidence may hang on the same authored graph it judges.
 
-### Reads
+Validation must not invent a shadow topology of “what we wish existed,” and must not rewrite region identity or relationships.
 
-| Input | Source | Purpose |
-|-------|--------|---------|
-| Artistic Intent | Artistic Interpretation | Fidelity-to-intent judgement context |
-| Artwork Plan | Artwork Planning | Plan fulfilment and posture context |
-| Palette Design | Planning + Construction realisation | Colour-identity coherence |
-| Region Design | Construction (+ lawful refinement) | Region Model integrity |
-| Current Geometry | Construction / Geometry Refinement | Geometry / boundary quality judgement |
-| Paintability Findings | Paintability Evaluation | Painter-facing contributing evidence |
-| Label Plan | Label Planning | Number placement quality / guidance coherence |
-| Artwork Graph | Shared authored truth | Relational integrity and localised judgement |
-| Artwork Quality Model | Quality architecture | Dimensional bar and trade-off meaning |
-| Authoring configuration | Run configuration | Deterministic validation posture |
+### Painting Engine
 
-### Validates
+Quality Validation remains completely independent from the Painting Engine.
 
-| Target | Meaning |
-|--------|---------|
-| Authoring completion | Completeness |
-| Model / graph integrity | Coherence |
-| Plan and intent fulfilment | Faithfulness |
-| Painter-facing quality | Paintability and related fairness/readability concerns |
-| Whole-artwork Jeska bar | Multi-dimension quality closure |
-| Publication eligibility | Whether Export may publish finished artwork |
-
-### Evidence it consumes
-
-| Evidence | Role |
-|----------|------|
-| Paintability Findings | Contributing painter-facing risk evidence |
-| Current authored facets | Structure/geometry/labels/plan/intent under judgement |
-| Graph relationships and annotations | Integrity and locality context |
-| Prior diagnostic history (if any) | Audit only; never a second export truth |
-
-### Decision it produces
-
-| Output | Meaning |
-|--------|---------|
-| Quality Record | Deterministic whole-artwork Validation Findings / judgement |
-| Publication Readiness | Accept / refine / reject-review (or equivalent fail-closed decision) |
-| Gate rationale | Explainable linkage from judgement to readiness |
-| Graph quality / blocking annotations | Relational expression of closure where useful |
-
-### Deliberately does not modify
-
-| Forbidden write target | Reason |
-|------------------------|--------|
-| Geometry | Owned by Construction initially; Refinement thereafter |
-| Region Design / topology | Owned by Construction; lawful updates by Refinement |
-| Artistic Intent | Owned by Artistic Interpretation |
-| Artwork Plan | Owned by Artwork Planning |
-| Visual Evidence / Source Identity | Owned by observation / Import |
-| Paintability Findings (as author) | Owned by Paintability Evaluation |
-| Label Plan | Owned by Label Planning |
-| Package bytes / export artefacts | Owned by Export |
-| Painting Engine runtime behaviour | Outside generation |
-| Consumer save / progress data | Jeska application |
+Validation never relies on runtime compensation, clipping, snapping, auto-fill, or weakened completion rules to rescue hostile authorship.
 
 ---
 
-## Lifecycle
+## Inputs
 
-Quality Validation occupies the **Validated** movement in Artwork Authoring and is the gate before publication.
+### Authoritative input boundary
 
-```
-Planned
-    ↓
-Constructed
-    ↓
-Evaluated                 ← Paintability Evaluation
-    ↓
-Refined                   ← Geometry Refinement
-    ↓
-Labelled                  ← Label Planning
-    ↓
-Validated                 ← Quality Validation (Quality Record + Publication Decision)
-    ↓
-Publication-prepared / Published  ← Export only if readiness accepts
-```
+Quality Validation defines its **own** authoritative input boundary.
 
-### How Validation Findings become authoritative for Export Preparation
+It does not automatically consume every previous-domain representation merely because it exists.
 
-1. Authoring subsystems enrich the Canonical Artwork Model to a publication-candidate state.
-2. Quality Validation consumes current evidence (including Paintability Findings) and writes the Quality Record.
-3. Quality Validation writes Publication Readiness as the authoritative publication decision.
-4. Export / Export Preparation reads accepted readiness as a hard precondition for finished publication.
-5. If readiness is absent, refine, or reject/review, Export must not publish finished artwork.
-6. Any later structural/geometry change invalidates dependent validation currency until Quality Validation re-runs against the new current state.
+Only upstream representations with an explicit Quality Validation ownership reason are admitted.
 
-### Controlled refinement after validation
+### Accepted inputs
 
-When the decision is refine:
+| Input | Architectural reason |
+|-------|----------------------|
+| Paintability Evaluation | Required upstream evaluative authority; overall quality includes paintability-result integrity/validity; must be `validationReady` |
+| Refined Geometry | Required for geometry consistency and structural consistency of the completed generation result |
+| Region Model | Required for region completeness and structural consistency |
+| Artwork Authoring output (Artwork Representation) | Required for artwork completeness and generation integrity of the authored result |
+| Generation Configuration | Required deterministic validation posture — difficulty, collection, style, size class, and related configuration identity |
+| Provenance | Required admission evidence and unbroken upstream chain |
+| Lineage | Required identity agreement and additive traceability |
 
-1. Outstanding issues remain explicit in Validation Findings / readiness rationale
-2. Owning mutation domains may act under Artwork Authoring
-3. Paintability Evaluation refreshes evidence as needed
-4. Quality Validation re-judges current authorship
-5. Loops remain bounded and deterministic
-6. The Painting Engine remains outside the loop
+### Admission boundary
 
-### Lifecycle completeness
+Quality Validation must fail closed unless all of the following are true:
 
-The Validated stage is complete only when:
+| Admission requirement | Meaning |
+|-----------------------|---------|
+| Paintability Evaluation is `validationReady` | Upstream paintability domain has published authoritative evaluation ready for Quality Validation |
+| Required upstream identities agree | Artwork / run / region / geometry / evaluation identities refer to the same generation pass |
+| Provenance is present | Required provenance chain is present and intact |
+| Lineage is present | Required lineage chain is present and intact |
+| Generation Configuration is valid | Configuration identity/posture required for deterministic validation is valid |
+| Required artwork / geometry / region representations are authoritative | Artwork Representation, Region Model, and Refined Geometry are present as authoritative completed-generation truth |
+| No mismatched execution passes | Admitted inputs must not mix artefacts from conflicting runs or invalidated upstream states |
 
-- Quality Record is present for the current authored state
-- Publication Readiness decision is present and unambiguous
-- Dependent evidence used for judgement was current (or explicitly handled)
+If any admission requirement fails, Quality Validation must not produce an authoritative completed result.
 
-Skipping Quality Validation is not an optimisation strategy.
+### Forbidden inputs
+
+Quality Validation must **not** directly consume:
+
+| Forbidden input | Reason |
+|-----------------|--------|
+| Raw source imagery / pixel data | Observation is complete; re-pixel analysis would recreate upstream domains |
+| Scene observations | Observations are pre-evidence Scene Understanding records |
+| Visual Evidence | Evidence grounded Intent; Intent grounded Plan; Plan grounded Representation; Construction, Refinement, and Paintability already realised those domains |
+| Artistic Findings | Findings belong to Interpretation; they are not a parallel overall-quality authority |
+| Artistic Intent | Intent remains upstream interpretive truth; Quality Validation judges completed generation, not reinterpretation |
+| Artwork Plan | Plan remains upstream executable blueprint; Quality Validation does not re-plan or reopen planning as a substitute for completed-generation authorities |
+| Label Plan / Annotation Layer | Annotation is downstream; Quality Validation must not wait for or invent labels |
+| Publication artefacts / package bytes | Publication is later; Quality Validation must not consume packaging outputs |
+| Paintability data invented outside Paintability Evaluation | Paintability Evaluation owns painter-facing evaluation artefacts |
+| Quality validation data invented outside this domain | This domain owns overall quality validation artefacts |
+
+Quality Validation must not proceed when required inputs are absent, incomplete, inconsistent, non-authoritative, identity-mismatched, or not admitted by the boundary above.
+
+---
+
+## Outputs
+
+Quality Validation produces architectural concepts — not algorithms, scores, or implementation types.
+
+### Primary outputs
+
+#### Quality Validation
+
+The durable authoritative overall-quality validation product for the Generation Run.
+
+Quality Validation Decisions populate and explain the Quality Validation. There is one Quality Validation authority for the run. Decisions do not exist as a competing side channel beside the Quality Validation.
+
+The Quality Validation is overall evaluative truth about the completed generated artwork. It is not Refined Geometry, not Paintability Evaluation, not Label Plan, and not Publication Readiness.
+
+#### Quality Validation Decisions
+
+Structured validation outcomes that make overall quality judgement explicit, auditable, and reusable.
+
+Decisions explain how the completed generated artwork was judged for Annotation readiness — without absorbing Paintability Evaluation, Annotation, or Publication.
+
+#### Quality Validation Confidence
+
+Validation confidence in the Quality Validation given available admitted authoritative inputs and configuration.
+
+Quality Validation Confidence is owned exclusively by Quality Validation.
+
+It must remain separate from:
+
+- Region Construction Confidence
+- Geometry Refinement Confidence
+- Paintability Evaluation Confidence
+
+Quality Validation must never upgrade upstream confidence.
+
+Confidence relates conceptually to validation truth as a trust and sufficiency signal for the next domain. It does not invent numerical thresholds in this architecture. Absence of sufficient confidence is not permission to publish a partial authoritative result.
+
+#### Quality Validation State
+
+Explicit evaluative state for the run — whether Quality Validation is incomplete, coherent, validation-ready, or invalidated.
+
+Quality Validation State makes progression reviewable. It is not Geometry ownership, not Paintability Evaluation, not Annotation planning, and not Publication Readiness.
+
+#### Quality Validation Diagnostics
+
+Diagnostics describing validation execution, invalid inputs, failed requirements, decisions, confidence, readiness, rejection, successful validation, and failures.
+
+Diagnostics never become a hidden input to later decisions.
+
+### Downstream readiness expression
+
+The authoritative Quality Validation output must be capable of expressing whether the artwork is ready for:
+
+**Annotation & Label Planning**
+
+It must **not** express finished publication readiness as an owned product of this domain.
+
+### What these outputs are not
+
+| Outputs are not… | Because… |
+|------------------|----------|
+| Refined Geometry | Geometry Refinement remains upstream geometric truth |
+| Region Construction Decisions | Construction remains upstream structural authorship |
+| Paintability Evaluation rewritten | Validation may judge paintability-result integrity; it does not own paintability |
+| Label Plan / Annotation Layer | Annotation & Label Planning remain later |
+| Publication Readiness | Publication owns finished publication authority |
+| Permission to mutate upstream artefacts | Validation never repairs |
+| Permission to skip Annotation | Validation readiness is for Annotation; it does not replace Annotation |
+| Proof that artwork is publishable | Completing Quality Validation is not publishability |
+
+### Output destination
+
+| Output | Destination | Purpose |
+|--------|-------------|---------|
+| Quality Validation Decisions | Quality Validation | Structured overall quality judgement |
+| Quality Validation | Canonical Artwork Model / owned evaluative facet | Durable validation truth for the run |
+| Quality Validation State | Within Quality Validation | Explicit readiness and progression signalling |
+| Quality Validation Confidence | Within Quality Validation | Trust and sufficiency signalling for Annotation |
+| Quality Validation Diagnostics | Generation Run diagnostics | Transparent validation audit trail |
 
 ---
 
@@ -564,38 +666,449 @@ Skipping Quality Validation is not an optimisation strategy.
 
 ### What Quality Validation owns
 
-- The Quality Record facet
-- The Publication Readiness decision (architectural publication authority)
-- Whole-artwork Validation Findings and related graph closure annotations
-- Deterministic publication decisions for the same current model state and configuration
-- Fail-closed gating meaning that Export must honour
-- The separation between contributing evaluation evidence and final approval
+- Quality Validation as authoritative overall evaluative truth
+- Quality Validation Decisions
+- Quality Validation Confidence
+- Quality Validation State
+- Quality Validation Diagnostics concerning this domain
+- Quality Validation provenance / lineage extensions
+- Deterministic validation behaviour for the same admitted inputs, provenance, and configuration
+- Local coherence validation of its validation outputs
+- The guarantee that validation does not mutate upstream artefacts
+- Annotation readiness signalling for the next domain
 
 ### What it contributes
 
-- An authoritative answer to whether authored artwork may be published
-- Auditable quality judgement for Studio review and regression
-- Protection against publishing merely because generation completed
-- Clear refine/reject outcomes that keep controlled loops honest
-- Premium-quality assurance before painters ever see the package
-
-### What it guarantees
-
-See [Guarantees](#guarantees).
+- Trustworthy evidence of whether the completed generated artwork may proceed to Annotation & Label Planning
+- Overall quality closure after Paintability Evaluation
+- Studio-inspectable explanation of validation success or rejection
+- Protection against beginning annotation on incomplete, inconsistent, or non-authoritative generation results
+- A stable downstream contract that does not force Annotation to inspect Paintability Evaluation or Geometry Refinement internals
 
 ### What it deliberately does not own
 
 | Concern | Owner |
 |---------|-------|
-| Artwork Quality Model definition | `ARTWORK_QUALITY_MODEL.md` |
-| Paintability Findings contents | Paintability Evaluation |
-| Region creation | Region Construction |
-| Geometry mutation | Geometry Refinement |
-| Artwork Plan / Artistic Intent | Artwork Planning / Artistic Interpretation |
-| Label placement | Label Planning |
-| Package format / projection | Export / `EXPORT_FORMAT.md` |
+| Source admission | Import |
+| Observations / Visual Evidence | Scene Understanding / Visual Analysis |
+| Artistic Findings / Artistic Intent | Artistic Interpretation |
+| Artwork Plan | Artwork Planning |
+| Artwork Representation | Artwork Authoring |
+| Region Model creation | Region Construction |
+| Refined Geometry / Geometry mutation | Geometry Refinement |
+| Paintability Evaluation | Paintability Evaluation |
+| Label placement / Annotation Layer | Annotation & Label Planning |
+| Publication Readiness / package projection | Publication & Export |
 | Painting behaviour | Painting Engine / Jeska app |
-| Artwork Authoring execution philosophy | Artwork Authoring |
+| Artwork Quality Model definition | `ARTWORK_QUALITY_MODEL.md` |
+
+---
+
+## Lifecycle
+
+### Domain readiness contract from Paintability Evaluation
+
+Quality Validation begins only after Paintability Evaluation has successfully reached:
+
+```text
+validationReady
+```
+
+That state means:
+
+> Paintability Evaluation has completed and its output is ready for Quality Validation.
+
+It does **not** mean overall artwork quality is validated, annotation may begin, or artwork is publishable.
+
+### Architectural lifecycle
+
+```text
+Paintability Evaluation → validationReady
+        ↓
+Quality Validation admitted / eligible
+        ↓
+Quality Validation executed
+        ↓
+Quality Validation assembled
+        ↓
+validationReady
+        ↓
+Annotation & Label Planning
+```
+
+### Quality Validation State (conceptual)
+
+Architecture requires Quality Validation State to distinguish at least:
+
+| State concept | Meaning |
+|---------------|---------|
+| Incomplete | Validation has not produced a coherent authoritative result |
+| Coherent | Validation exists but is not yet signalling Annotation readiness |
+| Validation-ready | Authoritative Quality Validation is ready for Annotation & Label Planning consumption |
+| Invalidated | Prior validation voided by intentional upstream re-authoring / re-refinement / re-evaluation until rewritten |
+
+Exact implementation vocabulary belongs to later Representation Framework milestones. Architecture requires these meanings; it does not freeze Swift enums in this document.
+
+### Critical distinction
+
+| Statement | Meaning |
+|-----------|---------|
+| Quality Validation has completed (`validationReady`) | Overall quality validation is authoritative and Annotation & Label Planning may begin |
+| The artwork is publishable | **Not** established by this domain |
+
+These are not the same thing.
+
+Quality Validation State must never be interpreted as finished Publication Readiness.
+
+### Lifecycle ownership
+
+| Transition | Owner |
+|------------|-------|
+| Paintability Evaluation → `validationReady` | Paintability Evaluation Assembly only |
+| Quality Validation → validation-ready | Quality Validation Assembly only |
+| Validation-ready → annotation planning | Annotation & Label Planning begins from this contract |
+| Finished publication readiness | Publication — not Quality Validation |
+
+Strategy, Primary, and Secondary Quality Validation subsystems must not publish authoritative validation-ready state.
+
+Assembly owns authoritative consolidation and readiness transition after successful validation.
+
+### Persistence
+
+Quality Validation persists as durable evaluative truth for the remainder of the run until invalidated by intentional upstream re-authorship / re-refinement / re-evaluation.
+
+```text
+Completed generation authorities
+    + Paintability Evaluation (durable evaluative truth)
+    + Quality Validation (durable overall validation truth)
+        → Annotation & Label Planning
+            → Publication (later)
+```
+
+Later domains build upon Quality Validation. They do not erase it for local convenience.
+
+### Invalidation from upstream
+
+If Paintability Evaluation, Geometry Refinement, Region Construction, or Artwork Authoring is intentionally re-run such that admitted authorities change, prior Quality Validation becomes invalidated until Quality Validation runs again against the new admitted authoritative inputs.
+
+---
+
+## Provenance and Lineage
+
+### Provenance chain
+
+Quality Validation must preserve the complete upstream provenance chain and extend it with validation provenance:
+
+```text
+Region Construction Provenance
+        ↓
+Geometry Refinement Provenance
+        ↓
+Paintability Evaluation Provenance
+        ↓
+Quality Validation Provenance
+```
+
+Where Artwork Authoring / other admitted authoritative inputs participate, their provenance must also remain traceable.
+
+No provenance may disappear.  
+No upstream provenance may be rewritten.
+
+Quality Validation adds its own validation provenance only.
+
+### Lineage chain
+
+Every authoritative Quality Validation result must remain traceable through:
+
+```text
+Imported Artwork
+        ↓
+Canonical Artwork
+        ↓
+Artwork Authoring
+        ↓
+Region Construction
+        ↓
+Geometry Refinement
+        ↓
+Paintability Evaluation
+        ↓
+Quality Validation
+```
+
+Every final Quality Validation result must be traceable to:
+
+- the authoritative Paintability Evaluation
+- the authoritative Refined Geometry
+- the relevant Region Model
+- the relevant Artwork Authoring input
+- the Quality Validation execution
+
+Lineage is additive. It is never rewritten. No upstream lineage may disappear.
+
+---
+
+## Diagnostics
+
+Quality Validation owns diagnostics concerning its own validation.
+
+Diagnostics should describe:
+
+- validation execution
+- invalid inputs
+- failed requirements
+- validation decisions
+- confidence
+- readiness
+- rejection
+- successful validation
+- failures
+
+Diagnostics must never become a hidden input to later decisions.
+
+Diagnostics must never influence validation execution as a silent secondary channel.
+
+---
+
+## Failure Model
+
+Quality Validation is fail-closed.
+
+### Invalid admission boundary
+
+If required upstream inputs are missing, incomplete, invalid, inconsistent, non-authoritative, from mismatched execution passes, missing required provenance, or missing required lineage:
+
+```text
+Invalid / incomplete admission boundary
+        ↓
+Quality Validation blocked
+```
+
+Consequences:
+
+- validation must not proceed to authoritative completion
+- no partial authoritative Quality Validation may be published
+- no authoritative Decision Collection may be published
+- no authoritative Quality Validation Confidence may be published
+- Quality Validation State remains unchanged / non-validation-ready
+- diagnostics are recorded
+- Annotation & Label Planning remains blocked
+
+### Failed quality requirements
+
+If admission succeeds but overall quality validation rejects the completed generated artwork:
+
+```text
+Quality Validation executed
+        ↓
+Requirements failed / rejection recorded
+        ↓
+No Annotation-ready authoritative completion
+        ↓
+Annotation & Label Planning blocked
+```
+
+Rejection is recorded as validation truth. Upstream artefacts are not repaired.
+
+### Incomplete Quality Validation
+
+```text
+Incomplete Quality Validation
+        ↓
+Annotation & Label Planning blocked
+```
+
+No downstream domain may consume incomplete authoritative Quality Validation results.
+
+### Working collection / commit discipline
+
+Architecture requires transactional behaviour:
+
+```text
+Working Collection
+        ↓
+Validation
+        ↓
+Commit
+```
+
+Failure must leave durable authoritative state unchanged.
+
+No partial authoritative output may be published.
+
+---
+
+## Determinism
+
+Quality Validation must be deterministic.
+
+Identical:
+
+- Paintability Evaluation (`validationReady`)
+- Refined Geometry
+- Region Model
+- Artwork Authoring output
+- provenance / lineage
+- Generation Configuration
+
+must result in identical:
+
+- validation decisions
+- decision ordering
+- assembled Quality Validation
+- Quality Validation Confidence
+- Quality Validation State
+- diagnostics where deterministic
+
+Non-reviewable exploratory judgement is unlawful as authority.
+
+This document defines the architectural requirement only. Deterministic algorithms belong to later milestones.
+
+---
+
+## Downstream Boundary
+
+Quality Validation feeds:
+
+**Annotation & Label Planning**
+
+It must expose only its authoritative outputs.
+
+Annotation & Label Planning must not need to inspect Paintability Evaluation or Geometry Refinement internals in order to know whether annotation planning may begin.
+
+### Publication contract to the next domain
+
+```text
+Paintability Evaluation
+        ↓
+Authoritative Paintability Evaluation (validationReady)
+        ↓
+Quality Validation
+        ↓
+Authoritative Quality Validation (validationReady)
+        ↓
+Annotation & Label Planning
+```
+
+### Authoritative surface for Annotation & Label Planning
+
+| Exposed | Meaning |
+|---------|---------|
+| Quality Validation | Authoritative overall quality validation product |
+| Quality Validation Decisions | Structured validation explanation |
+| Quality Validation Confidence | Validation certainty owned by this domain |
+| Quality Validation State | Explicit Annotation readiness signalling |
+| Provenance / lineage | Traceability through admitted upstream authorities |
+| Diagnostics | Transparent validation audit trail |
+
+### Not exposed as Quality Validation ownership
+
+| Not exposed as this domain’s product | Reason |
+|--------------------------------------|--------|
+| Raw Paintability Evaluation internals as substitute for overall validation | Annotation consumes Quality Validation readiness, not paintability machinery |
+| Geometry mutation instructions | Validation does not repair |
+| Label Plan / number placements | Annotation owns guidance planning |
+| Publication Readiness | Publication owns finished publication authority |
+
+This is the publication contract **to the next domain only**.
+
+It is **not** artwork publication.
+
+### Separation from Annotation
+
+Quality Validation asks:
+
+> Is the generated artwork valid and sufficiently high quality to proceed?
+
+Annotation & Label Planning asks:
+
+> How should the required paint-by-number annotations and labels be planned?
+
+Do not merge them.
+
+Quality Validation must not create label plans.
+
+### Separation from Publication
+
+Quality Validation does **not** determine final publication readiness.
+
+A later Publication domain owns publication.
+
+Quality Validation only establishes whether the generated artwork is sufficiently validated to proceed to Annotation & Label Planning.
+
+### Separation from Paintability Evaluation
+
+Paintability Evaluation remains authoritative for paintability.
+
+Quality Validation may validate the integrity and validity of the Paintability Evaluation result.
+
+It must not:
+
+- rerun paintability evaluation
+- alter paintability decisions
+- change paintability confidence
+- repair geometry based on paintability findings
+
+---
+
+## Architectural Questions Resolved
+
+| # | Question | Authoritative answer |
+|---|----------|----------------------|
+| 1 | What exactly is Quality Validation validating? | Overall quality of the completed generated artwork after Authoring, Region Construction, Geometry Refinement, and Paintability Evaluation — for Annotation readiness |
+| 2 | What are its authoritative inputs? | Paintability Evaluation (`validationReady`), Refined Geometry, Region Model, Artwork Authoring output, Generation Configuration, provenance, lineage |
+| 3 | Which upstream representations are necessary? | Only those listed in the accepted input boundary, each for an explicit Quality Validation reason |
+| 4 | Which upstream representations are explicitly forbidden? | Raw imagery/pixels, Scene observations, Visual Evidence, Artistic Findings, Artistic Intent, Artwork Plan as parallel authority, Label Plan/Annotation Layer, publication artefacts, foreign paintability/quality inventions |
+| 5 | What does Quality Validation own? | Quality Validation, Decisions, Confidence, State, Diagnostics, validation provenance/lineage, Annotation readiness signalling |
+| 6 | What does it not own? | Refined Geometry, Region Construction, Paintability Evaluation, Artwork Planning/Authoring, Annotation, Publication Readiness/export |
+| 7 | What constitutes validation completeness? | Authoritative Quality Validation assembled from deterministic decisions with coherent confidence, state, provenance, lineage, and diagnostics for the admitted inputs |
+| 8 | What constitutes validation readiness? | Quality Validation State `validationReady`: authoritative overall validation is ready for Annotation & Label Planning — not publishability |
+| 9 | What confidence does Quality Validation own? | Quality Validation Confidence only; never upgrades Construction, Refinement, or Paintability confidence |
+| 10 | How is provenance preserved? | Upstream provenance chain is preserved intact; Quality Validation adds its own provenance and never rewrites upstream provenance |
+| 11 | How is lineage preserved? | Lineage is additive through Authoring → Construction → Refinement → Paintability → Quality Validation; no upstream lineage may disappear |
+| 12 | What happens when validation fails? | Fail closed: record diagnostics/rejection; publish no partial authoritative result; leave Annotation blocked; do not repair upstream artefacts |
+| 13 | What is the downstream contract? | Authoritative Quality Validation (`validationReady`) sufficient for Annotation & Label Planning to know whether annotation planning may begin |
+| 14 | What is the boundary with Annotation? | Quality Validation decides whether to proceed; Annotation decides how to plan labels/guidance |
+| 15 | What is the boundary with Publication? | Quality Validation never decides finished publication readiness; Publication owns publication later |
+| 16 | What is the boundary with Paintability Evaluation? | Paintability owns painter-facing evaluation; Quality Validation may validate that result’s integrity/validity but must not redo, alter, or repair from it |
+
+---
+
+## Implementation Sequence
+
+Quality Validation follows the established Generation Engine 3 domain sequence:
+
+```text
+Architecture
+        ↓
+Representation Framework
+        ↓
+Strategy
+        ↓
+Primary subsystem
+        ↓
+Secondary subsystem
+        ↓
+Assembly
+        ↓
+Domain Validation
+```
+
+Nothing is skipped.  
+Nothing is combined.  
+Nothing is reordered.
+
+| Milestone | Responsibility |
+|-----------|----------------|
+| **E3.38 Architecture** (this document) | Define purpose, ownership, inputs, outputs, lifecycle, boundaries |
+| **E3.39 Representation Framework** | Define durable Quality Validation records, decisions, confidence, and state |
+| **E3.40 Strategy** | Decide how validation should be sequenced / prioritised under admitted lineage |
+| **E3.41 Primary Quality Validation** | Perform primary quality validation commitments |
+| **E3.42 Secondary Quality Validation** | Perform complementary validation around primary commitments |
+| **E3.43 Quality Validation Assembly** | Consolidate authoritative Quality Validation and advance domain readiness |
+| **E3.44 Quality Validation Domain Validation** | Prove the complete domain against this architecture |
+
+This document is Architecture only. Later milestones must not begin until this architecture is accepted.
 
 ---
 
@@ -603,61 +1116,95 @@ See [Guarantees](#guarantees).
 
 Quality Validation guarantees:
 
-1. **Publication authority** — Finished publication requires accepted Publication Readiness from this subsystem.
-2. **Non-mutation** — Validation records judgement; it does not modify authored geometry, regions, intent, or plan.
-3. **Fail-closed readiness** — Absence of accepted readiness is refusal to publish finished artwork.
-4. **Multi-dimension judgement** — Quality Record evaluates a set of concerns; it does not hide unfair geometry behind one vanity metric.
-5. **Evidence-informed approval** — Current Paintability Findings and other required model evidence inform the decision.
-6. **Determinism** — Same current model state and configuration produce the same Validation Findings and readiness decision.
-7. **Explainability** — Decisions remain auditable through Quality Record / readiness rationale in the model.
-8. **Plan and intent respect** — Validation confirms fulfilment/fidelity rather than inventing a new blueprint or interpretation.
-9. **Integrity confirmation** — Publication acceptance implies required publication-relevant authorship is present and coherent.
-10. **Loop honesty** — Refine/reject outcomes leave unresolved concerns explicit for owned follow-up.
-11. **Painting Engine independence** — Validation never depends on runtime compensation.
-12. **Extensible stability** — Richer validation may be added without changing this publication-authority role.
+1. **Non-mutation** — Validation records judgement; it does not modify geometry, topology, region identity, colours, plan, authoring, or paintability results.
+2. **Downstream-only consumption of Paintability Evaluation** — Validation begins only from authoritative Paintability Evaluation in `validationReady` state, plus the admitted completed-generation boundary.
+3. **Explicit input boundary** — Only architecturally required authoritative inputs are consumed; forbidden upstream representations are not admitted.
+4. **Structured validation** — Overall quality evidence is structured and explainable, not only an opaque pass/fail bit.
+5. **Determinism** — Same admitted inputs, provenance, and configuration produce the same validation outcomes.
+6. **Confidence ownership** — Quality Validation Confidence remains owned here and never upgrades upstream confidence.
+7. **Provenance and lineage preservation** — Upstream provenance/lineage is preserved and extended, never rewritten.
+8. **Fail-closed honesty** — Invalid admission blocks validation; incomplete or rejected validation blocks Annotation.
+9. **Annotation support** — Authoritative Quality Validation is consumable by Annotation & Label Planning without Paintability/Geometry internals.
+10. **No publication pretence** — Completing Quality Validation is not Publication Readiness and does not invent publishability.
+11. **No annotation pretence** — Quality Validation does not create label plans or place numbers.
+12. **No paintability absorption** — Quality Validation does not rerun or rewrite Paintability Evaluation.
+13. **Painting Engine independence** — Validation never weakens or depends on Painting Engine compensation.
+14. **Extensible stability** — New validation decision classes may be added without changing this evaluative role.
 
 ---
 
 ## Extension Philosophy
 
-Future validation capabilities will evolve.
+Future overall-quality assessments will evolve.
 
-The subsystem should allow richer validation while preserving its architectural role as the publication authority.
+The subsystem should support additional validation capabilities without changing its architectural role.
 
 ### Stable role under evolution
 
-No matter how validation methods change, Quality Validation remains:
+No matter how assessment methods change, Quality Validation remains:
 
-> the non-mutating publication authority that judges current authored artwork against the Artwork Quality Model and records the Quality Record and Publication Readiness decision Export must obey.
+> the non-mutating domain that produces deterministic overall quality validation of the completed generated artwork and Annotation readiness signalling for Annotation & Label Planning.
 
 ### Lawful extension patterns
 
 | Extension | How it should land |
 |-----------|--------------------|
-| New quality dimensions | Extend Quality Record under Artwork Quality Model; still owned here for final assessment |
-| Richer outstanding-issue taxonomies | Deepen Validation Findings without mutating artwork |
-| Collection/difficulty-conditioned bars | Via plan/configuration posture; same readiness ownership |
-| Studio explanation surfaces | Inspect Quality Record / readiness; do not bypass the gate |
-| Regression suites against Quality Records | Consume persisted judgement; do not invent parallel approval |
-| Stronger integrity checks | Confirm model/graph coherence under the same fail-closed role |
+| New overall-quality decision categories | Extend Quality Validation Decisions; keep structured and deterministic |
+| Richer integrity / completeness evidence | Attach to owned validation records / graph annotations without creating shadow topology |
+| Configuration-conditioned validation posture | Via Generation Configuration; same ownership |
+| Studio visualisation of validation | Inspect model evidence; do not bypass ownership |
+| Additional complementary validation stages | Remain Primary / Secondary / Assembly under this domain sequence |
 
 ### Unlawful extension patterns
 
 | Anti-pattern | Why unlawful |
 |--------------|--------------|
-| “Validation” that repairs geometry | Steals refinement |
-| Studio publish override that skips readiness | Breaks publication authority |
-| Export inventing readiness during packaging | Steals validation |
-| Private score pipelines with no Quality Record | Breaks auditable approval |
-| Non-deterministic approve-until-shipped behaviour | Breaks reproducibility |
-| Painting Engine compensation as publication substitute | Violates generation/painting boundary |
-| Collapsing Paintability Evaluation into readiness alone | Erases whole-artwork multi-dimension judgement |
+| “Validation” that mutates geometry or regions | Steals Geometry Refinement / Region Construction |
+| Validation that decides finished publication readiness | Steals Publication |
+| Validation that creates label plans | Steals Annotation & Label Planning |
+| Validation that reruns or rewrites paintability | Steals Paintability Evaluation |
+| Direct consumption of raw imagery / Intent / Plan / Visual Evidence as substitute for completed-generation authorities | Breaks explicit input boundary |
+| Private score-only pipelines with no durable validation product | Breaks first-class evidence |
+| Non-deterministic exploratory judgement as authority | Breaks reproducibility |
+| Painting Engine runtime rescue as generation substitute | Violates generation/painting boundary |
+| Using validation to justify silent plan/intent rewrite | Steals planning/interpretation |
 
-### Configuration vs architecture
+---
 
-Validation posture may vary with difficulty/collection configuration already expressed in the plan and run posture.
+## Architectural Conflicts
 
-Architecture must not vary per convenience. New checks extend Quality Validation under this role; they do not create parallel approval channels preferred over Publication Readiness.
+E3.38 is authoritative for Quality Validation. The following conflicts with older Architecture v1.0 materials are recorded rather than silently ignored.
+
+### Conflict A — Domain position
+
+| Source | Older claim | E3.38 authority |
+|--------|-------------|-----------------|
+| E3.16 Quality Validation Architecture | Quality Validation after Label Planning | Quality Validation after Paintability Evaluation and before Annotation & Label Planning |
+| Master Architecture v1.0 pipeline diagrams | Label Planning → Quality Validation → Export | Paintability Evaluation → Quality Validation → Annotation → Publication |
+| Implementation Roadmap Phase 14/15 ordering | Annotation before Quality Validation | Quality Validation before Annotation |
+
+### Conflict B — Publication authority
+
+| Source | Older claim | E3.38 authority |
+|--------|-------------|-----------------|
+| E3.16 Quality Validation Architecture | Quality Validation owns Publication Readiness / finished publication authority | Quality Validation owns Annotation readiness only; Publication owns finished publication later |
+| Annotation Architecture (E3.17) | Quality Validation judges annotated authorship and owns Publication Readiness | Annotation is downstream of Quality Validation; Quality Validation does not judge labels that do not yet exist |
+| Publication Architecture (E3.18) | Quality Validation supplies accepted Publication Readiness | Publication remains later; E3.38 does not assign Publication Readiness ownership to Quality Validation |
+| Artwork Quality Model | Quality Validation owns final publication assessment / Publication Readiness | Quality Validation may judge overall quality meaning for Annotation readiness; finished publication assessment is not owned here |
+
+### Conflict C — Input reach
+
+| Source | Older claim | E3.38 authority |
+|--------|-------------|-----------------|
+| E3.16 inputs | Consume Artistic Intent, Artwork Plan, Label Plan, broad Canonical Artwork Model facets | Consume only the explicit admitted completed-generation boundary; Intent / Plan / Labels / Visual Evidence are forbidden unless a future architecture revision establishes genuine ownership |
+
+### Conflict D — Paintability architecture commentary
+
+| Source | Older claim | E3.38 authority |
+|--------|-------------|-----------------|
+| Paintability Evaluation Architecture (E3.31) commentary that Quality Validation owns publication readiness | Useful historical linkage from Architecture v1.0 language | For Quality Validation role definition, E3.38 supersedes: Quality Validation consumes Paintability Evaluation and owns Annotation readiness, not Publication Readiness |
+
+These conflicts do **not** redesign completed domains in this milestone. They establish that E3.38 is the authoritative Quality Validation architecture going forward. Downstream Annotation and Publication architectures may require later reconciliation milestones; they must not silently override E3.38 for Quality Validation ownership.
 
 ---
 
@@ -668,53 +1215,62 @@ This milestone intentionally does **not** define:
 - Numerical scoring formulas or weights
 - Threshold tables or pass/fail equations
 - Validation heuristics or algorithms
-- Geometry repair methods
-- Package encoding details
-- Swift types, classes, actors, or orchestration APIs
-- UI for validation review beyond ownership expectations
+- Geometric repair techniques
+- Region merge/split/selection methods
+- Colour correction methods
+- Annotation placement methods
+- Publication readiness algorithms
+- Swift types, classes, actors, protocols, or orchestration APIs
+- Framework records or strategies
+- Tests or fixtures for implementation behaviour
+- UI for validation visualisation beyond ownership expectations
 - Changes to Freehand First, Painting Engine behaviour, or `.jeska` format
-- Replacement of Paintability Evaluation or Export
+- Redesign of Paintability Evaluation, Geometry Refinement, Annotation, or Publication documents
+- Roadmap reordering implementation
 
-Those belong to later measurement, packaging, and implementation milestones after this architecture is accepted.
+Those belong to later measurement, reconciliation, and implementation milestones after this architecture is accepted.
 
 ---
 
 ## Architectural Rules
 
-1. **Quality Validation is the architectural publication authority for finished Jeska artwork.**
-2. **Validation judges; it does not repair, redesign, reinterpret, re-plan, label, or export.**
-3. **Finished Export requires accepted Publication Readiness; absence fails closed.**
-4. **The Quality Record is first-class Canonical Artwork Model judgement data.**
-5. **Paintability Findings inform validation; they do not replace whole-artwork approval.**
-6. **Validation decisions are deterministic for the same current model state and configuration.**
-7. **Judgement covers a set of quality concerns; vanity metrics must not hide unfair geometry.**
-8. **Drafts and diagnostics are not substitutes for accepted readiness.**
-9. **Controlled refine loops remain owned, bounded, and intent/plan-constrained under Artwork Authoring.**
-10. **There is no shadow approved artwork — Export reads the validated current model only.**
-11. **Quality Validation remains completely independent from the Painting Engine.**
-12. **Future validation capabilities extend this role; they do not bypass it.**
+1. **Quality Validation validates the completed generated artwork; it does not modify it.**
+2. **Quality Validation begins only after Paintability Evaluation reaches `validationReady`.**
+3. **Quality Validation consumes only its explicit admitted input boundary — not raw imagery, Intent, Plan, Visual Evidence, Scene observations, or Annotation outputs.**
+4. **Quality Validation owns Quality Validation, Decisions, Confidence, State, Diagnostics, and validation provenance/lineage only.**
+5. **Quality Validation Confidence must never upgrade Region Construction Confidence, Geometry Refinement Confidence, or Paintability Evaluation Confidence.**
+6. **Quality Validation establishes Annotation readiness; it does not decide Publication Readiness.**
+7. **Quality Validation must never perform Geometry Refinement, Region Construction, Paintability Evaluation, Annotation, or Publication.**
+8. **Quality Validation may validate Paintability Evaluation integrity/validity; it must not redo or rewrite paintability.**
+9. **Deterministic admitted inputs + provenance + configuration must yield deterministic validation outcomes.**
+10. **Invalid admission blocks Quality Validation; incomplete or rejected Quality Validation blocks Annotation & Label Planning.**
+11. **Provenance and lineage are preserved and extended; they are never rewritten.**
+12. **Assembly owns authoritative consolidation and validation-ready publication within this domain.**
+13. **Completing Quality Validation is not proof that artwork is publishable.**
+14. **Quality Validation remains completely independent from the Painting Engine.**
+15. **Future assessments extend this role; they do not bypass it or collapse validation into mutation, annotation, or publication authority.**
+16. **Implementation follows Architecture → Framework → Strategy → Primary → Secondary → Assembly → Domain Validation with nothing skipped, combined, or reordered.**
 
-If a proposed change violates these rules, redesign the change — do not let completion, packaging convenience, or runtime compensation become publication authority.
+If a proposed change violates these rules, redesign the change — do not let measurement become repair, annotation, or publication authority.
 
 ---
 
 ## Related Documents
 
-- `Documentation/DESIGN_PRINCIPLE_GENERATION_ENGINE_3.md` — Official Generation Engine 3 design principle; premium authorship over mechanical completion.
-- `Documentation/GENERATION_ENGINE_3_ARCHITECTURE.md` — Master architecture; Quality Validation domain summary defers to this document for role definition.
-- `Documentation/REGION_MODEL_ARCHITECTURE.md` — Region integrity validation confirms before publication.
-- `Documentation/REGION_CONSTRUCTION_ARCHITECTURE.md` — Creates authored structure validation judges.
-- `Documentation/GEOMETRY_REFINEMENT_ARCHITECTURE.md` — May improve geometry when readiness demands refine; does not own approval.
-- `Documentation/PAINTABILITY_EVALUATION_ARCHITECTURE.md` — Supplies painter-facing evidence validation consumes.
-- `Documentation/CANONICAL_ARTWORK_MODEL.md` — Hosts Quality Record and Publication Readiness.
-- `Documentation/ARTWORK_GRAPH_ARCHITECTURE.md` — Relational structure receiving quality/readiness closure annotations.
-- `Documentation/ARTWORK_QUALITY_MODEL.md` — Defines the quality bar Quality Validation judges against.
-- `Documentation/ARTWORK_AUTHORING_ARCHITECTURE.md` — Execution domain and controlled-loop discipline under which validation runs.
-- `Documentation/ARTWORK_PLANNING_ARCHITECTURE.md` — Artwork Plan fulfilment validation confirms.
-- `Documentation/ANNOTATION_AND_LABEL_PLANNING_ARCHITECTURE.md` — Authoritative Annotation & Label Planning architecture (Milestone E3.17); creates Label Plan / Annotation Layer validation judges.
-- `Documentation/PUBLICATION_AND_EXPORT_ARCHITECTURE.md` — Authoritative Publication & Export architecture (Milestone E3.18); publishes only after accepted readiness.
-- `Documentation/EXPORT_FORMAT.md` — Shared package format contract projected only after accepted readiness.
-- `Documentation/DESIGN_PRINCIPLE_FREEHAND_FIRST.md` — Painting must not compensate for failed validation.
+- `Documentation/DESIGN_PRINCIPLE_GENERATION_ENGINE_3.md` — Official Generation Engine 3 design principle; enjoyable, fair paint-by-number authorship.
+- `Documentation/GENERATION_ENGINE_3_ARCHITECTURE.md` — Master architecture; Quality Validation domain summary defers to this document for role definition where they conflict.
+- `Documentation/ARTWORK_AUTHORING_ARCHITECTURE.md` — Supplies authoritative Artwork Representation admitted for completeness / generation integrity.
+- `Documentation/REGION_MODEL_ARCHITECTURE.md` — Authoritative Region Model entities whose completeness/consistency may be validated.
+- `Documentation/REGION_CONSTRUCTION_ARCHITECTURE.md` — Creates the structural foundation refined and later validated.
+- `Documentation/GEOMETRY_REFINEMENT_ARCHITECTURE.md` — Supplies authoritative Refined Geometry admitted for geometry consistency.
+- `Documentation/PAINTABILITY_EVALUATION_ARCHITECTURE.md` — Upstream domain that publishes `validationReady` Paintability Evaluation.
+- `Documentation/CANONICAL_ARTWORK_MODEL.md` — Hosts owned evaluative artefacts under later implementation.
+- `Documentation/ARTWORK_GRAPH_ARCHITECTURE.md` — Relational structure on which validation evidence may hang.
+- `Documentation/ARTWORK_QUALITY_MODEL.md` — Quality meaning overall validation may judge against for Annotation readiness.
+- `Documentation/ANNOTATION_AND_LABEL_PLANNING_ARCHITECTURE.md` — Next domain; begins from authoritative Quality Validation readiness.
+- `Documentation/PUBLICATION_AND_EXPORT_ARCHITECTURE.md` — Later publication projection; not owned by Quality Validation under E3.38.
+- `Documentation/DESIGN_PRINCIPLE_FREEHAND_FIRST.md` — Painting must not compensate for failed generation quality.
 - `Documentation/PAINTING_ENGINE_ARCHITECTURE.md` — Consume-only relationship to published artwork.
 - `Documentation/PROJECT_RULES.md` — Core Studio project rules.
 - `Documentation/ROADMAP.md` — Product and engineering sequencing.
+- `Documentation/GENERATION_ENGINE_3_IMPLEMENTATION_ROADMAP.md` — Older implementation ordering; E3.38 conflicts with Phase 14/15 sequencing are documented above.
