@@ -19,6 +19,8 @@ import Foundation
 /// Skipping stages is unlawful. `consumed` is terminal.
 nonisolated enum GenerationEngine3LifecycleTransitionPolicy {
     /// Architectural stage order. Do not invent or reorder stages.
+    ///
+    /// Late-stage order: refined → evaluated → validated → labelled → published.
     static let orderedStages: [GenerationEngine3LifecycleStage] = [
         .sourced,
         .admitted,
@@ -26,10 +28,10 @@ nonisolated enum GenerationEngine3LifecycleTransitionPolicy {
         .interpreted,
         .planned,
         .constructed,
-        .evaluated,
         .refined,
-        .labelled,
+        .evaluated,
         .validated,
+        .labelled,
         .published,
         .consumed,
     ]
@@ -265,8 +267,8 @@ nonisolated enum GenerationEngine3LifecycleFacetIntroduction {
                 .regionDesign,
                 .geometry,
                 .paintabilityFindings,
-                .labelPlan,
                 .qualityRecord,
+                .labelPlan,
                 .publicationReadiness,
             ]
         case .understood:
@@ -277,8 +279,8 @@ nonisolated enum GenerationEngine3LifecycleFacetIntroduction {
                 .regionDesign,
                 .geometry,
                 .paintabilityFindings,
-                .labelPlan,
                 .qualityRecord,
+                .labelPlan,
                 .publicationReadiness,
             ]
         case .interpreted:
@@ -288,8 +290,8 @@ nonisolated enum GenerationEngine3LifecycleFacetIntroduction {
                 .regionDesign,
                 .geometry,
                 .paintabilityFindings,
-                .labelPlan,
                 .qualityRecord,
+                .labelPlan,
                 .publicationReadiness,
             ]
         case .planned:
@@ -297,35 +299,35 @@ nonisolated enum GenerationEngine3LifecycleFacetIntroduction {
                 .regionDesign,
                 .geometry,
                 .paintabilityFindings,
-                .labelPlan,
                 .qualityRecord,
+                .labelPlan,
                 .publicationReadiness,
             ]
         case .constructed:
             return [
                 .paintabilityFindings,
-                .labelPlan,
                 .qualityRecord,
-                .publicationReadiness,
-            ]
-        case .evaluated:
-            return [
                 .labelPlan,
-                .qualityRecord,
                 .publicationReadiness,
             ]
         case .refined:
             return [
-                .labelPlan,
+                .paintabilityFindings,
                 .qualityRecord,
+                .labelPlan,
                 .publicationReadiness,
             ]
-        case .labelled:
+        case .evaluated:
             return [
                 .qualityRecord,
+                .labelPlan,
                 .publicationReadiness,
             ]
-        case .validated, .published, .consumed:
+        case .validated:
+            return [
+                .labelPlan,
+            ]
+        case .labelled, .published, .consumed:
             return []
         }
     }

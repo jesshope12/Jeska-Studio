@@ -119,22 +119,23 @@ final class GenerationEngine3CanonicalArtworkModelValidationTests: XCTestCase {
                 .sourceIdentity, .sceneUnderstanding, .artisticIntent, .artworkPlan, .paletteDesign,
                 .regionDesign, .geometry,
             ]
+        case .refined:
+            return [
+                .sourceIdentity, .sceneUnderstanding, .artisticIntent, .artworkPlan, .paletteDesign,
+                .regionDesign, .geometry,
+            ]
         case .evaluated:
             return [
                 .sourceIdentity, .sceneUnderstanding, .artisticIntent, .artworkPlan, .paletteDesign,
                 .regionDesign, .geometry, .paintabilityFindings,
             ]
-        case .refined:
+        case .validated:
             return [
                 .sourceIdentity, .sceneUnderstanding, .artisticIntent, .artworkPlan, .paletteDesign,
                 .regionDesign, .geometry, .paintabilityFindings,
+                .qualityRecord, .publicationReadiness,
             ]
-        case .labelled:
-            return [
-                .sourceIdentity, .sceneUnderstanding, .artisticIntent, .artworkPlan, .paletteDesign,
-                .regionDesign, .geometry, .paintabilityFindings, .labelPlan,
-            ]
-        case .validated, .published, .consumed:
+        case .labelled, .published, .consumed:
             return [
                 .sourceIdentity, .sceneUnderstanding, .artisticIntent, .artworkPlan, .paletteDesign,
                 .regionDesign, .geometry, .paintabilityFindings, .labelPlan,
@@ -385,10 +386,10 @@ final class GenerationEngine3CanonicalArtworkModelValidationTests: XCTestCase {
             (.interpreted, [.artisticIntent]),
             (.planned, [.artworkPlan, .paletteDesign]),
             (.constructed, [.regionDesign, .geometry]),
-            (.evaluated, [.paintabilityFindings]),
             (.refined, []),
-            (.labelled, [.labelPlan]),
+            (.evaluated, [.paintabilityFindings]),
             (.validated, [.qualityRecord, .publicationReadiness]),
+            (.labelled, [.labelPlan]),
         ]
 
         for (stage, slots) in progression {
@@ -414,7 +415,7 @@ final class GenerationEngine3CanonicalArtworkModelValidationTests: XCTestCase {
             GenerationEngine3LifecycleTransitionPolicy.orderedStages,
             [
                 .sourced, .admitted, .understood, .interpreted, .planned, .constructed,
-                .evaluated, .refined, .labelled, .validated, .published, .consumed,
+                .refined, .evaluated, .validated, .labelled, .published, .consumed,
             ]
         )
         XCTAssertEqual(

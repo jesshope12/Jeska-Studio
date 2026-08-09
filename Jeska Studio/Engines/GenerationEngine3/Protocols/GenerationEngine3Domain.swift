@@ -12,6 +12,8 @@ import Foundation
 /// Each case is an ownership boundary. Domains communicate through the
 /// Canonical Artwork Model and explicit contracts — not by reaching into
 /// each other’s internal processing.
+///
+/// CaseIterable order matches `GenerationEngine3DomainProgression.primary`.
 nonisolated enum GenerationEngine3Domain: String, Sendable, CaseIterable, Hashable, Codable {
     /// Admit source material and establish source identity.
     case `import`
@@ -34,25 +36,28 @@ nonisolated enum GenerationEngine3Domain: String, Sendable, CaseIterable, Hashab
     /// Realise paintable regions, relationships, and initial geometry.
     case regionConstruction
 
-    /// Record paintability findings without silent geometry mutation.
-    case paintabilityEvaluation
-
     /// Improve geometry under intent/plan constraints.
     case geometryRefinement
 
-    /// Plan annotations and labels for Publication (architecture: Annotation & Label Planning).
-    case labelPlanning
+    /// Record paintability findings without silent geometry mutation.
+    case paintabilityEvaluation
 
     /// Judge whole-artwork quality and Annotation & Label Planning readiness.
     case qualityValidation
 
-    /// Publish validated authorship (architecture: Export / Publication & Export).
+    /// Plan annotations and labels for Publication (architecture: Annotation & Label Planning).
+    case labelPlanning
+
+    /// Publish validated authorship for later Export projection.
     case publication
 }
 
 /// Architectural primary progression (dependency / data-flow order).
 ///
 /// This is authoring progression direction, not an opaque algorithm chain.
+/// Late-stage order: Geometry Refinement → Paintability Evaluation →
+/// Quality Validation → Annotation & Label Planning → Publication.
+/// Export is not a Generation Engine 3 domain case; it remains downstream.
 nonisolated enum GenerationEngine3DomainProgression {
     static let primary: [GenerationEngine3Domain] = [
         .import,
@@ -62,10 +67,10 @@ nonisolated enum GenerationEngine3DomainProgression {
         .artworkPlanning,
         .artworkAuthoring,
         .regionConstruction,
-        .paintabilityEvaluation,
         .geometryRefinement,
-        .labelPlanning,
+        .paintabilityEvaluation,
         .qualityValidation,
+        .labelPlanning,
         .publication,
     ]
 }

@@ -11,6 +11,9 @@ import Foundation
 ///
 /// A stage is complete only when its facet is present and coherent in the
 /// Canonical Artwork Model.
+///
+/// CaseIterable order matches `GenerationEngine3LifecycleTransitionPolicy.orderedStages`.
+/// Late-stage order: refined → evaluated → validated → labelled → published → consumed.
 nonisolated enum GenerationEngine3LifecycleStage: String, Sendable, CaseIterable, Hashable, Codable {
     /// Source material exists but is not yet admitted.
     case sourced
@@ -30,17 +33,17 @@ nonisolated enum GenerationEngine3LifecycleStage: String, Sendable, CaseIterable
     /// Regions and initial geometry exist.
     case constructed
 
-    /// Paintability findings exist.
-    case evaluated
-
     /// Geometry refined under intent/plan constraints.
     case refined
 
+    /// Paintability findings exist.
+    case evaluated
+
+    /// Quality record exists; Annotation & Label Planning readiness decided.
+    case validated
+
     /// Label plan exists.
     case labelled
-
-    /// Quality record exists; readiness decided.
-    case validated
 
     /// `.jeska` package produced.
     case published
