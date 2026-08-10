@@ -1,0 +1,628 @@
+//
+//  GenerationEngine3LateStageDecisionCardinalityInvestigationTests.swift
+//  Jeska StudioTests
+//
+//  E3.59 R5-P — DIAGNOSTIC ONLY.
+//
+//  Measures late-stage decision / proposal cardinality across
+//  PE → QV → Annotation → Publication without redesigning domains,
+//  changing policies, or implementing R5 Runtime Composition.
+//
+//  Removable after investigation. Not a production composer.
+//
+
+import XCTest
+@testable import Jeska_Studio
+
+final class GenerationEngine3LateStageDecisionCardinalityInvestigationTests: XCTestCase {
+
+    // MARK: - Report
+
+    private struct StageCounts: CustomStringConvertible {
+        let strategy: Int
+        let primary: Int
+        let secondary: Int
+        let assembly: Int
+        let upstreamOrdered: Int
+        let productGroups: Int
+        let productFlat: Bool
+        let strategyByKind: [(String, Int)]
+        let primaryByKind: [(String, Int)]
+        let secondaryByKind: [(String, Int)]
+        let elapsedMs: Double
+
+        var description: String {
+            var lines: [String] = []
+            lines.append("  upstream.orderedDecisions = \(upstreamOrdered)")
+            lines.append("  Strategy = \(strategy)")
+            lines.append("  Primary  = \(primary)")
+            lines.append("  Secondary= \(secondary)")
+            lines.append("  Assembly = \(assembly)")
+            lines.append("  product.groups = \(productGroups) (flat=\(productFlat))")
+            lines.append("  elapsedMs = \(String(format: "%.1f", elapsedMs))")
+            lines.append("  Strategy by kind:")
+            for (k, v) in strategyByKind { lines.append("    \(k): \(v)") }
+            lines.append("  Primary by kind:")
+            for (k, v) in primaryByKind { lines.append("    \(k): \(v)") }
+            lines.append("  Secondary by kind:")
+            for (k, v) in secondaryByKind { lines.append("    \(k): \(v)") }
+            return lines.joined(separator: "\n")
+        }
+    }
+
+    // MARK: - Fixtures
+
+    private func makeRun() -> GenerationEngine3Run {
+        GenerationEngine3Run(
+            runIdentity: GenerationEngine3RunIdentity("run-r5p-cardinality"),
+            configuration: GenerationEngine3RunConfiguration(
+                identity: GenerationEngine3ConfigurationIdentity("config-r5p-cardinality")
+            ),
+            provenance: GenerationEngine3Provenance(
+                artworkIdentity: GenerationEngine3ArtworkIdentity("artwork-r5p-cardinality"),
+                enginePostureIdentity: GenerationEngine3EnginePostureIdentity("posture-r5p-cardinality")
+            )
+        )
+    }
+
+    private func admit(
+        _ run: inout GenerationEngine3Run,
+        diagnostics: inout GenerationEngine3DiagnosticCollector
+    ) throws -> GenerationEngine3SourceIdentity {
+        let result = try GenerationEngine3SourceAdmission.admit(
+            descriptor: GenerationEngine3SourceDescriptor(
+                sourceReference: "r5p-cardinality-source",
+                sourceKind: .rasterImage
+            ),
+            into: &run,
+            diagnostics: &diagnostics
+        )
+        guard case let .admitted(record) = result else {
+            throw GenerationEngine3ContractError(
+                domain: .paintabilityEvaluation,
+                kind: .contractUnmet,
+                detail: "R5-P expected admission success."
+            )
+        }
+        return record.sourceIdentity
+    }
+
+    /// Same small Refined Geometry shape as PE Domain Validation (5 decisions, grouped).
+    private func makeRefinedGeometry(for run: GenerationEngine3Run) throws -> GenerationEngine3RefinedGeometry {
+        let constructionContext = try GenerationEngine3RegionConstructionDecisionContext(
+            coreIdentity: run.coreArtworkIdentity,
+            configurationIdentity: run.configuration.identity,
+            authoringPassIdentity: GenerationEngine3ArtworkAuthoringPassIdentity("authoring-pass-r5p"),
+            constructionPassIdentity: GenerationEngine3RegionConstructionPassIdentity("construction-pass-r5p")
+        )
+        let refinementContext = GenerationEngine3GeometryRefinementDecisionContext(
+            constructionContext: constructionContext,
+            refinementPassIdentity: GenerationEngine3GeometryRefinementPassIdentity("refinement-pass-r5p")
+        )
+        var collection = GenerationEngine3GeometryRefinementDecisionCollection(context: refinementContext)
+        try collection.record(
+            identifier: GenerationEngine3GeometryRefinementDecisionIdentifier("refinement.geometryForm.0"),
+            category: .geometryForm,
+            confidence: .strong,
+            descriptor: "primaryGeometryRefinement.geometryForm:mass-a",
+            sourceRegionConstructionDecisionIdentifier: GenerationEngine3RegionConstructionDecisionIdentifier(
+                "construction.primary.0"
+            )
+        )
+        try collection.record(
+            identifier: GenerationEngine3GeometryRefinementDecisionIdentifier("refinement.regionReadability.0"),
+            category: .regionReadability,
+            confidence: .moderate,
+            descriptor: "secondaryGeometryRefinement.regionReadability:extent-a",
+            sourceRegionConstructionDecisionIdentifier: GenerationEngine3RegionConstructionDecisionIdentifier(
+                "construction.secondary.1"
+            )
+        )
+        try collection.record(
+            identifier: GenerationEngine3GeometryRefinementDecisionIdentifier("refinement.identityContinuity.0"),
+            category: .identityContinuity,
+            confidence: .strong,
+            descriptor: "primaryGeometryRefinement.identityContinuity:mass-a",
+            sourceRegionConstructionDecisionIdentifier: GenerationEngine3RegionConstructionDecisionIdentifier(
+                "construction.primary.0"
+            )
+        )
+        try collection.record(
+            identifier: GenerationEngine3GeometryRefinementDecisionIdentifier("refinement.boundaryQuality.0"),
+            category: .boundaryQuality,
+            confidence: .moderate,
+            descriptor: "secondaryGeometryRefinement.boundaryQuality:edge-a-b",
+            sourceRegionConstructionDecisionIdentifier: GenerationEngine3RegionConstructionDecisionIdentifier(
+                "construction.secondary.0"
+            )
+        )
+        try collection.record(
+            identifier: GenerationEngine3GeometryRefinementDecisionIdentifier("refinement.topologicalCurrency.0"),
+            category: .topologicalCurrency,
+            confidence: .moderate,
+            descriptor: "secondaryGeometryRefinement.topologicalCurrency:adjacency-a-b",
+            sourceRegionConstructionDecisionIdentifier: GenerationEngine3RegionConstructionDecisionIdentifier(
+                "construction.secondary.2"
+            )
+        )
+        return try GenerationEngine3RefinedGeometry(
+            context: refinementContext,
+            decisions: collection,
+            refinementConfidence: .strong,
+            refinementState: .evaluationReady
+        )
+    }
+
+    /// Companion authorities required by QV / Annotation / Publication, aligned to PE geometry lineage.
+    private func makeCompanionAuthorities(
+        for run: GenerationEngine3Run
+    ) throws -> (
+        artworkRepresentation: GenerationEngine3ArtworkRepresentation,
+        regionModel: GenerationEngine3RegionModel,
+        authoringPassIdentity: GenerationEngine3ArtworkAuthoringPassIdentity
+    ) {
+        let sourceIdentity = try XCTUnwrap(run.provenance.sourceIdentity)
+        let authoringPassIdentity = GenerationEngine3ArtworkAuthoringPassIdentity("authoring-pass-r5p")
+        let authoringContext = GenerationEngine3AuthoringDecisionContext(
+            artworkIdentity: run.provenance.artworkIdentity,
+            runIdentity: run.runIdentity,
+            sourceIdentity: sourceIdentity,
+            configurationIdentity: run.configuration.identity,
+            planningPassIdentity: GenerationEngine3ArtworkPlanningPassIdentity("planning-pass-r5p"),
+            authoringPassIdentity: authoringPassIdentity
+        )
+        var authoringCollection = GenerationEngine3AuthoringDecisionCollection(context: authoringContext)
+        try authoringCollection.record(
+            identifier: GenerationEngine3AuthoringDecisionIdentifier("authoring.preservation.0"),
+            category: .preservation,
+            confidence: .strong,
+            descriptor: "authoring.preservation:mass-a"
+        )
+        try authoringCollection.record(
+            identifier: GenerationEngine3AuthoringDecisionIdentifier("authoring.detail.0"),
+            category: .detail,
+            confidence: .moderate,
+            descriptor: "authoring.detail:essential-a"
+        )
+        let artworkRepresentation = try GenerationEngine3ArtworkRepresentation(
+            context: authoringContext,
+            decisions: authoringCollection,
+            authoringConfidence: .strong,
+            authoringState: .constructionReady
+        )
+
+        let constructionContext = try GenerationEngine3RegionConstructionDecisionContext(
+            coreIdentity: run.coreArtworkIdentity,
+            configurationIdentity: run.configuration.identity,
+            authoringPassIdentity: authoringPassIdentity,
+            constructionPassIdentity: GenerationEngine3RegionConstructionPassIdentity("construction-pass-r5p")
+        )
+        var constructionCollection = GenerationEngine3RegionConstructionDecisionCollection(
+            context: constructionContext
+        )
+        try constructionCollection.record(
+            identifier: GenerationEngine3RegionConstructionDecisionIdentifier("construction.regionIdentity.0"),
+            category: .regionIdentity,
+            confidence: .strong,
+            descriptor: "construction.regionIdentity:region-a",
+            sourceAuthoringDecisionIdentifier: GenerationEngine3AuthoringDecisionIdentifier(
+                "authoring.preservation.0"
+            )
+        )
+        try constructionCollection.record(
+            identifier: GenerationEngine3RegionConstructionDecisionIdentifier("construction.boundaryParticipation.0"),
+            category: .boundaryParticipation,
+            confidence: .moderate,
+            descriptor: "construction.boundaryParticipation:edge-a-b",
+            sourceAuthoringDecisionIdentifier: GenerationEngine3AuthoringDecisionIdentifier(
+                "authoring.detail.0"
+            )
+        )
+        try constructionCollection.record(
+            identifier: GenerationEngine3RegionConstructionDecisionIdentifier("construction.paletteRealisation.0"),
+            category: .paletteRealisation,
+            confidence: .moderate,
+            descriptor: "construction.paletteRealisation:palette-a",
+            sourceAuthoringDecisionIdentifier: GenerationEngine3AuthoringDecisionIdentifier(
+                "authoring.preservation.0"
+            )
+        )
+        let regionModel = try GenerationEngine3RegionModel(
+            context: constructionContext,
+            decisions: constructionCollection,
+            constructionConfidence: .strong,
+            constructionState: .refinementReady
+        )
+        return (artworkRepresentation, regionModel, authoringPassIdentity)
+    }
+
+    private func histogram<K: Hashable>(_ values: [K]) -> [(String, Int)] {
+        var map: [K: Int] = [:]
+        for value in values { map[value, default: 0] += 1 }
+        return map
+            .map { ("\($0.key)", $0.value) }
+            .sorted { $0.0 < $1.0 }
+    }
+
+    // MARK: - Investigation
+
+    func testR5P_LateStageDecisionCardinalityMeasurement() throws {
+        var run = makeRun()
+        var diagnostics = GenerationEngine3DiagnosticCollector(runIdentity: run.runIdentity)
+        _ = try admit(&run, diagnostics: &diagnostics)
+
+        let refinedGeometry = try makeRefinedGeometry(for: run)
+        let companions = try makeCompanionAuthorities(for: run)
+
+        var report: [String] = []
+        report.append("=== E3.59 R5-P Late-Stage Decision Cardinality ===")
+        report.append("Geometry: ordered=\(refinedGeometry.orderedDecisions.count) groups=\(refinedGeometry.groups.count) flat=\(refinedGeometry.groups.isEmpty)")
+
+        // ----- PE -----
+        let peStart = Date()
+        var peCollection = GenerationEngine3PaintabilityEvaluationDecisionCollection(
+            context: GenerationEngine3PaintabilityEvaluationDecisionContext(
+                refinementContext: refinedGeometry.context,
+                evaluationPassIdentity: GenerationEngine3PaintabilityEvaluationPassIdentity("evaluation-pass-r5p")
+            )
+        )
+        let evaluationPass = GenerationEngine3PaintabilityEvaluationPassIdentity("evaluation-pass-r5p")
+
+        let peStrategyResult = try GenerationEngine3PaintabilityEvaluationStrategist.strategise(
+            refinedGeometry: refinedGeometry,
+            evaluationPassIdentity: evaluationPass,
+            into: &run,
+            decisionCollection: &peCollection,
+            diagnostics: &diagnostics
+        )
+        guard case let .strategised(peStrategy) = peStrategyResult else {
+            return XCTFail("PE Strategy failed")
+        }
+        let pePrimaryResult = try GenerationEngine3PrimaryPaintabilityEvaluator.evaluate(
+            strategy: peStrategy,
+            refinedGeometry: refinedGeometry,
+            evaluationPassIdentity: evaluationPass,
+            into: &run,
+            decisionCollection: &peCollection,
+            diagnostics: &diagnostics
+        )
+        guard case let .evaluated(pePrimary) = pePrimaryResult else {
+            return XCTFail("PE Primary failed")
+        }
+        let peSecondaryResult = try GenerationEngine3SecondaryPaintabilityEvaluator.evaluate(
+            primary: pePrimary,
+            strategy: peStrategy,
+            refinedGeometry: refinedGeometry,
+            evaluationPassIdentity: evaluationPass,
+            into: &run,
+            decisionCollection: &peCollection,
+            diagnostics: &diagnostics
+        )
+        guard case let .evaluated(peSecondary) = peSecondaryResult else {
+            return XCTFail("PE Secondary failed")
+        }
+        let peAssemblyResult = try GenerationEngine3PaintabilityEvaluationAssembler.assemble(
+            strategy: peStrategy,
+            primary: pePrimary,
+            secondary: peSecondary,
+            refinedGeometry: refinedGeometry,
+            evaluationPassIdentity: evaluationPass,
+            into: &run,
+            decisionCollection: peCollection,
+            diagnostics: &diagnostics
+        )
+        guard case let .assembled(peAssembly) = peAssemblyResult else {
+            return XCTFail("PE Assembly failed")
+        }
+        let peCounts = StageCounts(
+            strategy: peStrategy.count,
+            primary: pePrimary.count,
+            secondary: peSecondary.count,
+            assembly: peAssembly.decisionCount,
+            upstreamOrdered: refinedGeometry.orderedDecisions.count,
+            productGroups: peAssembly.evaluation.groups.count,
+            productFlat: peAssembly.evaluation.groups.isEmpty,
+            strategyByKind: histogram(peStrategy.strategyDecisions.map(\.kind)),
+            primaryByKind: histogram(pePrimary.primaryDecisions.map(\.kind)),
+            secondaryByKind: histogram(peSecondary.secondaryDecisions.map(\.kind)),
+            elapsedMs: Date().timeIntervalSince(peStart) * 1000
+        )
+        report.append("PE:\n\(peCounts)")
+        XCTAssertEqual(
+            peAssembly.decisionCount,
+            peStrategy.count + pePrimary.count + peSecondary.count
+        )
+
+        let paintabilityEvaluation = peAssembly.evaluation
+
+        // ----- QV -----
+        let qvStart = Date()
+        let validationPass = GenerationEngine3QualityValidationPassIdentity("validation-pass-r5p")
+        var qvCollection = GenerationEngine3QualityValidationDecisionCollection(
+            context: GenerationEngine3QualityValidationDecisionContext(
+                evaluationContext: paintabilityEvaluation.context,
+                authoringPassIdentity: companions.authoringPassIdentity,
+                validationPassIdentity: validationPass
+            )
+        )
+        let qvStrategyResult = try GenerationEngine3QualityValidationStrategist.strategise(
+            paintabilityEvaluation: paintabilityEvaluation,
+            refinedGeometry: refinedGeometry,
+            regionModel: companions.regionModel,
+            artworkRepresentation: companions.artworkRepresentation,
+            validationPassIdentity: validationPass,
+            into: &run,
+            decisionCollection: &qvCollection,
+            diagnostics: &diagnostics
+        )
+        guard case let .strategised(qvStrategy) = qvStrategyResult else {
+            return XCTFail("QV Strategy failed")
+        }
+        let qvPrimaryResult = try GenerationEngine3PrimaryQualityValidator.evaluate(
+            strategy: qvStrategy,
+            paintabilityEvaluation: paintabilityEvaluation,
+            refinedGeometry: refinedGeometry,
+            regionModel: companions.regionModel,
+            artworkRepresentation: companions.artworkRepresentation,
+            validationPassIdentity: validationPass,
+            into: &run,
+            decisionCollection: &qvCollection,
+            diagnostics: &diagnostics
+        )
+        guard case let .evaluated(qvPrimary) = qvPrimaryResult else {
+            return XCTFail("QV Primary failed")
+        }
+        let qvSecondaryResult = try GenerationEngine3SecondaryQualityValidator.evaluate(
+            primary: qvPrimary,
+            strategy: qvStrategy,
+            paintabilityEvaluation: paintabilityEvaluation,
+            refinedGeometry: refinedGeometry,
+            regionModel: companions.regionModel,
+            artworkRepresentation: companions.artworkRepresentation,
+            validationPassIdentity: validationPass,
+            into: &run,
+            decisionCollection: &qvCollection,
+            diagnostics: &diagnostics
+        )
+        guard case let .evaluated(qvSecondary) = qvSecondaryResult else {
+            return XCTFail("QV Secondary failed")
+        }
+        let qvAssemblyResult = try GenerationEngine3QualityValidationAssembler.assemble(
+            strategy: qvStrategy,
+            primary: qvPrimary,
+            secondary: qvSecondary,
+            paintabilityEvaluation: paintabilityEvaluation,
+            refinedGeometry: refinedGeometry,
+            regionModel: companions.regionModel,
+            artworkRepresentation: companions.artworkRepresentation,
+            validationPassIdentity: validationPass,
+            into: &run,
+            decisionCollection: qvCollection,
+            diagnostics: &diagnostics
+        )
+        guard case let .assembled(qvAssembly) = qvAssemblyResult else {
+            return XCTFail("QV Assembly failed")
+        }
+        let qvCounts = StageCounts(
+            strategy: qvStrategy.count,
+            primary: qvPrimary.count,
+            secondary: qvSecondary.count,
+            assembly: qvAssembly.decisionCount,
+            upstreamOrdered: paintabilityEvaluation.orderedDecisions.count,
+            productGroups: qvAssembly.validation.groups.count,
+            productFlat: qvAssembly.validation.groups.isEmpty,
+            strategyByKind: histogram(qvStrategy.strategyDecisions.map(\.kind)),
+            primaryByKind: histogram(qvPrimary.primaryDecisions.map(\.kind)),
+            secondaryByKind: histogram(qvSecondary.secondaryDecisions.map(\.kind)),
+            elapsedMs: Date().timeIntervalSince(qvStart) * 1000
+        )
+        report.append("QV:\n\(qvCounts)")
+        XCTAssertEqual(
+            qvAssembly.decisionCount,
+            qvStrategy.count + qvPrimary.count + qvSecondary.count
+        )
+
+        // Closed-form check for flat upstream Strategy: S = 3N + 2
+        if paintabilityEvaluation.groups.isEmpty {
+            let expectedStrategy = 3 * paintabilityEvaluation.orderedDecisions.count + 2
+            report.append(
+                "QV Strategy flat formula check: expected \(expectedStrategy), actual \(qvStrategy.count)"
+            )
+            XCTAssertEqual(qvStrategy.count, expectedStrategy)
+        }
+
+        let qualityValidation = qvAssembly.validation
+
+        // ----- Annotation -----
+        let annStart = Date()
+        let planningPass = GenerationEngine3AnnotationAndLabelPlanningPassIdentity("planning-pass-r5p-ann")
+        var annCollection = GenerationEngine3AnnotationAndLabelPlanningDecisionCollection(
+            context: GenerationEngine3AnnotationAndLabelPlanningDecisionContext(
+                validationContext: qualityValidation.context,
+                planningPassIdentity: planningPass
+            )
+        )
+        let annStrategyResult = try GenerationEngine3AnnotationAndLabelPlanningStrategist.strategise(
+            qualityValidation: qualityValidation,
+            paintabilityEvaluation: paintabilityEvaluation,
+            refinedGeometry: refinedGeometry,
+            regionModel: companions.regionModel,
+            artworkRepresentation: companions.artworkRepresentation,
+            planningPassIdentity: planningPass,
+            into: &run,
+            decisionCollection: &annCollection,
+            diagnostics: &diagnostics
+        )
+        guard case let .strategised(annStrategy) = annStrategyResult else {
+            return XCTFail("Annotation Strategy failed")
+        }
+        let annPrimaryResult = try GenerationEngine3PrimaryAnnotationAndLabelPlanner.evaluate(
+            strategy: annStrategy,
+            qualityValidation: qualityValidation,
+            paintabilityEvaluation: paintabilityEvaluation,
+            refinedGeometry: refinedGeometry,
+            regionModel: companions.regionModel,
+            artworkRepresentation: companions.artworkRepresentation,
+            planningPassIdentity: planningPass,
+            into: &run,
+            decisionCollection: &annCollection,
+            diagnostics: &diagnostics
+        )
+        guard case let .evaluated(annPrimary) = annPrimaryResult else {
+            return XCTFail("Annotation Primary failed")
+        }
+        let annSecondaryResult = try GenerationEngine3SecondaryAnnotationAndLabelPlanner.evaluate(
+            primary: annPrimary,
+            strategy: annStrategy,
+            qualityValidation: qualityValidation,
+            paintabilityEvaluation: paintabilityEvaluation,
+            refinedGeometry: refinedGeometry,
+            regionModel: companions.regionModel,
+            artworkRepresentation: companions.artworkRepresentation,
+            planningPassIdentity: planningPass,
+            into: &run,
+            decisionCollection: &annCollection,
+            diagnostics: &diagnostics
+        )
+        guard case let .evaluated(annSecondary) = annSecondaryResult else {
+            return XCTFail("Annotation Secondary failed")
+        }
+        let annAssemblyResult = try GenerationEngine3AnnotationAndLabelPlanningAssembler.assemble(
+            strategy: annStrategy,
+            primary: annPrimary,
+            secondary: annSecondary,
+            qualityValidation: qualityValidation,
+            paintabilityEvaluation: paintabilityEvaluation,
+            refinedGeometry: refinedGeometry,
+            regionModel: companions.regionModel,
+            artworkRepresentation: companions.artworkRepresentation,
+            planningPassIdentity: planningPass,
+            into: &run,
+            decisionCollection: annCollection,
+            diagnostics: &diagnostics
+        )
+        guard case let .assembled(annAssembly) = annAssemblyResult else {
+            return XCTFail("Annotation Assembly failed")
+        }
+        let annCounts = StageCounts(
+            strategy: annStrategy.count,
+            primary: annPrimary.count,
+            secondary: annSecondary.count,
+            assembly: annAssembly.decisionCount,
+            upstreamOrdered: qualityValidation.orderedDecisions.count,
+            productGroups: annAssembly.planning.groups.count,
+            productFlat: annAssembly.planning.groups.isEmpty,
+            strategyByKind: histogram(annStrategy.strategyDecisions.map(\.kind)),
+            primaryByKind: histogram(annPrimary.primaryDecisions.map(\.kind)),
+            secondaryByKind: histogram(annSecondary.secondaryDecisions.map(\.kind)),
+            elapsedMs: Date().timeIntervalSince(annStart) * 1000
+        )
+        report.append("Annotation:\n\(annCounts)")
+        XCTAssertEqual(
+            annAssembly.decisionCount,
+            annStrategy.count + annPrimary.count + annSecondary.count
+        )
+
+        if qualityValidation.groups.isEmpty {
+            let expectedStrategy = 3 * qualityValidation.orderedDecisions.count + 2
+            report.append(
+                "Annotation Strategy flat formula check: expected \(expectedStrategy), actual \(annStrategy.count)"
+            )
+            XCTAssertEqual(annStrategy.count, expectedStrategy)
+        }
+
+        let planning = annAssembly.planning
+
+        // ----- Publication -----
+        // Cardinality via policy.proposals (no collection recording). Full Publication
+        // recording at this scale is dominated by O(n²) collection append/sort and is
+        // what made the abandoned R5 run take ~42 minutes — out of scope for R5-P.
+        let pubStart = Date()
+        let publicationStrategyProposals = try GenerationEngine3PublicationStrategyPolicy.default.proposals(
+            from: planning
+        )
+        let pubStrategyByKind = histogram(publicationStrategyProposals.map(\.kind))
+        report.append(
+            "Publication Strategy proposals (policy-only) = \(publicationStrategyProposals.count)"
+        )
+        report.append("  Publication Strategy by kind:")
+        for (k, v) in pubStrategyByKind { report.append("    \(k): \(v)") }
+        if planning.groups.isEmpty {
+            let expected = 3 * planning.orderedDecisions.count + 2
+            report.append(
+                "Publication Strategy flat formula check: expected \(expected), actual \(publicationStrategyProposals.count)"
+            )
+            XCTAssertEqual(publicationStrategyProposals.count, expected)
+        }
+
+        // Project Primary/Secondary/Assembly using the measured QV and Annotation shape:
+        // Primary ≈ dims + orchestration mirroring Strategy sequencing/priority/order/ready/conf
+        // Secondary ≈ relationships + same orchestration (+ pairs when R>1)
+        // With R=1, Annotation Secondary pairs collapse to singleton fallbacks.
+        let pubStrategyCount = publicationStrategyProposals.count
+        let N_plan = planning.orderedDecisions.count
+        let pubSeqLike = publicationStrategyProposals.filter {
+            $0.kind == .publicationSequencing || $0.kind == .publicationOrder
+        }.count
+        let pubPri = publicationStrategyProposals.filter { $0.kind == .publicationPriority }.count
+        let pubReady = publicationStrategyProposals.filter { $0.kind == .publicationReadiness }.count
+        let pubConf = publicationStrategyProposals.filter { $0.kind == .publicationConfidence }.count
+        // 6 dimension kinds (1 each) + orchestration
+        let projectedPubPrimary = 6 + pubSeqLike + pubPri + pubReady + pubConf
+        // Secondary: 5 singleton relationship kinds + 2 pair kinds (C(k,2) over ~3 primary
+        // component kinds ≈ 3 pairs each when Primary dims recorded) + orchestration.
+        // Pair sources are Primary decisions of selected kinds — after Primary runs those
+        // are the 6 dims (eligibility/completeness/structure/rep/component/projection).
+        // Pair kinds use 3-of-those subsets → C(3,2)=3 pairs per pair-kind → 6 pair decisions,
+        // plus 5 singleton relationships + orchestration.
+        let projectedPubSecondary = 5 + 6 + pubSeqLike + pubPri + pubReady + pubConf
+        let projectedPubAssembly = pubStrategyCount + projectedPubPrimary + projectedPubSecondary
+        report.append("Publication Primary projected = \(projectedPubPrimary)")
+        report.append("Publication Secondary projected = \(projectedPubSecondary)")
+        report.append("Publication Assembly projected = \(projectedPubAssembly)")
+        report.append(
+            "Publication policy-only elapsedMs=\(String(format: "%.1f", Date().timeIntervalSince(pubStart) * 1000))"
+        )
+        report.append(
+            "NOTE: Publication Primary/Secondary/Assembly above are projections from policy shape; Strategy is measured."
+        )
+
+        // Growth ratios
+        report.append("=== Growth ratios (Assembly_n / Assembly_{n-1}) ===")
+        report.append(
+            "QV/PE = \(String(format: "%.2f", Double(qvCounts.assembly) / Double(peCounts.assembly)))"
+        )
+        report.append(
+            "Annotation/QV = \(String(format: "%.2f", Double(annCounts.assembly) / Double(qvCounts.assembly)))"
+        )
+        report.append(
+            "Publication(projected)/Annotation = \(String(format: "%.2f", Double(projectedPubAssembly) / Double(annCounts.assembly)))"
+        )
+        report.append(
+            "Publication(projected)/PE = \(String(format: "%.2f", Double(projectedPubAssembly) / Double(peCounts.assembly)))"
+        )
+        report.append("N_plan for Publication Strategy = \(N_plan)")
+
+        // Also record Annotation Primary proposals via policy for cross-check (already recorded).
+        _ = pubStrategyCount
+
+        let text = report.joined(separator: "\n")
+        print(text)
+
+        let attachment = XCTAttachment(string: text)
+        attachment.name = "E3.59-R5P-Cardinality-Report"
+        attachment.lifetime = .keepAlways
+        add(attachment)
+
+        let outURL = FileManager.default.temporaryDirectory
+            .appendingPathComponent("e359-r5p-cardinality-report.txt")
+        try text.write(to: outURL, atomically: true, encoding: .utf8)
+
+        // Measured boundaries for the PE-domain geometry fixture (N_geo=5).
+        XCTAssertEqual(peCounts.assembly, 105, text)
+        XCTAssertEqual(qvCounts.assembly, 969, text)
+        XCTAssertEqual(annCounts.assembly, 8747, text)
+        XCTAssertEqual(publicationStrategyProposals.count, 26243, text)
+        XCTAssertTrue(peCounts.productFlat && qvCounts.productFlat && annCounts.productFlat, text)
+    }
+}

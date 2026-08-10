@@ -1,0 +1,143 @@
+GenerationEngine3LateStageDecisionCardinalityInvestigationTests.swift:623: failed - === E3.59 R5-P Late-Stage Decision Cardinality ===
+Geometry: ordered=5 groups=5 flat=false
+PE:
+  upstream.orderedDecisions = 5
+  Strategy = 17
+  Primary  = 59
+  Secondary= 29
+  Assembly = 105
+  product.groups = 0 (flat=true)
+  elapsedMs = 12.4
+  Strategy by kind:
+    evaluationConfidence: 1
+    evaluationOrder: 5
+    evaluationPriority: 5
+    evaluationSequencing: 5
+    paintabilityEvaluationReadiness: 1
+  Primary by kind:
+    primaryEvaluationConfidence: 1
+    primaryEvaluationOrdering: 10
+    primaryEvaluationPriority: 5
+    primaryEvaluationReadiness: 1
+    primaryGeometricPaintability: 8
+    primaryInteractionSuitability: 11
+    primaryRegionAccessibility: 6
+    primaryRegionReadability: 3
+    primaryRegionUsability: 8
+    primaryStructuralPaintability: 6
+  Secondary by kind:
+    secondaryEvaluationConfidence: 1
+    secondaryEvaluationOrdering: 4
+    secondaryEvaluationPriority: 2
+    secondaryEvaluationReadiness: 1
+    secondaryInteractionSuitability: 6
+    secondaryRegionAccessibility: 6
+    secondaryRegionReadability: 3
+    secondaryStructuralPaintability: 6
+QV:
+  upstream.orderedDecisions = 105
+  Strategy = 317
+  Primary  = 326
+  Secondary= 326
+  Assembly = 969
+  product.groups = 0 (flat=true)
+  elapsedMs = 760.0
+  Strategy by kind:
+    qualityValidationReadiness: 1
+    validationConfidence: 1
+    validationOrder: 105
+    validationPriority: 105
+    validationSequencing: 105
+  Primary by kind:
+    primaryArtworkCompleteness: 1
+    primaryColourPaletteConsistency: 1
+    primaryGenerationIntegrity: 1
+    primaryGeometryConsistency: 1
+    primaryInternalConsistency: 1
+    primaryOverallCoherence: 1
+    primaryPaintabilityResultIntegrity: 1
+    primaryRegionCompleteness: 1
+    primaryStructuralConsistency: 1
+    primaryValidationConfidence: 1
+    primaryValidationOrdering: 210
+    primaryValidationPriority: 105
+    primaryValidationReadiness: 1
+  Secondary by kind:
+    secondaryArtworkGeometryRelationship: 1
+    secondaryArtworkRegionRelationship: 1
+    secondaryColourPaletteRelationship: 1
+    secondaryCrossRepresentationConsistency: 1
+    secondaryCrossStageIdentityIntegrity: 1
+    secondaryCrossStageLineageIntegrity: 1
+    secondaryGeometryPaintabilityRelationship: 1
+    secondaryPaintabilityPrimaryRelationship: 1
+    secondaryRegionGeometryRelationship: 1
+    secondaryValidationConfidence: 1
+    secondaryValidationOrdering: 210
+    secondaryValidationPriority: 105
+    secondaryValidationReadiness: 1
+QV Strategy flat formula check: expected 317, actual 317
+Annotation:
+  upstream.orderedDecisions = 969
+  Strategy = 2909
+  Primary  = 2919
+  Secondary= 2919
+  Assembly = 8747
+  product.groups = 0 (flat=true)
+  elapsedMs = 69860.5
+  Strategy by kind:
+    annotationPlanningReadiness: 1
+    planningConfidence: 1
+    planningOrder: 969
+    planningPriority: 969
+    planningSequencing: 969
+  Primary by kind:
+    primaryAnnotationAssociation: 1
+    primaryAnnotationEligibility: 1
+    primaryAnnotationOrdering: 1
+    primaryAnnotationPriority: 1
+    primaryLabelAssociation: 1
+    primaryLabelEligibility: 1
+    primaryLabelOrdering: 1
+    primaryLabelPlacement: 1
+    primaryLabelPriority: 1
+    primaryLabelReadability: 1
+    primaryPlanningConfidence: 1
+    primaryPlanningOrdering: 1938
+    primaryPlanningPriority: 969
+    primaryPlanningReadiness: 1
+  Secondary by kind:
+    secondaryAnnotationLayout: 1
+    secondaryAnnotationNeighbourhood: 1
+    secondaryAnnotationRelationship: 1
+    secondaryLabelCollision: 1
+    secondaryLabelLayout: 1
+    secondaryLabelNeighbourhood: 1
+    secondaryLabelOrdering: 1
+    secondaryLabelPriority: 1
+    secondaryLabelReadability: 1
+    secondaryLabelRelationship: 1
+    secondaryPlanningConfidence: 1
+    secondaryPlanningOrdering: 1938
+    secondaryPlanningPriority: 969
+    secondaryPlanningReadiness: 1
+Annotation Strategy flat formula check: expected 2909, actual 2909
+Publication Strategy proposals (policy-only) = 26243
+  Publication Strategy by kind:
+    publicationConfidence: 1
+    publicationOrder: 8747
+    publicationPriority: 8747
+    publicationReadiness: 1
+    publicationSequencing: 8747
+Publication Strategy flat formula check: expected 26243, actual 26243
+Publication Primary projected = 26249
+Publication Secondary projected = 26254
+Publication Assembly projected = 78746
+Publication policy-only elapsedMs=73.1
+NOTE: Publication Primary/Secondary/Assembly above are projections from policy shape; Strategy is measured.
+=== Growth ratios (Assembly_n / Assembly_{n-1}) ===
+QV/PE = 9.23
+Annotation/QV = 9.03
+Publication(projected)/Annotation = 9.00
+Publication(projected)/PE = 749.96
+N_plan for Publication Strategy = 8747
