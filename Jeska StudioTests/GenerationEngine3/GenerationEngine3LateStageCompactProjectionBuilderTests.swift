@@ -531,6 +531,44 @@ final class GenerationEngine3LateStageCompactProjectionBuilderTests: XCTestCase 
         )
     }
 
+    func testRunIdentityMismatchRejects() throws {
+        let wrongIdentity = GenerationEngine3LateStageCompactIdentityBinding(
+            artworkIdentity: artwork,
+            runIdentity: GenerationEngine3RunIdentity("wrong-run"),
+            sourceIdentity: source,
+            configurationIdentity: configuration
+        )
+        XCTAssertThrowsError(
+            try GenerationEngine3PaintabilityEvaluationCompactProjectionBuilder.project(
+                makePE(),
+                refinedGeometry: makeGeometry(),
+                expecting: expectation(
+                    domain: .paintabilityEvaluation,
+                    identity: wrongIdentity
+                )
+            )
+        )
+    }
+
+    func testConfigurationIdentityMismatchRejects() throws {
+        let wrongIdentity = GenerationEngine3LateStageCompactIdentityBinding(
+            artworkIdentity: artwork,
+            runIdentity: run,
+            sourceIdentity: source,
+            configurationIdentity: GenerationEngine3ConfigurationIdentity("wrong-config")
+        )
+        XCTAssertThrowsError(
+            try GenerationEngine3PaintabilityEvaluationCompactProjectionBuilder.project(
+                makePE(),
+                refinedGeometry: makeGeometry(),
+                expecting: expectation(
+                    domain: .paintabilityEvaluation,
+                    identity: wrongIdentity
+                )
+            )
+        )
+    }
+
     func testPassMismatchRejects() throws {
         XCTAssertThrowsError(
             try GenerationEngine3QualityValidationCompactProjectionBuilder.project(

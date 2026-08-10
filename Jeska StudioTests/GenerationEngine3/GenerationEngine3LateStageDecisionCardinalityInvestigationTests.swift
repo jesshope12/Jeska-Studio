@@ -2,7 +2,7 @@
 //  GenerationEngine3LateStageDecisionCardinalityInvestigationTests.swift
 //  Jeska StudioTests
 //
-//  E3.59 R5-P — DIAGNOSTIC ONLY.
+//  E3.59 R5-T Phase 4 — validation / measurement only.
 //
 //  Measures late-stage decision / proposal cardinality across
 //  PE → QV → Annotation → Publication without redesigning domains,
@@ -247,15 +247,16 @@ final class GenerationEngine3LateStageDecisionCardinalityInvestigationTests: XCT
     // MARK: - Investigation
 
     func testR5P_LateStageDecisionCardinalityMeasurement() throws {
+        let pipelineStart = Date()
         var run = makeRun()
         var diagnostics = GenerationEngine3DiagnosticCollector(runIdentity: run.runIdentity)
-        _ = try admit(&run, diagnostics: &diagnostics)
+        let admittedSourceIdentity = try admit(&run, diagnostics: &diagnostics)
 
         let refinedGeometry = try makeRefinedGeometry(for: run)
         let companions = try makeCompanionAuthorities(for: run)
 
         var report: [String] = []
-        report.append("=== E3.59 R5-P Late-Stage Decision Cardinality ===")
+        report.append("=== E3.59 R5-T Phase 4 Final Cardinality Validation ===")
         report.append("Geometry: ordered=\(refinedGeometry.orderedDecisions.count) groups=\(refinedGeometry.groups.count) flat=\(refinedGeometry.groups.isEmpty)")
 
         // ----- PE -----
@@ -334,6 +335,7 @@ final class GenerationEngine3LateStageDecisionCardinalityInvestigationTests: XCT
         )
 
         let paintabilityEvaluation = peAssembly.evaluation
+        let paintabilityBeforeLateStages = paintabilityEvaluation
 
         // ----- QV -----
         let qvStart = Date()
@@ -345,7 +347,37 @@ final class GenerationEngine3LateStageDecisionCardinalityInvestigationTests: XCT
                 validationPassIdentity: validationPass
             )
         )
+        let qvCompact = try GenerationEngine3PaintabilityEvaluationCompactProjectionBuilder.project(
+            paintabilityEvaluation,
+            refinedGeometry: refinedGeometry,
+            expecting: GenerationEngine3LateStageCompactProjectionExpectation(
+                sourceDomain: .paintabilityEvaluation,
+                identity: GenerationEngine3LateStageCompactIdentityBinding(
+                    artworkIdentity: paintabilityEvaluation.context.artworkIdentity,
+                    runIdentity: paintabilityEvaluation.context.runIdentity,
+                    sourceIdentity: paintabilityEvaluation.context.sourceIdentity,
+                    configurationIdentity: paintabilityEvaluation.context.configurationIdentity
+                ),
+                passLineage: GenerationEngine3LateStageCompactPassLineage(
+                    authoringPassIdentity: companions.authoringPassIdentity,
+                    constructionPassIdentity: companions.regionModel.context.constructionPassIdentity,
+                    refinementPassIdentity: refinedGeometry.context.refinementPassIdentity,
+                    evaluationPassIdentity: paintabilityEvaluation.context.evaluationPassIdentity
+                )
+            )
+        )
+        let peOrchestrationIDs = Set(
+            paintabilityEvaluation.orderedDecisions
+                .filter { $0.category == .evaluationPriority || $0.category == .confidence }
+                .map(\.identifier)
+        )
+        XCTAssertTrue(
+            peOrchestrationIDs.isDisjoint(
+                with: Set(qvCompact.integrityDecisionIdentifierSet.orderedDecisionIdentifiers)
+            )
+        )
         let qvStrategyResult = try GenerationEngine3QualityValidationStrategist.strategise(
+            compactAuthority: qvCompact,
             paintabilityEvaluation: paintabilityEvaluation,
             refinedGeometry: refinedGeometry,
             regionModel: companions.regionModel,
@@ -357,6 +389,27 @@ final class GenerationEngine3LateStageDecisionCardinalityInvestigationTests: XCT
         )
         guard case let .strategised(qvStrategy) = qvStrategyResult else {
             return XCTFail("QV Strategy failed")
+        }
+        for _ in 1..<5 {
+            var repeatedCollection = GenerationEngine3QualityValidationDecisionCollection(
+                context: qvCollection.context
+            )
+            let repeatedResult = try GenerationEngine3QualityValidationStrategist.strategise(
+                compactAuthority: qvCompact,
+                paintabilityEvaluation: paintabilityEvaluation,
+                refinedGeometry: refinedGeometry,
+                regionModel: companions.regionModel,
+                artworkRepresentation: companions.artworkRepresentation,
+                validationPassIdentity: validationPass,
+                into: &run,
+                decisionCollection: &repeatedCollection,
+                diagnostics: &diagnostics
+            )
+            guard case let .strategised(repeatedStrategy) = repeatedResult else {
+                return XCTFail("Repeated QV Strategy failed")
+            }
+            XCTAssertEqual(repeatedStrategy.strategyDecisions, qvStrategy.strategyDecisions)
+            XCTAssertEqual(repeatedStrategy.count, qvStrategy.count)
         }
         let qvPrimaryResult = try GenerationEngine3PrimaryQualityValidator.evaluate(
             strategy: qvStrategy,
@@ -423,9 +476,32 @@ final class GenerationEngine3LateStageDecisionCardinalityInvestigationTests: XCT
         )
 
         report.append("QV compact Strategy check: expected 5, actual \(qvStrategy.count)")
+        report.append(
+            "QV compact authority: boundary=1 anchors=1 integrity=\(qvCompact.integrityDecisionIdentifierSet.count) geometryIntegrity=\(qvCompact.geometrySourceIntegrity.count)"
+        )
+        XCTAssertLessThanOrEqual(qvStrategy.count, 5)
         XCTAssertEqual(qvStrategy.count, 5)
+        XCTAssertEqual(qvStrategy.strategyDecisions.map(\.ordinal), Array(0..<UInt64(5)))
+        XCTAssertTrue(
+            qvStrategy.strategyDecisions.allSatisfy {
+                $0.context.artworkIdentity == run.provenance.artworkIdentity
+                    && $0.context.runIdentity == run.runIdentity
+                    && $0.context.sourceIdentity == admittedSourceIdentity
+                    && $0.context.configurationIdentity == run.configuration.identity
+                    && $0.context.evaluationPassIdentity
+                        == paintabilityEvaluation.context.evaluationPassIdentity
+                    && $0.context.validationPassIdentity == validationPass
+            }
+        )
+        guard case let .paintabilityEvaluation(_, qvAnchorID) =
+            qvCompact.strategy.lineageAnchor.identityKey
+        else {
+            return XCTFail("QV compact authority anchor has wrong domain")
+        }
+        XCTAssertTrue(qvCompact.integrityDecisionIdentifierSet.contains(qvAnchorID))
 
         let qualityValidation = qvAssembly.validation
+        let qualityValidationBeforeAnnotation = qualityValidation
 
         // ----- Annotation -----
         let annStart = Date()
@@ -436,7 +512,39 @@ final class GenerationEngine3LateStageDecisionCardinalityInvestigationTests: XCT
                 planningPassIdentity: planningPass
             )
         )
+        let annotationCompact =
+            try GenerationEngine3QualityValidationCompactProjectionBuilder.project(
+                qualityValidation,
+                paintabilityEvaluation: paintabilityEvaluation,
+                expecting: GenerationEngine3LateStageCompactProjectionExpectation(
+                    sourceDomain: .qualityValidation,
+                    identity: GenerationEngine3LateStageCompactIdentityBinding(
+                        artworkIdentity: qualityValidation.context.artworkIdentity,
+                        runIdentity: qualityValidation.context.runIdentity,
+                        sourceIdentity: qualityValidation.context.sourceIdentity,
+                        configurationIdentity: qualityValidation.context.configurationIdentity
+                    ),
+                    passLineage: GenerationEngine3LateStageCompactPassLineage(
+                        authoringPassIdentity: companions.authoringPassIdentity,
+                        constructionPassIdentity: companions.regionModel.context.constructionPassIdentity,
+                        refinementPassIdentity: refinedGeometry.context.refinementPassIdentity,
+                        evaluationPassIdentity: paintabilityEvaluation.context.evaluationPassIdentity,
+                        validationPassIdentity: qualityValidation.context.validationPassIdentity
+                    )
+                )
+            )
+        let qvOrchestrationIDs = Set(
+            qualityValidation.orderedDecisions
+                .filter { $0.category == .validationReadiness || $0.category == .confidence }
+                .map(\.identifier)
+        )
+        XCTAssertTrue(
+            qvOrchestrationIDs.isDisjoint(
+                with: Set(annotationCompact.integrityDecisionIdentifierSet.orderedDecisionIdentifiers)
+            )
+        )
         let annStrategyResult = try GenerationEngine3AnnotationAndLabelPlanningStrategist.strategise(
+            compactAuthority: annotationCompact,
             qualityValidation: qualityValidation,
             paintabilityEvaluation: paintabilityEvaluation,
             refinedGeometry: refinedGeometry,
@@ -449,6 +557,30 @@ final class GenerationEngine3LateStageDecisionCardinalityInvestigationTests: XCT
         )
         guard case let .strategised(annStrategy) = annStrategyResult else {
             return XCTFail("Annotation Strategy failed")
+        }
+        for _ in 1..<5 {
+            var repeatedCollection =
+                GenerationEngine3AnnotationAndLabelPlanningDecisionCollection(
+                    context: annCollection.context
+                )
+            let repeatedResult =
+                try GenerationEngine3AnnotationAndLabelPlanningStrategist.strategise(
+                    compactAuthority: annotationCompact,
+                    qualityValidation: qualityValidation,
+                    paintabilityEvaluation: paintabilityEvaluation,
+                    refinedGeometry: refinedGeometry,
+                    regionModel: companions.regionModel,
+                    artworkRepresentation: companions.artworkRepresentation,
+                    planningPassIdentity: planningPass,
+                    into: &run,
+                    decisionCollection: &repeatedCollection,
+                    diagnostics: &diagnostics
+                )
+            guard case let .strategised(repeatedStrategy) = repeatedResult else {
+                return XCTFail("Repeated Annotation Strategy failed")
+            }
+            XCTAssertEqual(repeatedStrategy.strategyDecisions, annStrategy.strategyDecisions)
+            XCTAssertEqual(repeatedStrategy.count, annStrategy.count)
         }
         let annPrimaryResult = try GenerationEngine3PrimaryAnnotationAndLabelPlanner.evaluate(
             strategy: annStrategy,
@@ -518,9 +650,34 @@ final class GenerationEngine3LateStageDecisionCardinalityInvestigationTests: XCT
         )
 
         report.append("Annotation compact Strategy check: expected 5, actual \(annStrategy.count)")
+        report.append(
+            "Annotation compact authority: boundary=1 anchors=1 integrity=\(annotationCompact.integrityDecisionIdentifierSet.count)"
+        )
+        XCTAssertLessThanOrEqual(annStrategy.count, 5)
         XCTAssertEqual(annStrategy.count, 5)
+        XCTAssertEqual(annStrategy.strategyDecisions.map(\.ordinal), Array(0..<UInt64(5)))
+        XCTAssertTrue(
+            annStrategy.strategyDecisions.allSatisfy {
+                $0.context.artworkIdentity == run.provenance.artworkIdentity
+                    && $0.context.runIdentity == run.runIdentity
+                    && $0.context.sourceIdentity == admittedSourceIdentity
+                    && $0.context.configurationIdentity == run.configuration.identity
+                    && $0.context.validationPassIdentity
+                        == qualityValidation.context.validationPassIdentity
+                    && $0.context.planningPassIdentity == planningPass
+            }
+        )
+        guard case let .qualityValidation(_, annotationAnchorID) =
+            annotationCompact.strategy.lineageAnchor.identityKey
+        else {
+            return XCTFail("Annotation compact authority anchor has wrong domain")
+        }
+        XCTAssertTrue(
+            annotationCompact.integrityDecisionIdentifierSet.contains(annotationAnchorID)
+        )
 
         let planning = annAssembly.planning
+        let planningBeforePublication = planning
 
         // ----- Publication -----
         // Cardinality via policy.proposals (no collection recording). Full Publication
@@ -549,33 +706,115 @@ final class GenerationEngine3LateStageDecisionCardinalityInvestigationTests: XCT
                     )
                 )
             )
-        let publicationStrategyProposals =
-            try GenerationEngine3PublicationStrategyPolicy.default.proposals(
-                from: publicationCompact
+        let planningOrchestrationIDs = Set(
+            planning.orderedDecisions
+                .filter { $0.category == .planningReadiness || $0.category == .confidence }
+                .map(\.identifier)
         )
-        let pubStrategyByKind = histogram(publicationStrategyProposals.map(\.kind))
+        XCTAssertTrue(
+            planningOrchestrationIDs.isDisjoint(
+                with: Set(
+                    publicationCompact.integrityDecisionIdentifierSet.orderedDecisionIdentifiers
+                )
+            )
+        )
+        let publicationPass =
+            GenerationEngine3PublicationPassIdentity("publication-pass-r5t-phase4")
+        var publicationCollection = GenerationEngine3PublicationDecisionCollection(
+            context: GenerationEngine3PublicationDecisionContext(
+                planningContext: planning.context,
+                publicationPassIdentity: publicationPass
+            )
+        )
+        let publicationStrategyResult = try GenerationEngine3PublicationStrategist.strategise(
+            compactAuthority: publicationCompact,
+            annotationAndLabelPlanning: planning,
+            qualityValidation: qualityValidation,
+            paintabilityEvaluation: paintabilityEvaluation,
+            refinedGeometry: refinedGeometry,
+            regionModel: companions.regionModel,
+            artworkRepresentation: companions.artworkRepresentation,
+            publicationPassIdentity: publicationPass,
+            into: &run,
+            decisionCollection: &publicationCollection,
+            diagnostics: &diagnostics
+        )
+        guard case let .strategised(publicationStrategy) = publicationStrategyResult else {
+            return XCTFail("Publication Strategy failed")
+        }
+        for _ in 1..<5 {
+            var repeatedCollection = GenerationEngine3PublicationDecisionCollection(
+                context: publicationCollection.context
+            )
+            let repeatedResult = try GenerationEngine3PublicationStrategist.strategise(
+                compactAuthority: publicationCompact,
+                annotationAndLabelPlanning: planning,
+                qualityValidation: qualityValidation,
+                paintabilityEvaluation: paintabilityEvaluation,
+                refinedGeometry: refinedGeometry,
+                regionModel: companions.regionModel,
+                artworkRepresentation: companions.artworkRepresentation,
+                publicationPassIdentity: publicationPass,
+                into: &run,
+                decisionCollection: &repeatedCollection,
+                diagnostics: &diagnostics
+            )
+            guard case let .strategised(repeatedStrategy) = repeatedResult else {
+                return XCTFail("Repeated Publication Strategy failed")
+            }
+            XCTAssertEqual(
+                repeatedStrategy.strategyDecisions,
+                publicationStrategy.strategyDecisions
+            )
+            XCTAssertEqual(repeatedStrategy.count, publicationStrategy.count)
+        }
+        let publicationStrategyDecisions = publicationStrategy.strategyDecisions
+        let pubStrategyByKind = histogram(publicationStrategyDecisions.map(\.kind))
         report.append(
-            "Publication Strategy proposals (policy-only) = \(publicationStrategyProposals.count)"
+            "Publication Strategy (measured) = \(publicationStrategyDecisions.count)"
         )
         report.append("  Publication Strategy by kind:")
         for (k, v) in pubStrategyByKind { report.append("    \(k): \(v)") }
         report.append(
-            "Publication compact Strategy check: expected 5, actual \(publicationStrategyProposals.count)"
+            "Publication compact Strategy check: expected 5, actual \(publicationStrategyDecisions.count)"
         )
-        XCTAssertEqual(publicationStrategyProposals.count, 5)
+        report.append(
+            "Publication compact authority: boundary=1 anchors=1 integrity=\(publicationCompact.integrityDecisionIdentifierSet.count)"
+        )
+        XCTAssertLessThanOrEqual(publicationStrategyDecisions.count, 5)
+        XCTAssertEqual(publicationStrategyDecisions.count, 5)
+        XCTAssertEqual(publicationStrategyDecisions.map(\.ordinal), Array(0..<UInt64(5)))
+        XCTAssertTrue(
+            publicationStrategyDecisions.allSatisfy {
+                $0.context.artworkIdentity == run.provenance.artworkIdentity
+                    && $0.context.runIdentity == run.runIdentity
+                    && $0.context.sourceIdentity == admittedSourceIdentity
+                    && $0.context.configurationIdentity == run.configuration.identity
+                    && $0.context.planningPassIdentity == planning.context.planningPassIdentity
+                    && $0.context.publicationPassIdentity == publicationPass
+            }
+        )
+        guard case let .labelPlanning(_, publicationAnchorID) =
+            publicationCompact.strategy.lineageAnchor.identityKey
+        else {
+            return XCTFail("Publication compact authority anchor has wrong domain")
+        }
+        XCTAssertTrue(
+            publicationCompact.integrityDecisionIdentifierSet.contains(publicationAnchorID)
+        )
 
         // Project Primary/Secondary/Assembly using the measured QV and Annotation shape:
         // Primary ≈ dims + orchestration mirroring Strategy sequencing/priority/order/ready/conf
         // Secondary ≈ relationships + same orchestration (+ pairs when R>1)
         // With R=1, Annotation Secondary pairs collapse to singleton fallbacks.
-        let pubStrategyCount = publicationStrategyProposals.count
+        let pubStrategyCount = publicationStrategyDecisions.count
         let N_plan = planning.orderedDecisions.count
-        let pubSeqLike = publicationStrategyProposals.filter {
+        let pubSeqLike = publicationStrategyDecisions.filter {
             $0.kind == .publicationSequencing || $0.kind == .publicationOrder
         }.count
-        let pubPri = publicationStrategyProposals.filter { $0.kind == .publicationPriority }.count
-        let pubReady = publicationStrategyProposals.filter { $0.kind == .publicationReadiness }.count
-        let pubConf = publicationStrategyProposals.filter { $0.kind == .publicationConfidence }.count
+        let pubPri = publicationStrategyDecisions.filter { $0.kind == .publicationPriority }.count
+        let pubReady = publicationStrategyDecisions.filter { $0.kind == .publicationReadiness }.count
+        let pubConf = publicationStrategyDecisions.filter { $0.kind == .publicationConfidence }.count
         // 6 dimension kinds (1 each) + orchestration
         let projectedPubPrimary = 6 + pubSeqLike + pubPri + pubReady + pubConf
         // Secondary: 5 singleton relationship kinds + 2 pair kinds (C(k,2) over ~3 primary
@@ -590,10 +829,10 @@ final class GenerationEngine3LateStageDecisionCardinalityInvestigationTests: XCT
         report.append("Publication Secondary projected = \(projectedPubSecondary)")
         report.append("Publication Assembly projected = \(projectedPubAssembly)")
         report.append(
-            "Publication policy-only elapsedMs=\(String(format: "%.1f", Date().timeIntervalSince(pubStart) * 1000))"
+            "Publication Strategy elapsedMs=\(String(format: "%.1f", Date().timeIntervalSince(pubStart) * 1000))"
         )
         report.append(
-            "NOTE: Publication Primary/Secondary/Assembly above are projections from policy shape; Strategy is measured."
+            "NOTE: Publication Primary/Secondary/Assembly above are derived from validated policy shape; Strategy is measured."
         )
 
         // Growth ratios
@@ -611,6 +850,14 @@ final class GenerationEngine3LateStageDecisionCardinalityInvestigationTests: XCT
             "Publication(projected)/PE = \(String(format: "%.2f", Double(projectedPubAssembly) / Double(peCounts.assembly)))"
         )
         report.append("N_plan for Publication Strategy = \(N_plan)")
+        report.append("Fixture dimensions: geometry decisions=5, groups=5")
+        report.append("Source decision count (PE Assembly) = \(peAssembly.decisionCount)")
+        report.append(
+            "Compact authorities = 3; integrity references = \(qvCompact.integrityDecisionIdentifierSet.count),\(annotationCompact.integrityDecisionIdentifierSet.count),\(publicationCompact.integrityDecisionIdentifierSet.count); anchors = 1,1,1"
+        )
+        report.append(
+            "Full measured-through-Publication-Strategy runtimeMs=\(String(format: "%.1f", Date().timeIntervalSince(pipelineStart) * 1000))"
+        )
 
         // Also record Annotation Primary proposals via policy for cross-check (already recorded).
         _ = pubStrategyCount
@@ -629,9 +876,15 @@ final class GenerationEngine3LateStageDecisionCardinalityInvestigationTests: XCT
 
         // PE remains unchanged; Phase 3 asserts only compact Strategy cardinality.
         XCTAssertEqual(peCounts.assembly, 105, text)
+        XCTAssertGreaterThan(peCounts.assembly, qvStrategy.count, text)
+        XCTAssertGreaterThan(qvCounts.assembly, annStrategy.count, text)
+        XCTAssertGreaterThan(annCounts.assembly, publicationStrategyDecisions.count, text)
         XCTAssertEqual(qvStrategy.count, 5, text)
         XCTAssertEqual(annStrategy.count, 5, text)
-        XCTAssertEqual(publicationStrategyProposals.count, 5, text)
+        XCTAssertEqual(publicationStrategyDecisions.count, 5, text)
         XCTAssertTrue(peCounts.productFlat && qvCounts.productFlat && annCounts.productFlat, text)
+        XCTAssertEqual(paintabilityEvaluation, paintabilityBeforeLateStages, text)
+        XCTAssertEqual(qualityValidation, qualityValidationBeforeAnnotation, text)
+        XCTAssertEqual(planning, planningBeforePublication, text)
     }
 }
