@@ -384,78 +384,54 @@ nonisolated struct GenerationEngine3QualityValidationStrategyPolicy: Sendable, H
         return nil
     }
 
-    /// Produces deterministic Quality Validation Strategy Decision proposals from `paintabilityEvaluation`.
+    /// Produces deterministic local Quality Validation Strategy proposals from compact PE authority.
     ///
-    /// Uses Paintability Evaluation decisions and groups only. Does not invent Paintability
-    /// Evaluation content, validate quality, assemble Quality Validation, or plan annotation.
+    /// Emits at most one proposal per enabled kind. The explicit finding-first anchor
+    /// supplies source lineage; upstream orchestration decisions are never enumerated.
     func proposals(
-        from paintabilityEvaluation: GenerationEngine3PaintabilityEvaluation
+        from compactAuthority: GenerationEngine3PaintabilityEvaluationBoundaryCompactAuthority
     ) throws -> [GenerationEngine3QualityValidationStrategyDecisionProposal] {
-        let enabledKinds = Set(kinds)
         var proposals: [GenerationEngine3QualityValidationStrategyDecisionProposal] = []
+        let strategy = compactAuthority.strategy
+        let anchor = strategy.lineageAnchor
+
+        guard case let .paintabilityEvaluation(pass, sourceIdentifier) = anchor.identityKey,
+              pass == strategy.sourcePassIdentity,
+              compactAuthority.integrityDecisionIdentifierSet.contains(sourceIdentifier)
+        else {
+            throw GenerationEngine3ContractError(
+                domain: .qualityValidation,
+                kind: .contractUnmet,
+                detail: "Quality Validation Strategy compact authority has an invalid Paintability Evaluation finding-first anchor."
+            )
+        }
 
         for kind in kinds {
-            guard enabledKinds.contains(kind) else { continue }
-
+            let token: String
             switch kind {
             case .validationSequencing:
-                for unit in Self.sequencingUnits(from: paintabilityEvaluation) {
-                    proposals.append(
-                        proposal(
-                            kind: .validationSequencing,
-                            token: unit.token,
-                            evaluationDecision: unit.anchor
-                        )
-                    )
-                }
-
+                token = "paintabilityEvaluation.findingFirst"
             case .validationPriority:
-                for decision in paintabilityEvaluation.orderedDecisions {
-                    proposals.append(
-                        proposal(
-                            kind: .validationPriority,
-                            token: decision.category.rawValue,
-                            evaluationDecision: decision
-                        )
-                    )
-                }
-
+                token = "paintabilityEvaluation.authority"
             case .validationOrder:
-                for unit in Self.sequencingUnits(from: paintabilityEvaluation) {
-                    proposals.append(
-                        proposal(
-                            kind: .validationOrder,
-                            token: unit.token,
-                            evaluationDecision: unit.anchor
-                        )
-                    )
-                }
-
+                token = "paintabilityEvaluation.findingFirst"
             case .qualityValidationReadiness:
-                guard let anchor = paintabilityEvaluation.orderedDecisions.first else { break }
-                proposals.append(
-                    proposal(
-                        kind: .qualityValidationReadiness,
-                        token: Self.readinessToken(
-                            for: paintabilityEvaluation.evaluationConfidence,
-                            evaluationState: paintabilityEvaluation.evaluationState
-                        ),
-                        evaluationDecision: anchor,
-                        confidence: Self.validationConfidence(from: paintabilityEvaluation.evaluationConfidence)
-                    )
+                token = Self.readinessToken(
+                    for: strategy.confidence,
+                    evaluationState: strategy.state
                 )
-
             case .validationConfidence:
-                guard let anchor = paintabilityEvaluation.orderedDecisions.first else { break }
-                proposals.append(
-                    proposal(
-                        kind: .validationConfidence,
-                        token: paintabilityEvaluation.evaluationConfidence.rawValue,
-                        evaluationDecision: anchor,
-                        confidence: Self.validationConfidence(from: paintabilityEvaluation.evaluationConfidence)
-                    )
-                )
+                token = strategy.confidence.rawValue
             }
+            proposals.append(
+                proposal(
+                    kind: kind,
+                    token: token,
+                    anchor: anchor,
+                    sourceIdentifier: sourceIdentifier,
+                    confidence: Self.validationConfidence(from: strategy.confidence)
+                )
+            )
         }
 
         if requiresNonEmptyValidationDecisions, proposals.isEmpty {
@@ -512,46 +488,22 @@ nonisolated struct GenerationEngine3QualityValidationStrategyPolicy: Sendable, H
 
     // MARK: - Private
 
-    private struct SequencingUnit {
-        let token: String
-        let anchor: GenerationEngine3PaintabilityEvaluationDecision
-    }
-
-    /// Deterministic sequencing / order units from Paintability Evaluation groups, or
-    /// ordered decisions when groups are absent (flat Paintability Evaluation).
-    private static func sequencingUnits(
-        from paintabilityEvaluation: GenerationEngine3PaintabilityEvaluation
-    ) -> [SequencingUnit] {
-        if !paintabilityEvaluation.groups.isEmpty {
-            return paintabilityEvaluation.groups.compactMap { group in
-                guard let anchor = group.decisions.first else { return nil }
-                return SequencingUnit(token: group.kind.rawValue, anchor: anchor)
-            }
-        }
-
-        return paintabilityEvaluation.orderedDecisions.map { decision in
-            SequencingUnit(token: decision.category.rawValue, anchor: decision)
-        }
-    }
-
     private func proposal(
         kind: GenerationEngine3QualityValidationStrategyKind,
         token: String,
-        evaluationDecision: GenerationEngine3PaintabilityEvaluationDecision,
-        confidence: GenerationEngine3QualityValidationConfidence? = nil
+        anchor: GenerationEngine3LateStageLineageAnchor,
+        sourceIdentifier: GenerationEngine3PaintabilityEvaluationDecisionIdentifier,
+        confidence: GenerationEngine3QualityValidationConfidence
     ) -> GenerationEngine3QualityValidationStrategyDecisionProposal {
-        let resolvedConfidence = confidence
-            ?? Self.validationConfidence(from: evaluationDecision.confidence)
-
         return GenerationEngine3QualityValidationStrategyDecisionProposal(
             kind: kind,
             identifier: GenerationEngine3QualityValidationDecisionIdentifier(
-                "qualityValidationStrategy.\(kind.rawValue).\(token).\(evaluationDecision.ordinal).\(evaluationDecision.descriptor)"
+                "qualityValidationStrategy.\(kind.rawValue).\(token).\(anchor.ordinal).\(anchor.descriptor)"
             ),
             category: GenerationEngine3QualityValidationStrategyDecision.category(for: kind),
-            confidence: resolvedConfidence,
-            descriptor: "qualityValidationStrategy.\(kind.rawValue):\(token):\(evaluationDecision.descriptor)",
-            sourcePaintabilityEvaluationDecisionIdentifier: evaluationDecision.identifier
+            confidence: confidence,
+            descriptor: "qualityValidationStrategy.\(kind.rawValue):\(token):\(anchor.descriptor)",
+            sourcePaintabilityEvaluationDecisionIdentifier: sourceIdentifier
         )
     }
 }

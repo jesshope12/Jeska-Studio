@@ -422,14 +422,8 @@ final class GenerationEngine3LateStageDecisionCardinalityInvestigationTests: XCT
             qvStrategy.count + qvPrimary.count + qvSecondary.count
         )
 
-        // Closed-form check for flat upstream Strategy: S = 3N + 2
-        if paintabilityEvaluation.groups.isEmpty {
-            let expectedStrategy = 3 * paintabilityEvaluation.orderedDecisions.count + 2
-            report.append(
-                "QV Strategy flat formula check: expected \(expectedStrategy), actual \(qvStrategy.count)"
-            )
-            XCTAssertEqual(qvStrategy.count, expectedStrategy)
-        }
+        report.append("QV compact Strategy check: expected 5, actual \(qvStrategy.count)")
+        XCTAssertEqual(qvStrategy.count, 5)
 
         let qualityValidation = qvAssembly.validation
 
@@ -523,13 +517,8 @@ final class GenerationEngine3LateStageDecisionCardinalityInvestigationTests: XCT
             annStrategy.count + annPrimary.count + annSecondary.count
         )
 
-        if qualityValidation.groups.isEmpty {
-            let expectedStrategy = 3 * qualityValidation.orderedDecisions.count + 2
-            report.append(
-                "Annotation Strategy flat formula check: expected \(expectedStrategy), actual \(annStrategy.count)"
-            )
-            XCTAssertEqual(annStrategy.count, expectedStrategy)
-        }
+        report.append("Annotation compact Strategy check: expected 5, actual \(annStrategy.count)")
+        XCTAssertEqual(annStrategy.count, 5)
 
         let planning = annAssembly.planning
 
@@ -538,8 +527,31 @@ final class GenerationEngine3LateStageDecisionCardinalityInvestigationTests: XCT
         // recording at this scale is dominated by O(n²) collection append/sort and is
         // what made the abandoned R5 run take ~42 minutes — out of scope for R5-P.
         let pubStart = Date()
-        let publicationStrategyProposals = try GenerationEngine3PublicationStrategyPolicy.default.proposals(
-            from: planning
+        let publicationCompact =
+            try GenerationEngine3AnnotationAndLabelPlanningCompactProjectionBuilder.project(
+                planning,
+                qualityValidation: qualityValidation,
+                expecting: GenerationEngine3LateStageCompactProjectionExpectation(
+                    sourceDomain: .labelPlanning,
+                    identity: GenerationEngine3LateStageCompactIdentityBinding(
+                        artworkIdentity: planning.context.artworkIdentity,
+                        runIdentity: planning.context.runIdentity,
+                        sourceIdentity: planning.context.sourceIdentity,
+                        configurationIdentity: planning.context.configurationIdentity
+                    ),
+                    passLineage: GenerationEngine3LateStageCompactPassLineage(
+                        authoringPassIdentity: planning.context.authoringPassIdentity,
+                        constructionPassIdentity: planning.context.constructionPassIdentity,
+                        refinementPassIdentity: planning.context.refinementPassIdentity,
+                        evaluationPassIdentity: planning.context.evaluationPassIdentity,
+                        validationPassIdentity: planning.context.validationPassIdentity,
+                        planningPassIdentity: planning.context.planningPassIdentity
+                    )
+                )
+            )
+        let publicationStrategyProposals =
+            try GenerationEngine3PublicationStrategyPolicy.default.proposals(
+                from: publicationCompact
         )
         let pubStrategyByKind = histogram(publicationStrategyProposals.map(\.kind))
         report.append(
@@ -547,13 +559,10 @@ final class GenerationEngine3LateStageDecisionCardinalityInvestigationTests: XCT
         )
         report.append("  Publication Strategy by kind:")
         for (k, v) in pubStrategyByKind { report.append("    \(k): \(v)") }
-        if planning.groups.isEmpty {
-            let expected = 3 * planning.orderedDecisions.count + 2
-            report.append(
-                "Publication Strategy flat formula check: expected \(expected), actual \(publicationStrategyProposals.count)"
-            )
-            XCTAssertEqual(publicationStrategyProposals.count, expected)
-        }
+        report.append(
+            "Publication compact Strategy check: expected 5, actual \(publicationStrategyProposals.count)"
+        )
+        XCTAssertEqual(publicationStrategyProposals.count, 5)
 
         // Project Primary/Secondary/Assembly using the measured QV and Annotation shape:
         // Primary ≈ dims + orchestration mirroring Strategy sequencing/priority/order/ready/conf
@@ -618,11 +627,11 @@ final class GenerationEngine3LateStageDecisionCardinalityInvestigationTests: XCT
             .appendingPathComponent("e359-r5p-cardinality-report.txt")
         try text.write(to: outURL, atomically: true, encoding: .utf8)
 
-        // Measured boundaries for the PE-domain geometry fixture (N_geo=5).
+        // PE remains unchanged; Phase 3 asserts only compact Strategy cardinality.
         XCTAssertEqual(peCounts.assembly, 105, text)
-        XCTAssertEqual(qvCounts.assembly, 969, text)
-        XCTAssertEqual(annCounts.assembly, 8747, text)
-        XCTAssertEqual(publicationStrategyProposals.count, 26243, text)
+        XCTAssertEqual(qvStrategy.count, 5, text)
+        XCTAssertEqual(annStrategy.count, 5, text)
+        XCTAssertEqual(publicationStrategyProposals.count, 5, text)
         XCTAssertTrue(peCounts.productFlat && qvCounts.productFlat && annCounts.productFlat, text)
     }
 }

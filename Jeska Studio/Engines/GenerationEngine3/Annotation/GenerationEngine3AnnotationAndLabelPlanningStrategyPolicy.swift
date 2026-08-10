@@ -441,78 +441,54 @@ nonisolated struct GenerationEngine3AnnotationAndLabelPlanningStrategyPolicy: Se
         return nil
     }
 
-    /// Produces deterministic Annotation & Label Planning Strategy Decision proposals from `qualityValidation`.
+    /// Produces deterministic local planning proposals from compact QV authority.
     ///
-    /// Uses Quality Validation decisions and groups only. Does not invent Quality Validation
-    /// content, plan annotations, place labels, or assemble Annotation / Label Plans.
+    /// Emits at most one proposal per enabled kind and consumes only the explicit
+    /// finding-first anchor rather than upstream orchestration decisions.
     func proposals(
-        from qualityValidation: GenerationEngine3QualityValidation
+        from compactAuthority: GenerationEngine3QualityValidationBoundaryCompactAuthority
     ) throws -> [GenerationEngine3AnnotationAndLabelPlanningStrategyDecisionProposal] {
-        let enabledKinds = Set(kinds)
         var proposals: [GenerationEngine3AnnotationAndLabelPlanningStrategyDecisionProposal] = []
+        let strategy = compactAuthority.strategy
+        let anchor = strategy.lineageAnchor
+
+        guard case let .qualityValidation(pass, sourceIdentifier) = anchor.identityKey,
+              pass == strategy.sourcePassIdentity,
+              compactAuthority.integrityDecisionIdentifierSet.contains(sourceIdentifier)
+        else {
+            throw GenerationEngine3ContractError(
+                domain: .labelPlanning,
+                kind: .contractUnmet,
+                detail: "Annotation & Label Planning Strategy compact authority has an invalid Quality Validation finding-first anchor."
+            )
+        }
 
         for kind in kinds {
-            guard enabledKinds.contains(kind) else { continue }
-
+            let token: String
             switch kind {
             case .planningSequencing:
-                for unit in Self.sequencingUnits(from: qualityValidation) {
-                    proposals.append(
-                        proposal(
-                            kind: .planningSequencing,
-                            token: unit.token,
-                            validationDecision: unit.anchor
-                        )
-                    )
-                }
-
+                token = "qualityValidation.findingFirst"
             case .planningPriority:
-                for decision in qualityValidation.orderedDecisions {
-                    proposals.append(
-                        proposal(
-                            kind: .planningPriority,
-                            token: decision.category.rawValue,
-                            validationDecision: decision
-                        )
-                    )
-                }
-
+                token = "qualityValidation.authority"
             case .planningOrder:
-                for unit in Self.sequencingUnits(from: qualityValidation) {
-                    proposals.append(
-                        proposal(
-                            kind: .planningOrder,
-                            token: unit.token,
-                            validationDecision: unit.anchor
-                        )
-                    )
-                }
-
+                token = "qualityValidation.findingFirst"
             case .annotationPlanningReadiness:
-                guard let anchor = qualityValidation.orderedDecisions.first else { break }
-                proposals.append(
-                    proposal(
-                        kind: .annotationPlanningReadiness,
-                        token: Self.readinessToken(
-                            for: qualityValidation.validationConfidence,
-                            validationState: qualityValidation.validationState
-                        ),
-                        validationDecision: anchor,
-                        confidence: Self.planningConfidence(from: qualityValidation.validationConfidence)
-                    )
+                token = Self.readinessToken(
+                    for: strategy.confidence,
+                    validationState: strategy.state
                 )
-
             case .planningConfidence:
-                guard let anchor = qualityValidation.orderedDecisions.first else { break }
-                proposals.append(
-                    proposal(
-                        kind: .planningConfidence,
-                        token: qualityValidation.validationConfidence.rawValue,
-                        validationDecision: anchor,
-                        confidence: Self.planningConfidence(from: qualityValidation.validationConfidence)
-                    )
-                )
+                token = strategy.confidence.rawValue
             }
+            proposals.append(
+                proposal(
+                    kind: kind,
+                    token: token,
+                    anchor: anchor,
+                    sourceIdentifier: sourceIdentifier,
+                    confidence: Self.planningConfidence(from: strategy.confidence)
+                )
+            )
         }
 
         if requiresNonEmptyPlanningDecisions, proposals.isEmpty {
@@ -569,46 +545,22 @@ nonisolated struct GenerationEngine3AnnotationAndLabelPlanningStrategyPolicy: Se
 
     // MARK: - Private
 
-    private struct SequencingUnit {
-        let token: String
-        let anchor: GenerationEngine3QualityValidationDecision
-    }
-
-    /// Deterministic sequencing / order units from Quality Validation groups, or
-    /// ordered decisions when groups are absent (flat Quality Validation).
-    private static func sequencingUnits(
-        from qualityValidation: GenerationEngine3QualityValidation
-    ) -> [SequencingUnit] {
-        if !qualityValidation.groups.isEmpty {
-            return qualityValidation.groups.compactMap { group in
-                guard let anchor = group.decisions.first else { return nil }
-                return SequencingUnit(token: group.kind.rawValue, anchor: anchor)
-            }
-        }
-
-        return qualityValidation.orderedDecisions.map { decision in
-            SequencingUnit(token: decision.category.rawValue, anchor: decision)
-        }
-    }
-
     private func proposal(
         kind: GenerationEngine3AnnotationAndLabelPlanningStrategyKind,
         token: String,
-        validationDecision: GenerationEngine3QualityValidationDecision,
-        confidence: GenerationEngine3AnnotationAndLabelPlanningConfidence? = nil
+        anchor: GenerationEngine3LateStageLineageAnchor,
+        sourceIdentifier: GenerationEngine3QualityValidationDecisionIdentifier,
+        confidence: GenerationEngine3AnnotationAndLabelPlanningConfidence
     ) -> GenerationEngine3AnnotationAndLabelPlanningStrategyDecisionProposal {
-        let resolvedConfidence = confidence
-            ?? Self.planningConfidence(from: validationDecision.confidence)
-
         return GenerationEngine3AnnotationAndLabelPlanningStrategyDecisionProposal(
             kind: kind,
             identifier: GenerationEngine3AnnotationAndLabelPlanningDecisionIdentifier(
-                "annotationAndLabelPlanningStrategy.\(kind.rawValue).\(token).\(validationDecision.ordinal).\(validationDecision.descriptor)"
+                "annotationAndLabelPlanningStrategy.\(kind.rawValue).\(token).\(anchor.ordinal).\(anchor.descriptor)"
             ),
             category: GenerationEngine3AnnotationAndLabelPlanningStrategyDecision.category(for: kind),
-            confidence: resolvedConfidence,
-            descriptor: "annotationAndLabelPlanningStrategy.\(kind.rawValue):\(token):\(validationDecision.descriptor)",
-            sourceQualityValidationDecisionIdentifier: validationDecision.identifier
+            confidence: confidence,
+            descriptor: "annotationAndLabelPlanningStrategy.\(kind.rawValue):\(token):\(anchor.descriptor)",
+            sourceQualityValidationDecisionIdentifier: sourceIdentifier
         )
     }
 }

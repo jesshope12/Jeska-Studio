@@ -353,6 +353,19 @@ final class GenerationEngine3LateStageCompactProjectionBuilderTests: XCTestCase 
         XCTAssertEqual(compact.geometrySourceIntegrity.count, 2)
     }
 
+    func testPEProjectionDeterministicallyDeduplicatesSharedGeometryIntegrityReferences() throws {
+        let compact = try GenerationEngine3PaintabilityEvaluationCompactProjectionBuilder.project(
+            makePE(secondGeometryID: "rg-1"),
+            refinedGeometry: makeGeometry(),
+            expecting: expectation(domain: .paintabilityEvaluation)
+        )
+        XCTAssertEqual(
+            compact.geometrySourceIntegrity.orderedGeometryRefinementDecisionIdentifiers,
+            [GenerationEngine3GeometryRefinementDecisionIdentifier("rg-1")]
+        )
+        XCTAssertEqual(compact.integrityDecisionIdentifierSet.count, 2)
+    }
+
     func testSuccessfulQVProjectionExcludesOrchestrationIDs() throws {
         let compact = try GenerationEngine3QualityValidationCompactProjectionBuilder.project(
             makeQV(),

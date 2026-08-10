@@ -93,13 +93,13 @@ nonisolated enum GenerationEngine3PaintabilityEvaluationCompactProjectionBuilder
             kind: .missingRequiredFacet,
             "PE → QV compact projection requires non-empty PE → RG source integrity."
         )
-        try GenerationEngine3LateStageCompactProjectionValidation.validateUniqueIdentifiers(
-            geometrySourceIdentifiers,
-            domain: domain
-        )
+        var seenGeometryIdentifiers: Set<GenerationEngine3GeometryRefinementDecisionIdentifier> = []
+        let uniqueGeometrySourceIdentifiers = geometrySourceIdentifiers.filter {
+            seenGeometryIdentifiers.insert($0).inserted
+        }
         let geometryIdentifiers = Set(refinedGeometry.orderedDecisions.map(\.identifier))
         try GenerationEngine3LateStageCompactProjectionValidation.require(
-            geometrySourceIdentifiers.allSatisfy(geometryIdentifiers.contains),
+            uniqueGeometrySourceIdentifiers.allSatisfy(geometryIdentifiers.contains),
             domain: domain,
             "PE → QV compact projection contains a Geometry Refinement source ID that does not resolve in retained Refined Geometry."
         )
@@ -135,7 +135,7 @@ nonisolated enum GenerationEngine3PaintabilityEvaluationCompactProjectionBuilder
             orderedDecisionIdentifiers: findings.map(\.identifier)
         )
         let geometryIntegrity = try GenerationEngine3LateStageGeometrySourceIntegrity(
-            orderedGeometryRefinementDecisionIdentifiers: geometrySourceIdentifiers
+            orderedGeometryRefinementDecisionIdentifiers: uniqueGeometrySourceIdentifiers
         )
 
         return try GenerationEngine3PaintabilityEvaluationBoundaryCompactAuthority(

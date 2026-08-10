@@ -506,78 +506,62 @@ nonisolated struct GenerationEngine3PublicationStrategyPolicy: Sendable, Hashabl
         return nil
     }
 
-    /// Produces deterministic Publication Strategy Decision proposals from `annotationAndLabelPlanning`.
+    /// Produces deterministic local Publication proposals from compact planning authority.
     ///
-    /// Uses Annotation & Label Planning decisions and groups only. Does not invent
-    /// planning content, publish artwork, export packages, or assemble Publication.
+    /// Emits at most one proposal per enabled kind and consumes only the explicit
+    /// finding-first anchor rather than upstream orchestration decisions.
     func proposals(
-        from annotationAndLabelPlanning: GenerationEngine3AnnotationAndLabelPlanning
+        from compactAuthority: GenerationEngine3AnnotationAndLabelPlanningBoundaryCompactAuthority
     ) throws -> [GenerationEngine3PublicationStrategyDecisionProposal] {
-        let enabledKinds = Set(kinds)
         var proposals: [GenerationEngine3PublicationStrategyDecisionProposal] = []
+        let strategy = compactAuthority.strategy
+        let anchor = strategy.lineageAnchor
+
+        guard case let .labelPlanning(pass, sourceIdentifier) = anchor.identityKey,
+              pass == strategy.sourcePassIdentity,
+              compactAuthority.integrityDecisionIdentifierSet.contains(sourceIdentifier)
+        else {
+            throw GenerationEngine3ContractError(
+                domain: .publication,
+                kind: .contractUnmet,
+                detail: "Publication Strategy compact authority has an invalid Annotation & Label Planning finding-first anchor."
+            )
+        }
+        let sourceQualityValidationIdentifier: GenerationEngine3QualityValidationDecisionIdentifier?
+        if case let .qualityValidation(identifier)? = anchor.upstreamSourceDecisionIdentifier {
+            sourceQualityValidationIdentifier = identifier
+        } else {
+            sourceQualityValidationIdentifier = nil
+        }
 
         for kind in kinds {
-            guard enabledKinds.contains(kind) else { continue }
-
+            let token: String
             switch kind {
             case .publicationSequencing:
-                for unit in Self.sequencingUnits(from: annotationAndLabelPlanning) {
-                    proposals.append(
-                        proposal(
-                            kind: .publicationSequencing,
-                            token: unit.token,
-                            planningDecision: unit.anchor
-                        )
-                    )
-                }
-
+                token = "annotationAndLabelPlanning.findingFirst"
             case .publicationPriority:
-                for decision in annotationAndLabelPlanning.orderedDecisions {
-                    proposals.append(
-                        proposal(
-                            kind: .publicationPriority,
-                            token: decision.category.rawValue,
-                            planningDecision: decision
-                        )
-                    )
-                }
-
+                token = "annotationAndLabelPlanning.authority"
             case .publicationOrder:
-                for unit in Self.sequencingUnits(from: annotationAndLabelPlanning) {
-                    proposals.append(
-                        proposal(
-                            kind: .publicationOrder,
-                            token: unit.token,
-                            planningDecision: unit.anchor
-                        )
-                    )
-                }
-
+                token = "annotationAndLabelPlanning.findingFirst"
             case .publicationReadiness:
-                guard let anchor = annotationAndLabelPlanning.orderedDecisions.first else { break }
-                proposals.append(
-                    proposal(
-                        kind: .publicationReadiness,
-                        token: Self.readinessToken(
-                            for: annotationAndLabelPlanning.planningConfidence,
-                            planningState: annotationAndLabelPlanning.planningState
-                        ),
-                        planningDecision: anchor,
-                        confidence: Self.publicationConfidence(from: annotationAndLabelPlanning.planningConfidence)
-                    )
+                token = Self.readinessToken(
+                    for: strategy.confidence,
+                    planningState: strategy.state
                 )
-
             case .publicationConfidence:
-                guard let anchor = annotationAndLabelPlanning.orderedDecisions.first else { break }
-                proposals.append(
-                    proposal(
-                        kind: .publicationConfidence,
-                        token: annotationAndLabelPlanning.planningConfidence.rawValue,
-                        planningDecision: anchor,
-                        confidence: Self.publicationConfidence(from: annotationAndLabelPlanning.planningConfidence)
-                    )
-                )
+                token = strategy.confidence.rawValue
             }
+            proposals.append(
+                proposal(
+                    kind: kind,
+                    token: token,
+                    anchor: anchor,
+                    sourceIdentifier: sourceIdentifier,
+                    sourceQualityValidationIdentifier:
+                        sourceQualityValidationIdentifier,
+                    confidence: Self.publicationConfidence(from: strategy.confidence)
+                )
+            )
         }
 
         if requiresNonEmptyPublicationDecisions, proposals.isEmpty {
@@ -634,47 +618,24 @@ nonisolated struct GenerationEngine3PublicationStrategyPolicy: Sendable, Hashabl
 
     // MARK: - Private
 
-    private struct SequencingUnit {
-        let token: String
-        let anchor: GenerationEngine3AnnotationAndLabelPlanningDecision
-    }
-
-    /// Deterministic sequencing / order units from Annotation & Label Planning groups, or
-    /// ordered decisions when groups are absent (flat Annotation & Label Planning).
-    private static func sequencingUnits(
-        from annotationAndLabelPlanning: GenerationEngine3AnnotationAndLabelPlanning
-    ) -> [SequencingUnit] {
-        if !annotationAndLabelPlanning.groups.isEmpty {
-            return annotationAndLabelPlanning.groups.compactMap { group in
-                guard let anchor = group.decisions.first else { return nil }
-                return SequencingUnit(token: group.kind.rawValue, anchor: anchor)
-            }
-        }
-
-        return annotationAndLabelPlanning.orderedDecisions.map { decision in
-            SequencingUnit(token: decision.category.rawValue, anchor: decision)
-        }
-    }
-
     private func proposal(
         kind: GenerationEngine3PublicationStrategyKind,
         token: String,
-        planningDecision: GenerationEngine3AnnotationAndLabelPlanningDecision,
-        confidence: GenerationEngine3PublicationConfidence? = nil
+        anchor: GenerationEngine3LateStageLineageAnchor,
+        sourceIdentifier: GenerationEngine3AnnotationAndLabelPlanningDecisionIdentifier,
+        sourceQualityValidationIdentifier: GenerationEngine3QualityValidationDecisionIdentifier?,
+        confidence: GenerationEngine3PublicationConfidence
     ) -> GenerationEngine3PublicationStrategyDecisionProposal {
-        let resolvedConfidence = confidence
-            ?? Self.publicationConfidence(from: planningDecision.confidence)
-
         return GenerationEngine3PublicationStrategyDecisionProposal(
             kind: kind,
             identifier: GenerationEngine3PublicationDecisionIdentifier(
-                "publicationStrategy.\(kind.rawValue).\(token).\(planningDecision.ordinal).\(planningDecision.descriptor)"
+                "publicationStrategy.\(kind.rawValue).\(token).\(anchor.ordinal).\(anchor.descriptor)"
             ),
             category: GenerationEngine3PublicationStrategyDecision.category(for: kind),
-            confidence: resolvedConfidence,
-            descriptor: "publicationStrategy.\(kind.rawValue):\(token):\(planningDecision.descriptor)",
-            sourceAnnotationAndLabelPlanningDecisionIdentifier: planningDecision.identifier,
-            sourceQualityValidationDecisionIdentifier: planningDecision.sourceQualityValidationDecisionIdentifier
+            confidence: confidence,
+            descriptor: "publicationStrategy.\(kind.rawValue):\(token):\(anchor.descriptor)",
+            sourceAnnotationAndLabelPlanningDecisionIdentifier: sourceIdentifier,
+            sourceQualityValidationDecisionIdentifier: sourceQualityValidationIdentifier
         )
     }
 }

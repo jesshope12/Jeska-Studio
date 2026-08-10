@@ -348,6 +348,32 @@ final class GenerationEngine3PublicationStrategyTests: XCTestCase {
         )
     }
 
+    private func compactAuthority(
+        for chain: AdmittedChain
+    ) throws -> GenerationEngine3AnnotationAndLabelPlanningBoundaryCompactAuthority {
+        try GenerationEngine3AnnotationAndLabelPlanningCompactProjectionBuilder.project(
+            chain.annotationAndLabelPlanning,
+            qualityValidation: chain.qualityValidation,
+            expecting: GenerationEngine3LateStageCompactProjectionExpectation(
+                sourceDomain: .labelPlanning,
+                identity: GenerationEngine3LateStageCompactIdentityBinding(
+                    artworkIdentity: chain.annotationAndLabelPlanning.context.artworkIdentity,
+                    runIdentity: chain.annotationAndLabelPlanning.context.runIdentity,
+                    sourceIdentity: chain.annotationAndLabelPlanning.context.sourceIdentity,
+                    configurationIdentity: chain.annotationAndLabelPlanning.context.configurationIdentity
+                ),
+                passLineage: GenerationEngine3LateStageCompactPassLineage(
+                    authoringPassIdentity: chain.artworkRepresentation.context.authoringPassIdentity,
+                    constructionPassIdentity: chain.regionModel.context.constructionPassIdentity,
+                    refinementPassIdentity: chain.refinedGeometry.context.refinementPassIdentity,
+                    evaluationPassIdentity: chain.paintabilityEvaluation.context.evaluationPassIdentity,
+                    validationPassIdentity: chain.qualityValidation.context.validationPassIdentity,
+                    planningPassIdentity: chain.annotationAndLabelPlanning.context.planningPassIdentity
+                )
+            )
+        )
+    }
+
     private func roundTrip<T: Codable & Equatable>(_ value: T) throws -> T {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys]
@@ -505,6 +531,105 @@ final class GenerationEngine3PublicationStrategyTests: XCTestCase {
 
     // MARK: - Admission / success
 
+    func testPublicationCompactAuthorityProducesExactlyFiveDeterministicAnchorProposals() throws {
+        var run = makeRun()
+        var diagnostics = makeCollector(for: run)
+        try admit(&run, diagnostics: &diagnostics)
+        let chain = try makeAdmittedChain(for: run)
+        let sourceBefore = chain.annotationAndLabelPlanning
+        let compact = try compactAuthority(for: chain)
+        let proposals = try (0..<5).map { _ in
+            try GenerationEngine3PublicationStrategyPolicy.default.proposals(from: compact)
+        }
+        let first = try XCTUnwrap(proposals.first)
+        XCTAssertEqual(first.count, 5)
+        XCTAssertEqual(first.map(\.kind), GenerationEngine3PublicationStrategyKind.allCases)
+        XCTAssertTrue(proposals.dropFirst().allSatisfy { $0 == first })
+        guard case let .labelPlanning(_, anchorIdentifier) =
+            compact.strategy.lineageAnchor.identityKey
+        else {
+            return XCTFail("Expected Annotation finding-first anchor")
+        }
+        XCTAssertEqual(
+            Set(first.map(\.sourceAnnotationAndLabelPlanningDecisionIdentifier)),
+            Set([anchorIdentifier])
+        )
+        XCTAssertEqual(chain.annotationAndLabelPlanning, sourceBefore)
+    }
+
+    func testPublicationStrategistRejectsMissingCompactAuthorityWithoutFallback() throws {
+        var run = makeRun()
+        var diagnostics = makeCollector(for: run)
+        try admit(&run, diagnostics: &diagnostics)
+        let chain = try makeAdmittedChain(for: run)
+        var decisions = chain.publicationCollection
+        let result = try GenerationEngine3PublicationStrategist.strategise(
+            compactAuthority: nil,
+            annotationAndLabelPlanning: chain.annotationAndLabelPlanning,
+            qualityValidation: chain.qualityValidation,
+            paintabilityEvaluation: chain.paintabilityEvaluation,
+            refinedGeometry: chain.refinedGeometry,
+            regionModel: chain.regionModel,
+            artworkRepresentation: chain.artworkRepresentation,
+            publicationPassIdentity: chain.publicationPass,
+            into: &run,
+            decisionCollection: &decisions,
+            diagnostics: &diagnostics
+        )
+        guard case let .rejected(error) = result else {
+            return XCTFail("Expected missing compact authority rejection")
+        }
+        XCTAssertEqual(error.kind, .missingRequiredFacet)
+        XCTAssertTrue(error.detail.contains("fallback is prohibited"))
+        XCTAssertTrue(decisions.isEmpty)
+    }
+
+    func testPublicationStrategistRejectsInvalidCompactIntegrityReference() throws {
+        var run = makeRun()
+        var diagnostics = makeCollector(for: run)
+        try admit(&run, diagnostics: &diagnostics)
+        let chain = try makeAdmittedChain(for: run)
+        let valid = try compactAuthority(for: chain)
+        guard case let .labelPlanning(_, anchorIdentifier) =
+            valid.strategy.lineageAnchor.identityKey
+        else {
+            return XCTFail("Expected Annotation finding-first anchor")
+        }
+        let invalid =
+            try GenerationEngine3AnnotationAndLabelPlanningBoundaryCompactAuthority(
+                strategy: valid.strategy,
+                integrityDecisionIdentifierSet:
+                    GenerationEngine3AnnotationAndLabelPlanningCompactIntegrityIdentifierSet(
+                        orderedDecisionIdentifiers: [
+                            anchorIdentifier,
+                            GenerationEngine3AnnotationAndLabelPlanningDecisionIdentifier(
+                                "unresolved-planning"
+                            ),
+                        ]
+                    ),
+                evidence: valid.evidence
+            )
+        var decisions = chain.publicationCollection
+        let result = try GenerationEngine3PublicationStrategist.strategise(
+            compactAuthority: invalid,
+            annotationAndLabelPlanning: chain.annotationAndLabelPlanning,
+            qualityValidation: chain.qualityValidation,
+            paintabilityEvaluation: chain.paintabilityEvaluation,
+            refinedGeometry: chain.refinedGeometry,
+            regionModel: chain.regionModel,
+            artworkRepresentation: chain.artworkRepresentation,
+            publicationPassIdentity: chain.publicationPass,
+            into: &run,
+            decisionCollection: &decisions,
+            diagnostics: &diagnostics
+        )
+        guard case let .rejected(error) = result else {
+            return XCTFail("Expected invalid compact integrity rejection")
+        }
+        XCTAssertEqual(error.kind, .contractUnmet)
+        XCTAssertTrue(decisions.isEmpty)
+    }
+
     func testPublicationStrategistTransformsPlanningReadyIntoDecisions() throws {
         var run = makeRun()
         var diagnostics = makeCollector(for: run)
@@ -595,6 +720,10 @@ final class GenerationEngine3PublicationStrategyTests: XCTestCase {
         XCTAssertTrue(kinds.contains(.publicationOrder))
         XCTAssertTrue(kinds.contains(.publicationReadiness))
         XCTAssertTrue(kinds.contains(.publicationConfidence))
+        XCTAssertEqual(strategy.count, 5)
+        for kind in GenerationEngine3PublicationStrategyKind.allCases {
+            XCTAssertEqual(strategy.kinds.filter { $0 == kind }.count, 1)
+        }
 
         let readiness = strategy.strategyDecisions.first { $0.kind == .publicationReadiness }
         XCTAssertTrue(readiness?.descriptor.contains("readyForPrimaryPublication") == true)

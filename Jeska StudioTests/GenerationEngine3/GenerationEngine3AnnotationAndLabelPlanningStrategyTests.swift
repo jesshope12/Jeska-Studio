@@ -311,6 +311,31 @@ final class GenerationEngine3AnnotationAndLabelPlanningStrategyTests: XCTestCase
         )
     }
 
+    private func compactAuthority(
+        for chain: AdmittedChain
+    ) throws -> GenerationEngine3QualityValidationBoundaryCompactAuthority {
+        try GenerationEngine3QualityValidationCompactProjectionBuilder.project(
+            chain.qualityValidation,
+            paintabilityEvaluation: chain.paintabilityEvaluation,
+            expecting: GenerationEngine3LateStageCompactProjectionExpectation(
+                sourceDomain: .qualityValidation,
+                identity: GenerationEngine3LateStageCompactIdentityBinding(
+                    artworkIdentity: chain.qualityValidation.context.artworkIdentity,
+                    runIdentity: chain.qualityValidation.context.runIdentity,
+                    sourceIdentity: chain.qualityValidation.context.sourceIdentity,
+                    configurationIdentity: chain.qualityValidation.context.configurationIdentity
+                ),
+                passLineage: GenerationEngine3LateStageCompactPassLineage(
+                    authoringPassIdentity: chain.artworkRepresentation.context.authoringPassIdentity,
+                    constructionPassIdentity: chain.regionModel.context.constructionPassIdentity,
+                    refinementPassIdentity: chain.refinedGeometry.context.refinementPassIdentity,
+                    evaluationPassIdentity: chain.paintabilityEvaluation.context.evaluationPassIdentity,
+                    validationPassIdentity: chain.qualityValidation.context.validationPassIdentity
+                )
+            )
+        )
+    }
+
     private func roundTrip<T: Codable & Equatable>(_ value: T) throws -> T {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys]
@@ -470,6 +495,104 @@ final class GenerationEngine3AnnotationAndLabelPlanningStrategyTests: XCTestCase
 
     // MARK: - Valid admission
 
+    func testAnnotationCompactAuthorityProducesExactlyFiveDeterministicAnchorProposals() throws {
+        var run = makeRun()
+        var diagnostics = makeCollector(for: run)
+        try admit(&run, diagnostics: &diagnostics)
+        let chain = try makeAdmittedChain(for: run)
+        let sourceBefore = chain.qualityValidation
+        let compact = try compactAuthority(for: chain)
+        let proposals = try (0..<5).map { _ in
+            try GenerationEngine3AnnotationAndLabelPlanningStrategyPolicy.default.proposals(
+                from: compact
+            )
+        }
+        let first = try XCTUnwrap(proposals.first)
+        XCTAssertEqual(first.count, 5)
+        XCTAssertEqual(
+            first.map(\.kind),
+            GenerationEngine3AnnotationAndLabelPlanningStrategyKind.allCases
+        )
+        XCTAssertTrue(proposals.dropFirst().allSatisfy { $0 == first })
+        guard case let .qualityValidation(_, anchorIdentifier) =
+            compact.strategy.lineageAnchor.identityKey
+        else {
+            return XCTFail("Expected QV finding-first anchor")
+        }
+        XCTAssertEqual(
+            Set(first.map(\.sourceQualityValidationDecisionIdentifier)),
+            Set([anchorIdentifier])
+        )
+        XCTAssertEqual(chain.qualityValidation, sourceBefore)
+    }
+
+    func testAnnotationStrategistRejectsMissingCompactAuthorityWithoutFallback() throws {
+        var run = makeRun()
+        var diagnostics = makeCollector(for: run)
+        try admit(&run, diagnostics: &diagnostics)
+        let chain = try makeAdmittedChain(for: run)
+        var decisions = chain.planningCollection
+        let result = try GenerationEngine3AnnotationAndLabelPlanningStrategist.strategise(
+            compactAuthority: nil,
+            qualityValidation: chain.qualityValidation,
+            paintabilityEvaluation: chain.paintabilityEvaluation,
+            refinedGeometry: chain.refinedGeometry,
+            regionModel: chain.regionModel,
+            artworkRepresentation: chain.artworkRepresentation,
+            planningPassIdentity: chain.planningPass,
+            into: &run,
+            decisionCollection: &decisions,
+            diagnostics: &diagnostics
+        )
+        guard case let .rejected(error) = result else {
+            return XCTFail("Expected missing compact authority rejection")
+        }
+        XCTAssertEqual(error.kind, .missingRequiredFacet)
+        XCTAssertTrue(error.detail.contains("fallback is prohibited"))
+        XCTAssertTrue(decisions.isEmpty)
+    }
+
+    func testAnnotationStrategistRejectsInvalidCompactIntegrityReference() throws {
+        var run = makeRun()
+        var diagnostics = makeCollector(for: run)
+        try admit(&run, diagnostics: &diagnostics)
+        let chain = try makeAdmittedChain(for: run)
+        let valid = try compactAuthority(for: chain)
+        guard case let .qualityValidation(_, anchorIdentifier) =
+            valid.strategy.lineageAnchor.identityKey
+        else {
+            return XCTFail("Expected QV finding-first anchor")
+        }
+        let invalid = try GenerationEngine3QualityValidationBoundaryCompactAuthority(
+            strategy: valid.strategy,
+            integrityDecisionIdentifierSet:
+                GenerationEngine3QualityValidationCompactIntegrityIdentifierSet(
+                    orderedDecisionIdentifiers: [
+                        anchorIdentifier,
+                        GenerationEngine3QualityValidationDecisionIdentifier("unresolved-qv"),
+                    ]
+                )
+        )
+        var decisions = chain.planningCollection
+        let result = try GenerationEngine3AnnotationAndLabelPlanningStrategist.strategise(
+            compactAuthority: invalid,
+            qualityValidation: chain.qualityValidation,
+            paintabilityEvaluation: chain.paintabilityEvaluation,
+            refinedGeometry: chain.refinedGeometry,
+            regionModel: chain.regionModel,
+            artworkRepresentation: chain.artworkRepresentation,
+            planningPassIdentity: chain.planningPass,
+            into: &run,
+            decisionCollection: &decisions,
+            diagnostics: &diagnostics
+        )
+        guard case let .rejected(error) = result else {
+            return XCTFail("Expected invalid compact integrity rejection")
+        }
+        XCTAssertEqual(error.kind, .contractUnmet)
+        XCTAssertTrue(decisions.isEmpty)
+    }
+
     func testAnnotationAndLabelPlanningStrategistTransformsQualityValidationIntoDecisions() throws {
         var run = makeRun()
         var diagnostics = makeCollector(for: run)
@@ -587,18 +710,19 @@ final class GenerationEngine3AnnotationAndLabelPlanningStrategyTests: XCTestCase
 
         XCTAssertEqual(
             strategy.kinds.filter { $0 == .planningSequencing }.count,
-            chain.qualityValidation.groupCount
+            1
         )
         XCTAssertEqual(
             strategy.kinds.filter { $0 == .planningOrder }.count,
-            chain.qualityValidation.groupCount
+            1
         )
         XCTAssertEqual(
             strategy.kinds.filter { $0 == .planningPriority }.count,
-            chain.qualityValidation.decisionCount
+            1
         )
         XCTAssertEqual(strategy.kinds.filter { $0 == .annotationPlanningReadiness }.count, 1)
         XCTAssertEqual(strategy.kinds.filter { $0 == .planningConfidence }.count, 1)
+        XCTAssertEqual(strategy.count, 5)
     }
 
     // MARK: - Fail-closed eligibility
@@ -1393,13 +1517,9 @@ final class GenerationEngine3AnnotationAndLabelPlanningStrategyTests: XCTestCase
             decisionCollection.ordered.sorted()
         )
 
-        let firstKinds = Array(strategy.kinds.prefix(chain.qualityValidation.groupCount))
         XCTAssertEqual(
-            firstKinds,
-            Array(
-                repeating: GenerationEngine3AnnotationAndLabelPlanningStrategyKind.planningSequencing,
-                count: chain.qualityValidation.groupCount
-            )
+            strategy.kinds,
+            GenerationEngine3AnnotationAndLabelPlanningStrategyKind.allCases
         )
     }
 

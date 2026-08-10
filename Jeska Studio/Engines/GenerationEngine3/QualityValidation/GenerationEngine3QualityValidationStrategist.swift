@@ -23,6 +23,66 @@ import Foundation
 nonisolated struct GenerationEngine3QualityValidationStrategist: GenerationEngine3Subsystem {
     static let domain: GenerationEngine3Domain = .qualityValidation
 
+    /// Projects the retained authoritative PE product, then delegates to compact consumption.
+    @discardableResult
+    static func strategise(
+        paintabilityEvaluation: GenerationEngine3PaintabilityEvaluation,
+        refinedGeometry: GenerationEngine3RefinedGeometry,
+        regionModel: GenerationEngine3RegionModel,
+        artworkRepresentation: GenerationEngine3ArtworkRepresentation,
+        policy: GenerationEngine3QualityValidationStrategyPolicy = .default,
+        validationPassIdentity: GenerationEngine3QualityValidationPassIdentity,
+        into run: inout GenerationEngine3Run,
+        decisionCollection: inout GenerationEngine3QualityValidationDecisionCollection,
+        diagnostics: inout GenerationEngine3DiagnosticCollector
+    ) throws -> GenerationEngine3QualityValidationStrategyResult {
+        let compactAuthority: GenerationEngine3PaintabilityEvaluationBoundaryCompactAuthority?
+        let compactProjectionError: GenerationEngine3ContractError?
+        do {
+            compactAuthority = try GenerationEngine3PaintabilityEvaluationCompactProjectionBuilder.project(
+                paintabilityEvaluation,
+                refinedGeometry: refinedGeometry,
+                expecting: GenerationEngine3LateStageCompactProjectionExpectation(
+                    sourceDomain: .paintabilityEvaluation,
+                    identity: GenerationEngine3LateStageCompactIdentityBinding(
+                        artworkIdentity: paintabilityEvaluation.context.artworkIdentity,
+                        runIdentity: paintabilityEvaluation.context.runIdentity,
+                        sourceIdentity: paintabilityEvaluation.context.sourceIdentity,
+                        configurationIdentity: paintabilityEvaluation.context.configurationIdentity
+                    ),
+                    passLineage: GenerationEngine3LateStageCompactPassLineage(
+                        authoringPassIdentity: artworkRepresentation.context.authoringPassIdentity,
+                        constructionPassIdentity: regionModel.context.constructionPassIdentity,
+                        refinementPassIdentity: refinedGeometry.context.refinementPassIdentity,
+                        evaluationPassIdentity: paintabilityEvaluation.context.evaluationPassIdentity
+                    )
+                )
+            )
+            compactProjectionError = nil
+        } catch {
+            compactAuthority = nil
+            let cause = error as? GenerationEngine3ContractError
+            compactProjectionError = GenerationEngine3ContractError(
+                domain: .qualityValidation,
+                kind: cause?.kind ?? .contractUnmet,
+                detail: "Quality Validation Strategy PE compact projection failed closed: \(cause?.detail ?? error.localizedDescription)"
+            )
+        }
+        return try strategise(
+            compactAuthority: compactAuthority,
+            compactProjectionError: compactProjectionError,
+            paintabilityEvaluation: paintabilityEvaluation,
+            refinedGeometry: refinedGeometry,
+            regionModel: regionModel,
+            artworkRepresentation: artworkRepresentation,
+            policy: policy,
+            validationPassIdentity: validationPassIdentity,
+            into: &run,
+            decisionCollection: &decisionCollection,
+            diagnostics: &diagnostics
+        )
+    }
+
     /// Strategises validation decisions from admitted authorities into `decisionCollection`.
     ///
     /// Success:
@@ -39,6 +99,8 @@ nonisolated struct GenerationEngine3QualityValidationStrategist: GenerationEngin
     /// - does not write quality validation product, annotation, or publication content
     @discardableResult
     static func strategise(
+        compactAuthority: GenerationEngine3PaintabilityEvaluationBoundaryCompactAuthority?,
+        compactProjectionError: GenerationEngine3ContractError? = nil,
         paintabilityEvaluation: GenerationEngine3PaintabilityEvaluation,
         refinedGeometry: GenerationEngine3RefinedGeometry,
         regionModel: GenerationEngine3RegionModel,
@@ -94,9 +156,40 @@ nonisolated struct GenerationEngine3QualityValidationStrategist: GenerationEngin
             return .rejected(eligibilityError)
         }
 
+        guard let compactAuthority else {
+            let error = compactProjectionError ?? GenerationEngine3ContractError(
+                domain: .qualityValidation,
+                kind: .missingRequiredFacet,
+                detail: "Quality Validation Strategy requires PE compact authority; full Paintability Evaluation collection fallback is prohibited."
+            )
+            try recordRejection(
+                error,
+                using: recorder,
+                diagnostics: &diagnostics,
+                into: &run
+            )
+            return .rejected(error)
+        }
+
+        if let compactError = validateCompactAuthority(
+            compactAuthority,
+            paintabilityEvaluation: paintabilityEvaluation,
+            refinedGeometry: refinedGeometry,
+            validationContext: decisionCollection.context,
+            against: run
+        ) {
+            try recordRejection(
+                compactError,
+                using: recorder,
+                diagnostics: &diagnostics,
+                into: &run
+            )
+            return .rejected(compactError)
+        }
+
         let proposals: [GenerationEngine3QualityValidationStrategyDecisionProposal]
         do {
-            proposals = try policy.proposals(from: paintabilityEvaluation)
+            proposals = try policy.proposals(from: compactAuthority)
         } catch {
             let contractError = (error as? GenerationEngine3ContractError) ?? GenerationEngine3ContractError(
                 domain: .qualityValidation,
@@ -183,16 +276,16 @@ nonisolated struct GenerationEngine3QualityValidationStrategist: GenerationEngin
         decisionCollection = workingCollection
 
         let strategy = GenerationEngine3QualityValidationStrategy(
-            sourceIdentity: paintabilityEvaluation.context.sourceIdentity,
+            sourceIdentity: compactAuthority.strategy.identity.sourceIdentity,
             authoringPassIdentity: artworkRepresentation.context.authoringPassIdentity,
             constructionPassIdentity: regionModel.context.constructionPassIdentity,
             refinementPassIdentity: refinedGeometry.context.refinementPassIdentity,
-            evaluationPassIdentity: paintabilityEvaluation.context.evaluationPassIdentity,
+            evaluationPassIdentity: compactAuthority.strategy.sourcePassIdentity,
             validationPassIdentity: validationPassIdentity,
             configurationIdentity: run.configuration.identity,
             runIdentity: run.runIdentity,
-            evaluationConfidence: paintabilityEvaluation.evaluationConfidence,
-            evaluationState: paintabilityEvaluation.evaluationState,
+            evaluationConfidence: compactAuthority.strategy.confidence,
+            evaluationState: compactAuthority.strategy.state,
             strategyDecisions: strategyDecisions
         )
 
@@ -204,8 +297,8 @@ nonisolated struct GenerationEngine3QualityValidationStrategist: GenerationEngin
             metadata: GenerationEngine3DiagnosticMetadata(entries: [
                 "qualityValidationStrategyDecisionCount": String(strategyDecisions.count),
                 "kinds": strategyDecisions.map(\.kind.rawValue).joined(separator: ","),
-                "evaluationConfidence": paintabilityEvaluation.evaluationConfidence.rawValue,
-                "evaluationState": paintabilityEvaluation.evaluationState.rawValue,
+                "evaluationConfidence": compactAuthority.strategy.confidence.rawValue,
+                "evaluationState": compactAuthority.strategy.state.rawValue,
             ])
         )
         try run.appendDiagnostic(diagnostic)
@@ -214,6 +307,103 @@ nonisolated struct GenerationEngine3QualityValidationStrategist: GenerationEngin
     }
 
     // MARK: - Private
+
+    private static func validateCompactAuthority(
+        _ authority: GenerationEngine3PaintabilityEvaluationBoundaryCompactAuthority,
+        paintabilityEvaluation: GenerationEngine3PaintabilityEvaluation,
+        refinedGeometry: GenerationEngine3RefinedGeometry,
+        validationContext: GenerationEngine3QualityValidationDecisionContext,
+        against run: GenerationEngine3Run
+    ) -> GenerationEngine3ContractError? {
+        let strategy = authority.strategy
+        let identity = strategy.identity
+        let sourceContext = paintabilityEvaluation.context
+        let lineage = strategy.passLineage
+
+        guard identity.artworkIdentity == run.provenance.artworkIdentity,
+              identity.runIdentity == run.runIdentity,
+              identity.configurationIdentity == run.configuration.identity,
+              identity.artworkIdentity == validationContext.artworkIdentity,
+              identity.runIdentity == validationContext.runIdentity,
+              identity.sourceIdentity == validationContext.sourceIdentity,
+              identity.configurationIdentity == validationContext.configurationIdentity
+        else {
+            return GenerationEngine3ContractError(
+                domain: .qualityValidation,
+                kind: .ownershipViolation,
+                detail: "Quality Validation Strategy PE compact authority identity does not match the run or validation context."
+            )
+        }
+        guard strategy.sourcePassIdentity == sourceContext.evaluationPassIdentity,
+              lineage.authoringPassIdentity == validationContext.authoringPassIdentity,
+              lineage.constructionPassIdentity == sourceContext.constructionPassIdentity,
+              lineage.refinementPassIdentity == sourceContext.refinementPassIdentity,
+              lineage.evaluationPassIdentity == sourceContext.evaluationPassIdentity,
+              lineage.validationPassIdentity == nil,
+              lineage.planningPassIdentity == nil
+        else {
+            return GenerationEngine3ContractError(
+                domain: .qualityValidation,
+                kind: .ownershipViolation,
+                detail: "Quality Validation Strategy PE compact authority pass lineage is invalid."
+            )
+        }
+        guard strategy.nonEmpty,
+              authority.hasClassifiablePaintabilityContent,
+              !authority.integrityDecisionIdentifierSet.isEmpty,
+              authority.geometrySourceIntegrity.nonEmpty,
+              strategy.state == .validationReady,
+              strategy.confidence == .strong || strategy.confidence == .moderate
+        else {
+            return GenerationEngine3ContractError(
+                domain: .qualityValidation,
+                kind: .contractUnmet,
+                detail: "Quality Validation Strategy PE compact authority lacks required state, confidence, evidence, or integrity."
+            )
+        }
+        guard case let .paintabilityEvaluation(pass, anchorIdentifier) =
+                strategy.lineageAnchor.identityKey,
+              pass == strategy.sourcePassIdentity,
+              authority.integrityDecisionIdentifierSet.contains(anchorIdentifier),
+              let anchorDecision = paintabilityEvaluation.orderedDecisions.first(where: {
+                  $0.identifier == anchorIdentifier
+              }),
+              GenerationEngine3PaintabilityEvaluationGroupKind.classifying(anchorDecision) != nil,
+              anchorDecision.context == sourceContext,
+              anchorDecision.ordinal == strategy.lineageAnchor.ordinal,
+              anchorDecision.descriptor == strategy.lineageAnchor.descriptor
+        else {
+            return GenerationEngine3ContractError(
+                domain: .qualityValidation,
+                kind: .contractUnmet,
+                detail: "Quality Validation Strategy PE compact finding-first anchor is missing, invalid, or unresolved."
+            )
+        }
+        for identifier in authority.integrityDecisionIdentifierSet.orderedDecisionIdentifiers {
+            guard let decision = paintabilityEvaluation.orderedDecisions.first(where: {
+                $0.identifier == identifier
+            }), GenerationEngine3PaintabilityEvaluationGroupKind.classifying(decision) != nil
+            else {
+                return GenerationEngine3ContractError(
+                    domain: .qualityValidation,
+                    kind: .contractUnmet,
+                    detail: "Quality Validation Strategy PE compact integrity reference is invalid or unresolved."
+                )
+            }
+        }
+        for identifier in authority.geometrySourceIntegrity.orderedGeometryRefinementDecisionIdentifiers {
+            guard refinedGeometry.orderedDecisions.contains(where: {
+                $0.identifier == identifier
+            }) else {
+                return GenerationEngine3ContractError(
+                    domain: .qualityValidation,
+                    kind: .contractUnmet,
+                    detail: "Quality Validation Strategy PE compact geometry integrity reference is invalid or unresolved."
+                )
+            }
+        }
+        return nil
+    }
 
     private static func recordRejection(
         _ error: GenerationEngine3ContractError,
