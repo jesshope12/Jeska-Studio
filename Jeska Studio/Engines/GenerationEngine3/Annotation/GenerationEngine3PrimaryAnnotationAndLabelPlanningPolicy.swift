@@ -564,7 +564,7 @@ nonisolated struct GenerationEngine3PrimaryAnnotationAndLabelPlanningPolicy: Sen
                     proposals.append(
                         proposal(
                             kind: kind,
-                            token: "\(regionToken).\(outcome.token)",
+                            token: "\(index).\(regionToken).\(outcome.token)",
                             strategyDecision: anchorStrategy,
                             validationDecision: anchorValidation,
                             confidence: outcome.confidence,
