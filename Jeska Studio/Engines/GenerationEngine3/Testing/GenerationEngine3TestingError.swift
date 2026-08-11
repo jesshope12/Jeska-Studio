@@ -17,4 +17,7 @@ nonisolated enum GenerationEngine3TestingError: Error, Sendable, Equatable {
 
     /// A configuration value was not usable for testing/benchmarking.
     case invalidConfiguration(String)
+
+    /// Repeated measurement iterations produced inconsistent authoritative results.
+    case nonDeterministicResult(String)
 }

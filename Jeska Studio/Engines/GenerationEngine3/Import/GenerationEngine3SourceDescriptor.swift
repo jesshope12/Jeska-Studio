@@ -39,10 +39,23 @@ nonisolated struct GenerationEngine3SourceSuitability: Sendable, Hashable, Codab
 ///
 /// Describes provenance identity material and admission-relevant declarations.
 /// Does not carry pixels, decoded buffers, visual evidence, or artistic intent.
+///
+/// ## Source-reference compatibility boundary (E3.64)
+///
+/// `sourceReference: String` remains required compatibility identity material for
+/// completed GE3 admission, validation, provider metadata, and Source Identity
+/// derivation contracts. It is never an independent physical-decode authority.
+///
+/// Production Import decode admission uses a validated
+/// `GenerationEngine3SourceReference`. `GenerationEngine3DecodedSourceFactory`
+/// requires that typed reference and rejects any String that does not exactly
+/// match `canonicalString`, so the opaque String cannot bypass typed validation.
 nonisolated struct GenerationEngine3SourceDescriptor: Sendable, Hashable, Codable {
-    /// Opaque external source reference (path token, URI token, fixture id, etc.).
+    /// Compatibility identity material (path token, URI token, fixture id, or
+    /// `GenerationEngine3SourceReference.canonicalString`).
     ///
-    /// Treated as identity material only — never opened or decoded by admission.
+    /// Treated as admission/identity material only — never opened or decoded by
+    /// admission, and never sufficient alone for physical raster interpretation.
     let sourceReference: String
 
     /// Declared source kind for supported-kind admission checks.
@@ -51,6 +64,10 @@ nonisolated struct GenerationEngine3SourceDescriptor: Sendable, Hashable, Codabl
     /// Declared suitability for beginning generation.
     let suitability: GenerationEngine3SourceSuitability
 
+    /// Compatibility/admission constructor. Does not validate a local-file URL.
+    ///
+    /// Physical decode still requires a separately validated
+    /// `GenerationEngine3SourceReference` at the Import factory boundary.
     init(
         sourceReference: String,
         sourceKind: GenerationEngine3SourceKind,
@@ -59,6 +76,19 @@ nonisolated struct GenerationEngine3SourceDescriptor: Sendable, Hashable, Codabl
         self.sourceReference = sourceReference
         self.sourceKind = sourceKind
         self.suitability = suitability
+    }
+
+    /// Production raster descriptor whose compatibility String is bound to a
+    /// validated typed local-file reference.
+    init(
+        sourceReference: GenerationEngine3SourceReference,
+        suitability: GenerationEngine3SourceSuitability = .suitable
+    ) {
+        self.init(
+            sourceReference: sourceReference.canonicalString,
+            sourceKind: .rasterImage,
+            suitability: suitability
+        )
     }
 
     /// Deterministic Source Identity derived from this descriptor.

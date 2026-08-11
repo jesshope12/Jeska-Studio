@@ -7,6 +7,24 @@
 
 import Foundation
 
+/// Structured Import detail carried by the existing GE3 contract-error authority.
+///
+/// This is diagnostic detail, not a parallel `Error` hierarchy.
+nonisolated enum GenerationEngine3ImportFailureReason: String, Sendable, Hashable, Codable, CaseIterable {
+    case unsupportedSourceReference
+    case sourceSnapshotFailure
+    case unsupportedFormat
+    case malformedSource
+    case invalidDimensions
+    case unsupportedProfile
+    case malformedProfile
+    case unsupportedColourModel
+    case colourConversionFailure
+    case invalidAlpha
+    case invalidColourData
+    case resourceLimitExceeded
+}
+
 /// Architectural categories for Generation Engine 3 fail-closed outcomes.
 nonisolated enum GenerationEngine3FailureKind: String, Sendable, Hashable, CaseIterable {
     /// Source material was not admitted.
@@ -48,14 +66,29 @@ nonisolated struct GenerationEngine3ContractError: GenerationEngine3Error, Hasha
     let domain: GenerationEngine3Domain
     let kind: GenerationEngine3FailureKind
     let detail: String
+    let importReason: GenerationEngine3ImportFailureReason?
 
     init(
         domain: GenerationEngine3Domain,
         kind: GenerationEngine3FailureKind,
-        detail: String
+        detail: String,
+        importReason: GenerationEngine3ImportFailureReason? = nil
     ) {
         self.domain = domain
         self.kind = kind
         self.detail = detail
+        self.importReason = importReason
+    }
+
+    static func importFailure(
+        _ reason: GenerationEngine3ImportFailureReason,
+        detail: String
+    ) -> GenerationEngine3ContractError {
+        GenerationEngine3ContractError(
+            domain: .import,
+            kind: .contractUnmet,
+            detail: detail,
+            importReason: reason
+        )
     }
 }

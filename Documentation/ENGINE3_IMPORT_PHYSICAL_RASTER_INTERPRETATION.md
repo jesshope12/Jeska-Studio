@@ -620,3 +620,197 @@ E3.64 may begin after review of this contract. It must:
 All physical interpretation mechanics are sufficiently precise for implementation. Remaining work is implementation conformance and the explicitly measurement-driven resource envelope, not an unresolved colour or alpha policy.
 
 **E3.64A = COMPLETE — IMPLEMENTATION UNBLOCKED.**
+
+---
+
+# E3.64 — IMPLEMENTATION
+
+**Milestone:** E3.64 — Import Decoded Source Authority
+**Status:** Implementation complete for Import physical decode/measurement; production numeric limits remain pending
+**Policy identity:** `ge3.physical-raster.v1`
+**Date:** 2026-08-11
+
+This section records the concrete Import implementation that realises E3.64A. All E3.64A history above is preserved unchanged.
+
+## Actual implementation types
+
+| Type | Role |
+|------|------|
+| `GenerationEngine3SourceReference` | Validated absolute local-file URL (PNG/JPEG only) |
+| `GenerationEngine3EncodedSourceSnapshot` | Complete immutable encoded bytes bound to Source Identity |
+| `GenerationEngine3SourceSnapshotAcquirer` | Import-owned one-shot local-file acquisition |
+| `GenerationEngine3RasterResourceEnvelope` | Explicit caller-supplied `developmentSafetyGuard` (no defaults) |
+| `GenerationEngine3RasterProfilePolicy` | Raw PNG/JPEG ICC extraction + finite SHA-256 registry |
+| `GenerationEngine3PhysicalRasterMath` | Strict binary64 transfer/matrix/alpha kernel |
+| `GenerationEngine3RasterInterpreter` | ImageIO sample decode + policy math + orientation |
+| `GenerationEngine3PhysicalRaster` / `GenerationEngine3PhysicalRGB` | Opaque Float32 nonlinear-sRGB authority |
+| `GenerationEngine3DecodedSourceAuthority` | Immutable Import decode result + provenance/metrics |
+| `GenerationEngine3DecodedSourceFactory` | Sole production construction boundary |
+| `GenerationEngine3RasterMeasurementHarness` | Warm-iteration measurement infrastructure |
+
+## Source-reference authority
+
+Completed GE3 admission/validation/provider contracts still require
+`GenerationEngine3SourceDescriptor.sourceReference: String` as identity material.
+
+E3.64 resolution:
+
+- retain the String as **compatibility identity material only**;
+- make `GenerationEngine3SourceReference` the **sole authoritative Import decode path**;
+- `GenerationEngine3DecodedSourceFactory` requires the typed reference and rejects any
+  String that does not exactly equal `canonicalString`;
+- therefore the opaque String cannot bypass typed validation.
+
+Network, remote-file-host, relative (`baseURL != nil`), and non-PNG/JPEG references fail closed in `GenerationEngine3SourceReference`.
+
+## Snapshot behaviour
+
+`GenerationEngine3SourceSnapshotAcquirer` reads the complete regular file once, checks size against the caller envelope, verifies metadata before/after read, and stores value-semantic `Data`. Later filesystem mutation cannot alter an already-acquired snapshot or its decoded authority.
+
+## Profile registration and ICC identification
+
+Registry (unchanged from E3.64A):
+
+- sRGB SHA-256 `2b3aa1645779a9e634744faf9b01e9102b0c9b88fd6deced7934df86b949af7e` (3144 bytes)
+- Display P3 SHA-256 `0ff6958f98684c61f6bbdce1368ddeaf3873baf84545baba482e920d92a914c0` (536 bytes)
+
+Identification uses the exact embedded ICC payload from the immutable snapshot
+(PNG `iCCP` zlib payload or JPEG `APP2` `ICC_PROFILE` concatenation). Profile
+names / `CGColorSpaceGetName` are never sufficient. Untagged RGB PNG/JPEG with no
+embedded ICC becomes `.untaggedSRGB`.
+
+PNG `iCCP` decompression uses libz (`inflateInit2` windowBits 15). Compression.framework
+`InputFilter(.zlib)` was measured to reject valid ImageIO-emitted iCCP streams on the
+supported host and is therefore not used for profile extraction.
+
+## sRGB path
+
+Tagged registered sRGB and untagged-as-sRGB:
+
+1. normalize integer samples to binary64;
+2. unpremultiply when required;
+3. decode standard sRGB transfer;
+4. skip primary matrix;
+5. composite against linear white;
+6. encode sRGB transfer;
+7. round once to Float32.
+
+## Display P3 path
+
+Tagged registered Display P3:
+
+1. transfer-decode source components;
+2. apply the frozen policy-v1 binary64 matrix;
+3. clamp linear sRGB to `[0, 1]`;
+4. composite / encode / Float32 as above.
+
+## Exact matrix
+
+Normative hex matrix from E3.64A §5.2 is implemented literally in
+`GenerationEngine3PhysicalRasterMath.convertDisplayP3ToLinearSRGB`.
+
+## Gamut handling
+
+Relative colorimetric per-channel clamp to `[0, 1]` after the P3 matrix and before alpha compositing. No BPC, no perceptual mapping, no display state.
+
+## Alpha implementation
+
+- alpha is linear coverage, never transfer-encoded;
+- `a == 0` emits exact `(1,1,1)` and does not read/use hidden RGB;
+- `a == 1` preserves canonicalized source RGB after final Float32 rounding;
+- `0 < a < 1` uses linear source-over against white;
+- invalid/out-of-range alpha and illegal premultiplied pairs fail `invalidAlpha`.
+
+## Float32 representation
+
+Canonical storage is opaque nonlinear sRGB `Float32` RGB in `[0, 1]`, top-left origin, +X right, +Y down, row-major `y * width + x`, policy identity `ge3.physical-raster.v1`.
+
+## Policy version
+
+`GenerationEngine3RasterInterpretationPolicy.physicalRasterV1` identifier:
+`ge3.physical-raster.v1`.
+
+Decoder provenance records:
+`imageio+<operatingSystemVersionString>+ge3-physical-raster-math-v1`.
+
+## ImageIO conformance findings
+
+Validated by focused tests and decode guards:
+
+- channel ordering derived from `CGImage.alphaInfo` / bitmap byte order (RGB + optional alpha; 8/16-bit integer only);
+- float/indexed/non-RGB models rejected;
+- alpha representation distinguished as straight vs premultiplied and unpremultiplied before math;
+- orientation read from ImageIO properties and normalized in Import (no thumbnail-transform API);
+- embedded ICC taken from container bytes, not ImageIO-inferred names;
+- untagged detection is container absence of ICC;
+- guard rejects silent ImageIO family conversion (e.g. tagged P3 exposed as named sRGB, or untagged exposed as Display P3).
+
+ImageIO is used only for container/sample decode. Colour conversion authority remains the GE3 math kernel.
+
+## Golden-vector results
+
+Independent offline IEEE-754 binary64 vectors (CPython) were hardcoded as expected
+bit patterns and compared to `GenerationEngine3PhysicalRasterMath` on the supported
+macOS host. Covered:
+
+- sRGB transfer decode/encode boundaries;
+- opaque sRGB Float32 round-trip boundaries;
+- Display P3 gray stability;
+- Display P3 pure-red gamut clamp;
+- representative P3 in/out-of-gamut triple;
+- alpha 0 white;
+- alpha 1 preserve;
+- representative partial alpha values;
+- hidden-RGB-under-alpha-0 bypass behaviour.
+
+## Foundation.pow conformance result
+
+`Foundation.pow` is used for the transfer powers. E3.64 does **not** claim portable
+bit-identical results on every OS/CPU merely because source calls `pow`.
+
+On the supported macOS/arm64 Studio host, Foundation.pow matched every independently
+derived golden vector in this suite. That is accepted evidence for this environment.
+A future OS/runtime that diverges from those vectors requires a deterministic
+alternative or a new policy version.
+
+## Resource measurement status
+
+```
+production corpus unavailable; numeric production limits remain pending.
+```
+
+`Documentation/TEST_ARTWORK.md` names seven real artworks. They are not present in
+the repository and were not found at `~/Documents/Jeska/Test Artwork/`. No
+production artworks were fabricated.
+
+The measurement harness implements warm-iteration statistics (min/median/p95/max +
+raw samples) and can exercise genuine non-production fixtures such as
+`TestAssets/test-gradient.png`, clearly classified as engineering-only.
+
+Required production protocol once the seven artworks exist:
+
+- 5 cold-process runs;
+- 2 unrecorded warmups;
+- 20 measured warm runs;
+- encoded bytes, width/height/pixels, decoded raster bytes, peak working memory,
+  decode/conversion/compositing/relevant generation runtime.
+
+## Numeric-limit status
+
+All production numeric limits remain:
+
+```
+PENDING MEASUREMENT — no arbitrary values, no silent defaults.
+```
+
+`GenerationEngine3RasterResourceEnvelope` is an explicit caller-supplied
+`developmentSafetyGuard` for development/measurement only. It is not a hidden
+production policy and has no default values.
+
+## Known limitations
+
+1. Production decode remains disabled until reviewed numeric limits exist.
+2. Real seven-artwork measurement has not been executed (corpus unavailable).
+3. Foundation.pow determinism is evidenced on the supported macOS host only.
+4. Runtime Composer is not yet wired to consume decoded authority (out of E3.64 scope).
+5. Engine 1 / palette / geometry / annotation / Publication / Export / `.jeska` / R6 remain untouched.
