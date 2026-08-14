@@ -1537,6 +1537,7 @@ If a proposed change violates these rules, redesign the change — do not let pl
 - `Documentation/GEOMETRY_REFINEMENT_ARCHITECTURE.md` — Supplies authoritative Refined Geometry for placement planning against current form.
 - `Documentation/REGION_MODEL_ARCHITECTURE.md` — Authoritative Region Model entities labels may associate with.
 - `Documentation/REGION_CONSTRUCTION_ARCHITECTURE.md` — Creates the structural foundation later annotated.
+- `Documentation/ENGINE3_PHYSICAL_ANNOTATION.md` — Physical numeric label coordinates derived from physical regions and physical geometry; not a replacement for this semantic Annotation & Label Planning owner.
 - `Documentation/ARTWORK_AUTHORING_ARCHITECTURE.md` — Supplies authoritative Artwork Representation admitted where planning has an explicit reason.
 - `Documentation/CANONICAL_ARTWORK_MODEL.md` — Hosts owned Label Plan facet under later implementation enrichment.
 - `Documentation/ARTWORK_GRAPH_ARCHITECTURE.md` — Relational structure on which planning evidence may hang.

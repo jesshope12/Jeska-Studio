@@ -1088,6 +1088,7 @@ If a proposed change violates these rules, redesign the change — do not carve 
 - `Documentation/ENGINE3_PHYSICAL_PALETTE.md` — Physical palette authority derived from the canonical physical raster.
 - `Documentation/ENGINE3_PHYSICAL_REGIONS.md` — Physical region pixel-ownership authority derived from the physical raster and physical palette.
 - `Documentation/ENGINE3_PHYSICAL_GEOMETRY.md` — Physical geometry derived from physical region membership; pixel ownership remains with physical regions.
+- `Documentation/ENGINE3_PHYSICAL_ANNOTATION.md` — Physical numeric annotations derived from physical regions and physical geometry; not a replacement for semantic Annotation & Label Planning.
 - `Documentation/REGION_MODEL_ARCHITECTURE.md` — Authoritative Region Model architecture (Milestone E3.12).
 - `Documentation/REGION_CONSTRUCTION_ARCHITECTURE.md` — Authoritative Region Construction architecture (Milestone E3.23).
 - `Documentation/GEOMETRY_REFINEMENT_ARCHITECTURE.md` — Authoritative Geometry Refinement architecture (Milestone E3.14).

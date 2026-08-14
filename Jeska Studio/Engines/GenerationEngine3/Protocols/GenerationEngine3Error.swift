@@ -77,6 +77,28 @@ nonisolated enum GenerationEngine3PhysicalGeometryFailureReason: String, Sendabl
     case unsatisfiableConstraints
 }
 
+/// Structured Physical Annotation Materialization detail carried by the existing
+/// GE3 contract-error authority.
+///
+/// This is diagnostic detail, not a parallel `Error` hierarchy and not a claim
+/// that semantic Annotation & Label Planning or legacy label maps own physical
+/// numeric annotations.
+nonisolated enum GenerationEngine3PhysicalAnnotationFailureReason: String, Sendable, Hashable, Codable, CaseIterable {
+    case missingPhysicalRegions
+    case missingPhysicalGeometry
+    case invalidMembership
+    case invalidGeometry
+    case missingPaintNumber
+    case invalidRasterValues
+    case missingLineage
+    case missingConfiguration
+    case missingPolicyIdentity
+    case lineageMismatch
+    case geometryMembershipDisagreement
+    case invalidPosition
+    case unsatisfiableConstraints
+}
+
 /// Architectural categories for Generation Engine 3 fail-closed outcomes.
 nonisolated enum GenerationEngine3FailureKind: String, Sendable, Hashable, CaseIterable {
     /// Source material was not admitted.
@@ -122,6 +144,7 @@ nonisolated struct GenerationEngine3ContractError: GenerationEngine3Error, Hasha
     let physicalPaletteReason: GenerationEngine3PhysicalPaletteFailureReason?
     let physicalRegionReason: GenerationEngine3PhysicalRegionFailureReason?
     let physicalGeometryReason: GenerationEngine3PhysicalGeometryFailureReason?
+    let physicalAnnotationReason: GenerationEngine3PhysicalAnnotationFailureReason?
 
     init(
         domain: GenerationEngine3Domain,
@@ -130,7 +153,8 @@ nonisolated struct GenerationEngine3ContractError: GenerationEngine3Error, Hasha
         importReason: GenerationEngine3ImportFailureReason? = nil,
         physicalPaletteReason: GenerationEngine3PhysicalPaletteFailureReason? = nil,
         physicalRegionReason: GenerationEngine3PhysicalRegionFailureReason? = nil,
-        physicalGeometryReason: GenerationEngine3PhysicalGeometryFailureReason? = nil
+        physicalGeometryReason: GenerationEngine3PhysicalGeometryFailureReason? = nil,
+        physicalAnnotationReason: GenerationEngine3PhysicalAnnotationFailureReason? = nil
     ) {
         self.domain = domain
         self.kind = kind
@@ -139,6 +163,7 @@ nonisolated struct GenerationEngine3ContractError: GenerationEngine3Error, Hasha
         self.physicalPaletteReason = physicalPaletteReason
         self.physicalRegionReason = physicalRegionReason
         self.physicalGeometryReason = physicalGeometryReason
+        self.physicalAnnotationReason = physicalAnnotationReason
     }
 
     static func importFailure(
@@ -239,6 +264,41 @@ nonisolated struct GenerationEngine3ContractError: GenerationEngine3Error, Hasha
             kind: kind,
             detail: detail,
             physicalGeometryReason: reason
+        )
+    }
+
+    /// Fail-closed Physical Annotation Materialization diagnostic.
+    ///
+    /// Uses the existing contract-error surface. This does not make semantic
+    /// Annotation & Label Planning or Engine 1 label maps the owner of
+    /// physical numeric annotations.
+    static func physicalAnnotationFailure(
+        _ reason: GenerationEngine3PhysicalAnnotationFailureReason,
+        detail: String
+    ) -> GenerationEngine3ContractError {
+        let kind: GenerationEngine3FailureKind
+        switch reason {
+        case .missingPhysicalRegions,
+             .missingPhysicalGeometry,
+             .missingPaintNumber,
+             .missingLineage,
+             .missingConfiguration,
+             .missingPolicyIdentity:
+            kind = .missingRequiredFacet
+        case .invalidMembership,
+             .invalidGeometry,
+             .invalidRasterValues,
+             .lineageMismatch,
+             .geometryMembershipDisagreement,
+             .invalidPosition,
+             .unsatisfiableConstraints:
+            kind = .contractUnmet
+        }
+        return GenerationEngine3ContractError(
+            domain: .labelPlanning,
+            kind: kind,
+            detail: detail,
+            physicalAnnotationReason: reason
         )
     }
 }

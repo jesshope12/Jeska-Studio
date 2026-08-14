@@ -592,6 +592,8 @@ Makes paintability a first-class authored concern with authority to inform refin
 
 Number placement preparation and related guidance layout for painter readability.
 
+Physical numeric annotations derived from physical region membership and physical geometry are owned by Physical Annotation Materialization (`Documentation/ENGINE3_PHYSICAL_ANNOTATION.md`, policy `ge3.physical-annotation.v1`). Those derived coordinates are not this facet’s semantic Label Plan content, not Engine 1 `RegionLabelMap` / `RegionLabelPlacement` output, and not exported label positions. The physical region remains the membership and paint-number authority; the annotation is a derived placement attached to that region.
+
 Conceptually includes:
 
 - Placement intent per region / number
@@ -999,6 +1001,7 @@ If a proposed feature cannot express its results in this model, redesign the fea
 - `Documentation/ENGINE3_PHYSICAL_PALETTE.md` — Physical palette authority derived from the canonical physical raster; not Palette Design content.
 - `Documentation/ENGINE3_PHYSICAL_REGIONS.md` — Physical region pixel-ownership authority derived from the physical raster and physical palette; not Region Design content.
 - `Documentation/ENGINE3_PHYSICAL_GEOMETRY.md` — Physical geometry derived from physical region membership; not semantic Geometry facet content.
+- `Documentation/ENGINE3_PHYSICAL_ANNOTATION.md` — Physical numeric annotations derived from physical regions and physical geometry; not semantic Label Plan content.
 - `Documentation/REGION_MODEL_ARCHITECTURE.md` — Authoritative Region Model architecture (Milestone E3.12); defines Paintable Region meaning hosted by Region Design and related facets.
 - `Documentation/REGION_CONSTRUCTION_ARCHITECTURE.md` — Authoritative Region Construction architecture (Milestone E3.23); primary writer of Region Design / Region Model.
 - `Documentation/GEOMETRY_REFINEMENT_ARCHITECTURE.md` — Authoritative Geometry Refinement architecture (Milestone E3.14); primary owner of Geometry after Region Construction.

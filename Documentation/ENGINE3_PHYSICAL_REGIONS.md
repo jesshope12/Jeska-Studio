@@ -4,7 +4,7 @@
 **Status:** Implemented — physical region authority derived from the E3.64 canonical physical raster and the E3.65 physical palette  
 **Policy identity:** `ge3.physical-regions.v1`  
 **Date:** 2026-08-14  
-**Authority:** Physical Region Materialization owns physical pixel membership. Derived physical contours are a later layer (`Documentation/ENGINE3_PHYSICAL_GEOMETRY.md`). This document does not authorise numeric labels, Publication, Export, `.jeska`, or R6.
+**Authority:** Physical Region Materialization owns physical pixel membership. Derived physical contours are a later layer (`Documentation/ENGINE3_PHYSICAL_GEOMETRY.md`). Derived numeric labels are a later layer (`Documentation/ENGINE3_PHYSICAL_ANNOTATION.md`). This document does not authorise Publication, Export, `.jeska`, or R6.
 
 ---
 
@@ -19,6 +19,7 @@
 | Intended region behaviour (primary/secondary posture, ordering, priority, readiness, confidence) | Region Construction semantic architecture |
 | Physical pixel ownership | Physical Region Materialization (`ge3.physical-regions.v1`) |
 | Derived physical contours | Physical Geometry Materialization (`ge3.physical-geometry.v1`) |
+| Derived numeric label coordinates | Physical Annotation Materialization (`ge3.physical-annotation.v1`) |
 | Authored Region Design / Paintable Regions | Region Construction (semantic Region Model; not this layer) |
 | Intended refinement behaviour / authored Geometry facet | Geometry Refinement (semantic architecture; not this layer) |
 
@@ -244,4 +245,4 @@ Physical regions are materially derived from the E3 physical raster and E3 physi
 
 This milestone ends at **physical raster + physical palette → physical regions**.
 
-Derived physical contours are owned by Physical Geometry Materialization (`Documentation/ENGINE3_PHYSICAL_GEOMETRY.md`). This document does not implement numeric label placement, publication, export, `.jeska` package changes, or R6.
+Derived physical contours are owned by Physical Geometry Materialization (`Documentation/ENGINE3_PHYSICAL_GEOMETRY.md`). Numeric label coordinates are owned by Physical Annotation Materialization (`Documentation/ENGINE3_PHYSICAL_ANNOTATION.md`). This document does not implement numeric label placement, publication, export, `.jeska` package changes, or R6.

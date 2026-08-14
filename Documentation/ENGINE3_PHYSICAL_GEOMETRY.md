@@ -4,7 +4,7 @@
 **Status:** Implemented — physical geometry derived from E3.66 physical region membership  
 **Policy identity:** `ge3.physical-geometry.v1`  
 **Date:** 2026-08-14  
-**Authority:** Physical Geometry Materialization owns the derived contour representation. Physical Region Materialization remains the pixel-membership authority. This document does not authorise numeric labels, Publication, Export, `.jeska`, or R6.
+**Authority:** Physical Geometry Materialization owns the derived contour representation. Physical Region Materialization remains the pixel-membership authority. Numeric label coordinates are a later derived layer (`Documentation/ENGINE3_PHYSICAL_ANNOTATION.md`). This document does not authorise Publication, Export, `.jeska`, or R6.
 
 ---
 
@@ -20,6 +20,7 @@ Physical geometry is a deterministic derived representation of that membership. 
 | Physical palette | Physical Palette Materialization (`ge3.physical-palette.v1`) |
 | Physical pixel ownership | Physical Region Materialization (`ge3.physical-regions.v1`) |
 | Derived physical contours | Physical Geometry Materialization (`ge3.physical-geometry.v1`) |
+| Derived numeric label coordinates | Physical Annotation Materialization (`ge3.physical-annotation.v1`) |
 | Intended refinement behaviour (form, ordering, priority, readiness, confidence) | Geometry Refinement semantic architecture |
 | Authored painter-facing Geometry facet | Geometry Refinement (semantic Refined Geometry; not this layer) |
 
@@ -248,4 +249,4 @@ If geometry is later rasterised, any difference from the label map is a validati
 
 This milestone ends at **physical regions → physical geometry**.
 
-It does not implement numeric label placement, label collision handling, annotation publication, quality publication, `.jeska` export, `geometry.bin` changes, palette JSON changes, publication transitions, or R6.
+Numeric label coordinates are owned by Physical Annotation Materialization (`Documentation/ENGINE3_PHYSICAL_ANNOTATION.md`). This document does not implement numeric label placement, label collision handling, annotation publication, quality publication, `.jeska` export, `geometry.bin` changes, palette JSON changes, publication transitions, or R6.
