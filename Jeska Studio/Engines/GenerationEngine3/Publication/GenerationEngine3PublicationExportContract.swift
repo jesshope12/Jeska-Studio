@@ -238,6 +238,10 @@ nonisolated enum GenerationEngine3PublicationExportAdmissionPolicy {
 /// Does not create package bytes, mutate Publication, write CAM, or mark
 /// lifecycle `.published`. Publication remains authoritative; Export is
 /// downstream projection only.
+///
+/// `physicalPayload` is an in-memory binding of already-authoritative physical
+/// layers admitted by E3.70. It is not `.jeska` serialisation and is omitted
+/// from the existing contract Codable surface until Export Integration.
 nonisolated struct GenerationEngine3PublicationExportContract: Sendable, Hashable, Codable, GenerationEngine3PublicationExportProjectionSource {
     /// Domain that owns the Publication → Export boundary.
     static let owningDomain: GenerationEngine3Domain = .publication
@@ -248,13 +252,22 @@ nonisolated struct GenerationEngine3PublicationExportContract: Sendable, Hashabl
     /// Package projection components Export must eventually produce.
     let requiredProjectionComponents: [GenerationEngine3PublicationExportProjectionComponent]
 
+    /// Bound physical artwork admitted with this Publication, if physically gated.
+    ///
+    /// Nil preserves existing semantic-only Export admission. A physically
+    /// admitted contract always carries a complete payload. Publication does
+    /// not own the underlying physical layers.
+    let physicalPayload: GenerationEngine3PhysicalPublicationPayload?
+
     /// Designated initializer used only after successful admission.
-    fileprivate init(
+    init(
         source: GenerationEngine3PublicationExportSource,
-        requiredProjectionComponents: [GenerationEngine3PublicationExportProjectionComponent] = GenerationEngine3PublicationExportProjectionComponent.allCases
+        requiredProjectionComponents: [GenerationEngine3PublicationExportProjectionComponent] = GenerationEngine3PublicationExportProjectionComponent.allCases,
+        physicalPayload: GenerationEngine3PhysicalPublicationPayload? = nil
     ) {
         self.source = source
         self.requiredProjectionComponents = requiredProjectionComponents
+        self.physicalPayload = physicalPayload
     }
 
     /// Projection-source identity: the admitted contract is the projection surface.
@@ -280,5 +293,37 @@ nonisolated struct GenerationEngine3PublicationExportContract: Sendable, Hashabl
     /// Whether this contract still reflects `publicationReady` authority.
     var isExportEligible: Bool {
         publicationState == .publicationReady
+    }
+
+    /// Whether this contract carries an admitted physical artwork binding.
+    var isPhysicallyAdmitted: Bool {
+        physicalPayload != nil
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case source
+        case requiredProjectionComponents
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        source = try container.decode(
+            GenerationEngine3PublicationExportSource.self,
+            forKey: .source
+        )
+        requiredProjectionComponents = try container.decode(
+            [GenerationEngine3PublicationExportProjectionComponent].self,
+            forKey: .requiredProjectionComponents
+        )
+        physicalPayload = nil
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(source, forKey: .source)
+        try container.encode(
+            requiredProjectionComponents,
+            forKey: .requiredProjectionComponents
+        )
     }
 }

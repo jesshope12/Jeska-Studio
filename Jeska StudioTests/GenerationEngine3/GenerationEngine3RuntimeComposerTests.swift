@@ -85,6 +85,8 @@ final class GenerationEngine3RuntimeComposerTests: XCTestCase {
             first.publicationExportContract.publication,
             first.publication.publication
         )
+        XCTAssertNil(first.physicalPublicationPayload)
+        XCTAssertNil(first.publicationExportContract.physicalPayload)
 
         XCTAssertEqual(first.lateStageCardinality.qualityStrategy, 5)
         XCTAssertEqual(first.lateStageCardinality.annotationStrategy, 5)

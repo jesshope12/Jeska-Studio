@@ -648,7 +648,7 @@ Conceptually includes judgements across at least:
 
 The quality record is explainable architecture-level judgement data, not a vanity score that hides unfair geometry.
 
-Physical correctness of the complete physical chain (raster, palette, regions, geometry, annotations) is owned by Physical Quality Validation (`Documentation/ENGINE3_PHYSICAL_QUALITY.md`, policy `ge3.physical-quality.v1`). That observational pass/fail result is not this facet’s semantic Quality Record, not Annotation-readiness (`validationReady`), and not Publication admission. It does not repair or replace physical authorities.
+Physical correctness of the complete physical chain (raster, palette, regions, geometry, annotations) is owned by Physical Quality Validation (`Documentation/ENGINE3_PHYSICAL_QUALITY.md`, policy `ge3.physical-quality.v1`). Publication assembles a valid physical chain into the existing Publication representation (`Documentation/ENGINE3_PHYSICAL_PUBLICATION.md`); it does not generate or repair physical authority. That observational pass/fail result is not this facet’s semantic Quality Record and not Annotation-readiness (`validationReady`).
 
 Quality dimensions and trade-off meaning are defined authoritatively in `Documentation/ARTWORK_QUALITY_MODEL.md`.
 
@@ -1005,6 +1005,7 @@ If a proposed feature cannot express its results in this model, redesign the fea
 - `Documentation/ENGINE3_PHYSICAL_GEOMETRY.md` — Physical geometry derived from physical region membership; not semantic Geometry facet content.
 - `Documentation/ENGINE3_PHYSICAL_ANNOTATION.md` — Physical numeric annotations derived from physical regions and physical geometry; not semantic Label Plan content.
 - `Documentation/ENGINE3_PHYSICAL_QUALITY.md` — Observational validation of the complete physical chain; not semantic Quality Validation Decisions and not Publication.
+- `Documentation/ENGINE3_PHYSICAL_PUBLICATION.md` — Publication assembly/admission of physically validated artwork; not Export.
 - `Documentation/REGION_MODEL_ARCHITECTURE.md` — Authoritative Region Model architecture (Milestone E3.12); defines Paintable Region meaning hosted by Region Design and related facets.
 - `Documentation/REGION_CONSTRUCTION_ARCHITECTURE.md` — Authoritative Region Construction architecture (Milestone E3.23); primary writer of Region Design / Region Model.
 - `Documentation/GEOMETRY_REFINEMENT_ARCHITECTURE.md` — Authoritative Geometry Refinement architecture (Milestone E3.14); primary owner of Geometry after Region Construction.

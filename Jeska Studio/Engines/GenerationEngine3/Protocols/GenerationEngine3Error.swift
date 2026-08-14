@@ -114,6 +114,34 @@ nonisolated enum GenerationEngine3PhysicalQualityContractFailureReason: String, 
     case missingPolicyIdentity
 }
 
+/// Structured Physical Publication admission detail carried by the existing
+/// GE3 contract-error authority.
+///
+/// This is diagnostic detail, not a parallel `Error` hierarchy and not an
+/// Export, `.jeska`, or physical-layer ownership claim. Publication assembles
+/// physical authority; it does not generate it.
+nonisolated enum GenerationEngine3PhysicalPublicationFailureReason: String, Sendable, Hashable, Codable, CaseIterable {
+    case missingPhysicalRaster
+    case missingPhysicalPalette
+    case missingPhysicalRegions
+    case missingPhysicalGeometry
+    case missingPhysicalAnnotations
+    case missingPhysicalQualityResult
+    case invalidPhysicalQualityResult
+    case unknownPhysicalPolicy
+    case qualityLineageMismatch
+    case sourceIdentityMismatch
+    case runIdentityMismatch
+    case configurationIdentityMismatch
+    case dimensionMismatch
+    case cardinalityMismatch
+    case regionGeometryMismatch
+    case regionAnnotationMismatch
+    case annotationPaintMismatch
+    case invalidPublicationIdentity
+    case incompletePhysicalPayload
+}
+
 /// Architectural categories for Generation Engine 3 fail-closed outcomes.
 nonisolated enum GenerationEngine3FailureKind: String, Sendable, Hashable, CaseIterable {
     /// Source material was not admitted.
@@ -161,6 +189,7 @@ nonisolated struct GenerationEngine3ContractError: GenerationEngine3Error, Hasha
     let physicalGeometryReason: GenerationEngine3PhysicalGeometryFailureReason?
     let physicalAnnotationReason: GenerationEngine3PhysicalAnnotationFailureReason?
     let physicalQualityReason: GenerationEngine3PhysicalQualityContractFailureReason?
+    let physicalPublicationReason: GenerationEngine3PhysicalPublicationFailureReason?
 
     init(
         domain: GenerationEngine3Domain,
@@ -171,7 +200,8 @@ nonisolated struct GenerationEngine3ContractError: GenerationEngine3Error, Hasha
         physicalRegionReason: GenerationEngine3PhysicalRegionFailureReason? = nil,
         physicalGeometryReason: GenerationEngine3PhysicalGeometryFailureReason? = nil,
         physicalAnnotationReason: GenerationEngine3PhysicalAnnotationFailureReason? = nil,
-        physicalQualityReason: GenerationEngine3PhysicalQualityContractFailureReason? = nil
+        physicalQualityReason: GenerationEngine3PhysicalQualityContractFailureReason? = nil,
+        physicalPublicationReason: GenerationEngine3PhysicalPublicationFailureReason? = nil
     ) {
         self.domain = domain
         self.kind = kind
@@ -182,6 +212,7 @@ nonisolated struct GenerationEngine3ContractError: GenerationEngine3Error, Hasha
         self.physicalGeometryReason = physicalGeometryReason
         self.physicalAnnotationReason = physicalAnnotationReason
         self.physicalQualityReason = physicalQualityReason
+        self.physicalPublicationReason = physicalPublicationReason
     }
 
     static func importFailure(
@@ -341,6 +372,50 @@ nonisolated struct GenerationEngine3ContractError: GenerationEngine3Error, Hasha
             kind: kind,
             detail: detail,
             physicalQualityReason: reason
+        )
+    }
+
+    /// Fail-closed Physical Publication admission diagnostic.
+    ///
+    /// Uses the existing Publication domain. Does not generate physical data,
+    /// write `.jeska`, or advance lifecycle to `.published`.
+    static func physicalPublicationFailure(
+        _ reason: GenerationEngine3PhysicalPublicationFailureReason,
+        detail: String
+    ) -> GenerationEngine3ContractError {
+        let kind: GenerationEngine3FailureKind
+        switch reason {
+        case .missingPhysicalRaster,
+             .missingPhysicalPalette,
+             .missingPhysicalRegions,
+             .missingPhysicalGeometry,
+             .missingPhysicalAnnotations,
+             .missingPhysicalQualityResult,
+             .incompletePhysicalPayload:
+            kind = .missingRequiredFacet
+        case .invalidPublicationIdentity:
+            kind = .contractUnmet
+        case .invalidPhysicalQualityResult,
+             .unknownPhysicalPolicy,
+             .qualityLineageMismatch,
+             .sourceIdentityMismatch,
+             .runIdentityMismatch,
+             .configurationIdentityMismatch,
+             .dimensionMismatch,
+             .cardinalityMismatch,
+             .regionGeometryMismatch,
+             .regionAnnotationMismatch,
+             .annotationPaintMismatch:
+            kind = .contractUnmet
+        }
+        return GenerationEngine3ContractError(
+            domain: .publication,
+            kind: kind,
+            detail: detail,
+            physicalQualityReason: reason == .invalidPhysicalQualityResult
+                ? .invalidPhysicalArtwork
+                : reason == .qualityLineageMismatch ? .lineageMismatch : nil,
+            physicalPublicationReason: reason
         )
     }
 }

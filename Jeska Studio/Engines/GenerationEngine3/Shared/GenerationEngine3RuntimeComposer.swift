@@ -96,6 +96,10 @@ nonisolated struct GenerationEngine3RuntimeCompositionResult: Sendable, Hashable
     /// boundary. This is eligibility only; no Export projection has run.
     let publicationExportContract: GenerationEngine3PublicationExportContract
 
+    /// Physically admitted artwork binding, when a physical payload was supplied.
+    /// Nil preserves existing semantic-only runtime composition.
+    let physicalPublicationPayload: GenerationEngine3PhysicalPublicationPayload?
+
     /// Counts captured from the products actually composed in this run.
     let lateStageCardinality: GenerationEngine3RuntimeLateStageCardinality
 }
@@ -109,7 +113,8 @@ nonisolated enum GenerationEngine3RuntimeComposer {
         descriptor: GenerationEngine3SourceDescriptor,
         provider: Provider,
         run: GenerationEngine3Run,
-        passIdentities: GenerationEngine3RuntimePassIdentities
+        passIdentities: GenerationEngine3RuntimePassIdentities,
+        physicalPublication: GenerationEngine3PhysicalPublicationRequest? = nil
     ) throws -> GenerationEngine3RuntimeCompositionResult {
         var run = run
         var diagnostics = GenerationEngine3DiagnosticCollector(
@@ -1204,11 +1209,20 @@ nonisolated enum GenerationEngine3RuntimeComposer {
         )
 
         // R5 stops at Export admission. No package projection or lifecycle
-        // transition to `.published` occurs here.
-        let exportAdmission =
-            GenerationEngine3PublicationExportAdmissionPolicy.admit(
+        // transition to `.published` occurs here. Physical artwork is optional:
+        // existing semantic composition remains valid; a supplied physical
+        // payload is admitted without generating or repairing physical data.
+        let exportAdmission: GenerationEngine3PublicationExportAdmissionResult
+        if let physicalPublication {
+            exportAdmission = GenerationEngine3PublicationExportAdmissionPolicy.admit(
+                assembly: publication,
+                physical: physicalPublication
+            )
+        } else {
+            exportAdmission = GenerationEngine3PublicationExportAdmissionPolicy.admit(
                 assembly: publication
             )
+        }
         let publicationExportContract = try require(
             exportAdmission.contract,
             error: exportAdmission.error,
@@ -1233,6 +1247,7 @@ nonisolated enum GenerationEngine3RuntimeComposer {
             annotationToPublicationAuthority: annotationToPublicationAuthority,
             publication: publication,
             publicationExportContract: publicationExportContract,
+            physicalPublicationPayload: publicationExportContract.physicalPayload,
             lateStageCardinality: GenerationEngine3RuntimeLateStageCardinality(
                 paintabilityAssembly: paintabilityEvaluation.decisionCount,
                 qualityStrategy: validationStrategy.decisions.count,

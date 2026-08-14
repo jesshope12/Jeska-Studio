@@ -168,9 +168,9 @@ Those require separate product policies. E3.69 validates objective physical corr
 
 ## 9. Publication boundary
 
-A valid physical quality result is suitable input for a future Publication admission step.
+A valid physical quality result is required input for physical Publication admission (`Documentation/ENGINE3_PHYSICAL_PUBLICATION.md`).
 
-This milestone does not:
+Physical Quality Validation does not:
 
 - publish;
 - transition artwork status;
@@ -179,7 +179,7 @@ This milestone does not:
 - modify publication state;
 - implement R6 or production resource measurements.
 
-Publication remains the next architectural boundary.
+Publication assembles and admits the physical chain. Export remains the next architectural boundary.
 
 ---
 
@@ -193,7 +193,7 @@ The following remain non-authoritative for Engine 3 physical quality:
 - `MergeQualityBenchmark`;
 - `ShapeQuality`;
 - semantic Quality Validation Decisions and `validationReady` (Annotation-readiness, not physical coverage);
-- `PublicationExportContract` (admits `publicationReady` Publication into Export; it does not validate physical raster/palette/region/geometry/annotation authority).
+- `PublicationExportContract` semantic-only admission (admits `publicationReady` Publication into Export without a physical payload; physical admission is a later, additive gate documented in `Documentation/ENGINE3_PHYSICAL_PUBLICATION.md`).
 
 ---
 

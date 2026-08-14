@@ -12,6 +12,7 @@ planningReady
     → Publication Assembly
     → publicationReady
     → Publication → Export contract (this document)
+        optionally + physical payload (E3.70)
     → Export projection (later)
     → .jeska package
 ```
@@ -26,6 +27,8 @@ Export eligibility requires:
 
 Rejected: `incomplete`, `coherent`, `invalidated`, empty Publication representation (by default), identity/lineage mismatches.
 
+Physical Export eligibility, when a physical artwork is being published, additionally requires a complete physical payload whose E3.69 result is `valid` and bound to those exact authorities (`Documentation/ENGINE3_PHYSICAL_PUBLICATION.md`). Semantic `publicationReady` is not a substitute for physical validation. Existing semantic-only admission remains available and does not invent physical data.
+
 ## Types
 
 | Type | Role |
@@ -33,6 +36,8 @@ Rejected: `incomplete`, `coherent`, `invalidated`, empty Publication representat
 | `GenerationEngine3PublicationExportSource` | Immutable Publication reference surface |
 | `GenerationEngine3PublicationExportAdmissionPolicy` | Fail-closed admission |
 | `GenerationEngine3PublicationExportContract` | Admitted Export-eligible contract |
+| `GenerationEngine3PhysicalPublicationRequest` | Optional complete physical artwork offered for admission |
+| `GenerationEngine3PhysicalPublicationPayload` | Immutable binding of admitted physical authorities |
 | `GenerationEngine3PublicationExportProjectionSource` | Read-only projection boundary protocol |
 | `GenerationEngine3PublicationExportProjectionComponent` | Declared `.jeska` component catalogue |
 
@@ -46,9 +51,13 @@ These types must not:
 - mutate Publication, CAM, or lifecycle
 - mark lifecycle `.published`
 - treat package bytes as authorship truth
-- validate physical raster/palette/region/geometry/annotation authority (`Documentation/ENGINE3_PHYSICAL_QUALITY.md`)
+- generate physical raster, palette, regions, geometry, or annotations
+- repair invalid physical quality results
+- fill missing physical layers from legacy Export, preview, or lineart
 
 Lifecycle `.published` remains the Export-projection completion marker (E3.59 R3), distinct from domain `publicationReady`.
+
+Physical publication admission is documented in `Documentation/ENGINE3_PHYSICAL_PUBLICATION.md`. Physical correctness remains owned by `Documentation/ENGINE3_PHYSICAL_QUALITY.md`. Export Integration remains a later milestone.
 
 ## Legacy Export
 

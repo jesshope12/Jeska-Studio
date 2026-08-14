@@ -299,7 +299,9 @@ final class GenerationEngine3PublicationExportContractTests: XCTestCase {
         XCTAssertFalse(labels.contains { $0.lowercased().contains("timestamp") })
         XCTAssertFalse(labels.contains { $0.lowercased().contains("uuid") })
         XCTAssertFalse(labels.contains { $0.lowercased().contains("date") })
-        XCTAssertEqual(Set(labels), ["source", "requiredProjectionComponents"])
+        XCTAssertEqual(Set(labels), ["source", "requiredProjectionComponents", "physicalPayload"])
+        XCTAssertNil(contract.physicalPayload)
+        XCTAssertFalse(contract.isPhysicallyAdmitted)
     }
 
     // MARK: - Projection boundary

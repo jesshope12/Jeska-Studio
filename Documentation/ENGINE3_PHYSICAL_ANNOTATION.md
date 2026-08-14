@@ -236,4 +236,4 @@ Physical annotations are derived only from E3.66 physical regions and E3.67 phys
 
 This milestone ends at **physical regions + physical geometry → numeric annotations**.
 
-Physical correctness of the complete chain is owned by Physical Quality Validation (`Documentation/ENGINE3_PHYSICAL_QUALITY.md`, policy `ge3.physical-quality.v1`). This document does not implement label collision resolution, typography, font sizing, UI rendering, publication, export, `.jeska` package changes, `geometry.bin` changes, palette JSON changes, or R6.
+Physical correctness of the complete chain is owned by Physical Quality Validation (`Documentation/ENGINE3_PHYSICAL_QUALITY.md`, policy `ge3.physical-quality.v1`). Publication assembles a valid physical chain (`Documentation/ENGINE3_PHYSICAL_PUBLICATION.md`) and does not generate annotations. This document does not implement label collision resolution, typography, font sizing, UI rendering, export, `.jeska` package changes, `geometry.bin` changes, palette JSON changes, or R6.

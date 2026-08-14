@@ -1284,4 +1284,5 @@ If a proposed change violates these rules, redesign the change — do not let me
 - `Documentation/PROJECT_RULES.md` — Core Studio project rules.
 - `Documentation/ROADMAP.md` — Product and engineering sequencing.
 - `Documentation/ENGINE3_PHYSICAL_QUALITY.md` — Observational physical invariant validation of raster/palette/regions/geometry/annotations; not a replacement for this semantic Quality Validation owner.
+- `Documentation/ENGINE3_PHYSICAL_PUBLICATION.md` — Publication assembly of a valid physical quality result; not this semantic owner and not Export.
 - `Documentation/GENERATION_ENGINE_3_IMPLEMENTATION_ROADMAP.md` — Older implementation ordering; E3.38 conflicts with Phase 14/15 sequencing are documented above.
