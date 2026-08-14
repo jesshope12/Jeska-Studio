@@ -46,6 +46,7 @@ These types must not:
 - mutate Publication, CAM, or lifecycle
 - mark lifecycle `.published`
 - treat package bytes as authorship truth
+- validate physical raster/palette/region/geometry/annotation authority (`Documentation/ENGINE3_PHYSICAL_QUALITY.md`)
 
 Lifecycle `.published` remains the Export-projection completion marker (E3.59 R3), distinct from domain `publicationReady`.
 

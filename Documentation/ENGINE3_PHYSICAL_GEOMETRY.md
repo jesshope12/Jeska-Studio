@@ -249,4 +249,4 @@ If geometry is later rasterised, any difference from the label map is a validati
 
 This milestone ends at **physical regions → physical geometry**.
 
-Numeric label coordinates are owned by Physical Annotation Materialization (`Documentation/ENGINE3_PHYSICAL_ANNOTATION.md`). This document does not implement numeric label placement, label collision handling, annotation publication, quality publication, `.jeska` export, `geometry.bin` changes, palette JSON changes, publication transitions, or R6.
+Numeric label coordinates are owned by Physical Annotation Materialization (`Documentation/ENGINE3_PHYSICAL_ANNOTATION.md`). Physical correctness of the complete chain is owned by Physical Quality Validation (`Documentation/ENGINE3_PHYSICAL_QUALITY.md`). This document does not implement numeric label placement, label collision handling, annotation publication, quality publication, `.jeska` export, `geometry.bin` changes, palette JSON changes, publication transitions, or R6.

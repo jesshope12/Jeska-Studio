@@ -160,6 +160,6 @@ Engine 1 K-means retains a 25,000-sample cap and random seeding. Those character
 
 This milestone ends at **physical raster → physical palette**.
 
-Physical region pixel ownership is a later, separate authority (`Documentation/ENGINE3_PHYSICAL_REGIONS.md`). This palette document does not authorise geometry, labels, Publication, Export, `.jeska` package changes, or R6.
+Physical region pixel ownership is a later, separate authority (`Documentation/ENGINE3_PHYSICAL_REGIONS.md`). Physical correctness of the complete chain is owned later by Physical Quality Validation (`Documentation/ENGINE3_PHYSICAL_QUALITY.md`). This palette document does not authorise geometry, labels, Publication, Export, `.jeska` package changes, or R6.
 
 The seven genuine production-artwork resource measurements remain pending from E3.64. This milestone invents no production performance limits.

@@ -99,6 +99,21 @@ nonisolated enum GenerationEngine3PhysicalAnnotationFailureReason: String, Senda
     case unsatisfiableConstraints
 }
 
+/// Structured Physical Quality Validation detail carried by the existing
+/// GE3 contract-error authority.
+///
+/// This is diagnostic detail, not a parallel `Error` hierarchy and not a
+/// claim that semantic Quality Validation decisions own physical authority.
+/// Physical Quality Validation's authoritative outcome is the structured
+/// validation result; this reason exists so a future Publication admission
+/// step can fail closed without inventing a second failure vocabulary.
+nonisolated enum GenerationEngine3PhysicalQualityContractFailureReason: String, Sendable, Hashable, Codable, CaseIterable {
+    case invalidPhysicalArtwork
+    case missingPhysicalAuthority
+    case lineageMismatch
+    case missingPolicyIdentity
+}
+
 /// Architectural categories for Generation Engine 3 fail-closed outcomes.
 nonisolated enum GenerationEngine3FailureKind: String, Sendable, Hashable, CaseIterable {
     /// Source material was not admitted.
@@ -145,6 +160,7 @@ nonisolated struct GenerationEngine3ContractError: GenerationEngine3Error, Hasha
     let physicalRegionReason: GenerationEngine3PhysicalRegionFailureReason?
     let physicalGeometryReason: GenerationEngine3PhysicalGeometryFailureReason?
     let physicalAnnotationReason: GenerationEngine3PhysicalAnnotationFailureReason?
+    let physicalQualityReason: GenerationEngine3PhysicalQualityContractFailureReason?
 
     init(
         domain: GenerationEngine3Domain,
@@ -154,7 +170,8 @@ nonisolated struct GenerationEngine3ContractError: GenerationEngine3Error, Hasha
         physicalPaletteReason: GenerationEngine3PhysicalPaletteFailureReason? = nil,
         physicalRegionReason: GenerationEngine3PhysicalRegionFailureReason? = nil,
         physicalGeometryReason: GenerationEngine3PhysicalGeometryFailureReason? = nil,
-        physicalAnnotationReason: GenerationEngine3PhysicalAnnotationFailureReason? = nil
+        physicalAnnotationReason: GenerationEngine3PhysicalAnnotationFailureReason? = nil,
+        physicalQualityReason: GenerationEngine3PhysicalQualityContractFailureReason? = nil
     ) {
         self.domain = domain
         self.kind = kind
@@ -164,6 +181,7 @@ nonisolated struct GenerationEngine3ContractError: GenerationEngine3Error, Hasha
         self.physicalRegionReason = physicalRegionReason
         self.physicalGeometryReason = physicalGeometryReason
         self.physicalAnnotationReason = physicalAnnotationReason
+        self.physicalQualityReason = physicalQualityReason
     }
 
     static func importFailure(
@@ -299,6 +317,30 @@ nonisolated struct GenerationEngine3ContractError: GenerationEngine3Error, Hasha
             kind: kind,
             detail: detail,
             physicalAnnotationReason: reason
+        )
+    }
+
+    /// Fail-closed Physical Quality Validation diagnostic.
+    ///
+    /// Uses the existing Quality Validation domain as the architectural owner
+    /// of validation admission. This does not emit semantic Quality Validation
+    /// Decisions and does not decide Publication readiness.
+    static func physicalQualityFailure(
+        _ reason: GenerationEngine3PhysicalQualityContractFailureReason,
+        detail: String
+    ) -> GenerationEngine3ContractError {
+        let kind: GenerationEngine3FailureKind
+        switch reason {
+        case .missingPhysicalAuthority, .missingPolicyIdentity:
+            kind = .missingRequiredFacet
+        case .invalidPhysicalArtwork, .lineageMismatch:
+            kind = .contractUnmet
+        }
+        return GenerationEngine3ContractError(
+            domain: .qualityValidation,
+            kind: kind,
+            detail: detail,
+            physicalQualityReason: reason
         )
     }
 }

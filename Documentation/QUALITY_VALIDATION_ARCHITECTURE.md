@@ -450,6 +450,14 @@ It must not alter paintability decisions.
 It must not change Paintability Confidence.  
 It must not repair geometry based on paintability findings.
 
+### Physical Quality Validation
+
+Physical Quality Validation (`Documentation/ENGINE3_PHYSICAL_QUALITY.md`, policy `ge3.physical-quality.v1`) is an observational admission layer over the physical raster/palette/region/geometry/annotation chain.
+
+It extends this domain as the architectural owner of validation admission. It does not replace this document's semantic Quality Validation Decisions, confidence, or `validationReady` Annotation-readiness signalling.
+
+Physical Quality Validation answers whether the physical artwork is internally consistent and fail-closed-valid. Semantic Quality Validation answers whether completed generated authorship is ready for Annotation & Label Planning. Publication still owns finished publication readiness.
+
 ### Geometry Refinement
 
 | Geometry Refinement | Quality Validation |
@@ -1275,4 +1283,5 @@ If a proposed change violates these rules, redesign the change — do not let me
 - `Documentation/PAINTING_ENGINE_ARCHITECTURE.md` — Consume-only relationship to published artwork.
 - `Documentation/PROJECT_RULES.md` — Core Studio project rules.
 - `Documentation/ROADMAP.md` — Product and engineering sequencing.
+- `Documentation/ENGINE3_PHYSICAL_QUALITY.md` — Observational physical invariant validation of raster/palette/regions/geometry/annotations; not a replacement for this semantic Quality Validation owner.
 - `Documentation/GENERATION_ENGINE_3_IMPLEMENTATION_ROADMAP.md` — Older implementation ordering; E3.38 conflicts with Phase 14/15 sequencing are documented above.

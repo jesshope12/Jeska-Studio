@@ -4,7 +4,7 @@
 **Status:** Implemented — physical numeric annotations derived from E3.66 physical regions and E3.67 physical geometry  
 **Policy identity:** `ge3.physical-annotation.v1`  
 **Date:** 2026-08-14  
-**Authority:** Physical Annotation Materialization owns derived numeric label coordinates. Physical Region Materialization remains the membership and paint-number authority. Physical Geometry Materialization remains the contour authority. This document does not authorise collision resolution, typography, UI rendering, Quality Validation, Publication, Export, `.jeska`, or R6.
+**Authority:** Physical Annotation Materialization owns derived numeric label coordinates. Physical Region Materialization remains the membership and paint-number authority. Physical Geometry Materialization remains the contour authority. Physical correctness of the complete chain is owned later by Physical Quality Validation (`Documentation/ENGINE3_PHYSICAL_QUALITY.md`). This document does not authorise collision resolution, typography, UI rendering, Publication, Export, `.jeska`, or R6.
 
 ---
 
@@ -236,4 +236,4 @@ Physical annotations are derived only from E3.66 physical regions and E3.67 phys
 
 This milestone ends at **physical regions + physical geometry → numeric annotations**.
 
-It does not implement label collision resolution, typography, font sizing, UI rendering, quality validation, publication, export, `.jeska` package changes, `geometry.bin` changes, palette JSON changes, or R6.
+Physical correctness of the complete chain is owned by Physical Quality Validation (`Documentation/ENGINE3_PHYSICAL_QUALITY.md`, policy `ge3.physical-quality.v1`). This document does not implement label collision resolution, typography, font sizing, UI rendering, publication, export, `.jeska` package changes, `geometry.bin` changes, palette JSON changes, or R6.

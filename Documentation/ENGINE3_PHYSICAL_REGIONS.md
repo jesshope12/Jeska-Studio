@@ -245,4 +245,4 @@ Physical regions are materially derived from the E3 physical raster and E3 physi
 
 This milestone ends at **physical raster + physical palette → physical regions**.
 
-Derived physical contours are owned by Physical Geometry Materialization (`Documentation/ENGINE3_PHYSICAL_GEOMETRY.md`). Numeric label coordinates are owned by Physical Annotation Materialization (`Documentation/ENGINE3_PHYSICAL_ANNOTATION.md`). This document does not implement numeric label placement, publication, export, `.jeska` package changes, or R6.
+Derived physical contours are owned by Physical Geometry Materialization (`Documentation/ENGINE3_PHYSICAL_GEOMETRY.md`). Numeric label coordinates are owned by Physical Annotation Materialization (`Documentation/ENGINE3_PHYSICAL_ANNOTATION.md`). Physical correctness of the complete chain is owned by Physical Quality Validation (`Documentation/ENGINE3_PHYSICAL_QUALITY.md`). This document does not implement numeric label placement, publication, export, `.jeska` package changes, or R6.

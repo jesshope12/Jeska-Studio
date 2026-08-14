@@ -41,6 +41,17 @@ nonisolated struct GenerationEngine3PhysicalRGB: Sendable, Hashable {
         self.green = green == 0 ? 0 : green
         self.blue = blue == 0 ? 0 : blue
     }
+
+    /// Observational construction of raw Float32 components.
+    ///
+    /// Does not canonicalize, clamp, or repair. Physical Quality Validation
+    /// uses this only to observe already-invalid storage. Production raster
+    /// interpretation never uses this path to admit invalid colour.
+    init(observationalRed red: Float, green: Float, blue: Float) {
+        self.red = red
+        self.green = green
+        self.blue = blue
+    }
 }
 
 /// Top-left, +X right, +Y down, row-major opaque physical raster.
