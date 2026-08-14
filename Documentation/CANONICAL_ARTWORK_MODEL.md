@@ -421,6 +421,8 @@ Conceptually includes:
 
 Palette Design may begin as strategy during Artwork Planning and become fully realised through Region Construction. Architecturally it remains one facet with staged completeness, not two competing palettes.
 
+Physical palette authority derived from the canonical physical raster is owned by Physical Palette Materialization (`Documentation/ENGINE3_PHYSICAL_PALETTE.md`, policy `ge3.physical-palette.v1`). That physical palette is not this facet’s content, not Engine 1 `PaletteColour` / K-means output, and not realised region assignment.
+
 #### Primary writers
 
 - Artwork Planning — strategy and palette intent

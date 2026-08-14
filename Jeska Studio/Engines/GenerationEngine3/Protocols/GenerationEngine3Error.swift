@@ -25,6 +25,20 @@ nonisolated enum GenerationEngine3ImportFailureReason: String, Sendable, Hashabl
     case resourceLimitExceeded
 }
 
+/// Structured Physical Palette Materialization detail carried by the existing
+/// GE3 contract-error authority.
+///
+/// This is diagnostic detail, not a parallel `Error` hierarchy and not an
+/// Import ownership claim over the physical palette.
+nonisolated enum GenerationEngine3PhysicalPaletteFailureReason: String, Sendable, Hashable, Codable, CaseIterable {
+    case missingPhysicalRaster
+    case invalidRasterValues
+    case missingLineage
+    case missingConfiguration
+    case missingPolicyIdentity
+    case unsatisfiableConstraints
+}
+
 /// Architectural categories for Generation Engine 3 fail-closed outcomes.
 nonisolated enum GenerationEngine3FailureKind: String, Sendable, Hashable, CaseIterable {
     /// Source material was not admitted.
@@ -67,17 +81,20 @@ nonisolated struct GenerationEngine3ContractError: GenerationEngine3Error, Hasha
     let kind: GenerationEngine3FailureKind
     let detail: String
     let importReason: GenerationEngine3ImportFailureReason?
+    let physicalPaletteReason: GenerationEngine3PhysicalPaletteFailureReason?
 
     init(
         domain: GenerationEngine3Domain,
         kind: GenerationEngine3FailureKind,
         detail: String,
-        importReason: GenerationEngine3ImportFailureReason? = nil
+        importReason: GenerationEngine3ImportFailureReason? = nil,
+        physicalPaletteReason: GenerationEngine3PhysicalPaletteFailureReason? = nil
     ) {
         self.domain = domain
         self.kind = kind
         self.detail = detail
         self.importReason = importReason
+        self.physicalPaletteReason = physicalPaletteReason
     }
 
     static func importFailure(
@@ -89,6 +106,31 @@ nonisolated struct GenerationEngine3ContractError: GenerationEngine3Error, Hasha
             kind: .contractUnmet,
             detail: detail,
             importReason: reason
+        )
+    }
+
+    /// Fail-closed Physical Palette Materialization diagnostic.
+    ///
+    /// Uses the existing physical-authority contract-error surface. This does
+    /// not make Import the owner of the physical palette.
+    static func physicalPaletteFailure(
+        _ reason: GenerationEngine3PhysicalPaletteFailureReason,
+        detail: String,
+        importReason: GenerationEngine3ImportFailureReason? = nil
+    ) -> GenerationEngine3ContractError {
+        let kind: GenerationEngine3FailureKind
+        switch reason {
+        case .missingPhysicalRaster, .missingLineage, .missingConfiguration, .missingPolicyIdentity:
+            kind = .missingRequiredFacet
+        case .invalidRasterValues, .unsatisfiableConstraints:
+            kind = .contractUnmet
+        }
+        return GenerationEngine3ContractError(
+            domain: .import,
+            kind: kind,
+            detail: detail,
+            importReason: importReason,
+            physicalPaletteReason: reason
         )
     }
 }
