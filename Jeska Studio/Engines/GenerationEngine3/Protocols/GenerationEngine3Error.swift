@@ -39,6 +39,25 @@ nonisolated enum GenerationEngine3PhysicalPaletteFailureReason: String, Sendable
     case unsatisfiableConstraints
 }
 
+/// Structured Physical Region Materialization detail carried by the existing
+/// GE3 contract-error authority.
+///
+/// This is diagnostic detail, not a parallel `Error` hierarchy and not a
+/// claim that Import or legacy segmentation owns physical regions.
+nonisolated enum GenerationEngine3PhysicalRegionFailureReason: String, Sendable, Hashable, Codable, CaseIterable {
+    case missingPhysicalRaster
+    case missingPhysicalPalette
+    case invalidRasterValues
+    case missingLineage
+    case missingConfiguration
+    case missingPolicyIdentity
+    case missingSemanticRegionAuthority
+    case lineageMismatch
+    case unassignedPixel
+    case duplicateOwnership
+    case unsatisfiableConstraints
+}
+
 /// Architectural categories for Generation Engine 3 fail-closed outcomes.
 nonisolated enum GenerationEngine3FailureKind: String, Sendable, Hashable, CaseIterable {
     /// Source material was not admitted.
@@ -82,19 +101,22 @@ nonisolated struct GenerationEngine3ContractError: GenerationEngine3Error, Hasha
     let detail: String
     let importReason: GenerationEngine3ImportFailureReason?
     let physicalPaletteReason: GenerationEngine3PhysicalPaletteFailureReason?
+    let physicalRegionReason: GenerationEngine3PhysicalRegionFailureReason?
 
     init(
         domain: GenerationEngine3Domain,
         kind: GenerationEngine3FailureKind,
         detail: String,
         importReason: GenerationEngine3ImportFailureReason? = nil,
-        physicalPaletteReason: GenerationEngine3PhysicalPaletteFailureReason? = nil
+        physicalPaletteReason: GenerationEngine3PhysicalPaletteFailureReason? = nil,
+        physicalRegionReason: GenerationEngine3PhysicalRegionFailureReason? = nil
     ) {
         self.domain = domain
         self.kind = kind
         self.detail = detail
         self.importReason = importReason
         self.physicalPaletteReason = physicalPaletteReason
+        self.physicalRegionReason = physicalRegionReason
     }
 
     static func importFailure(
@@ -131,6 +153,38 @@ nonisolated struct GenerationEngine3ContractError: GenerationEngine3Error, Hasha
             detail: detail,
             importReason: importReason,
             physicalPaletteReason: reason
+        )
+    }
+
+    /// Fail-closed Physical Region Materialization diagnostic.
+    ///
+    /// Uses the existing contract-error surface. This does not make Import
+    /// or Engine 1 segmentation the owner of physical regions.
+    static func physicalRegionFailure(
+        _ reason: GenerationEngine3PhysicalRegionFailureReason,
+        detail: String
+    ) -> GenerationEngine3ContractError {
+        let kind: GenerationEngine3FailureKind
+        switch reason {
+        case .missingPhysicalRaster,
+             .missingPhysicalPalette,
+             .missingLineage,
+             .missingConfiguration,
+             .missingPolicyIdentity,
+             .missingSemanticRegionAuthority:
+            kind = .missingRequiredFacet
+        case .invalidRasterValues,
+             .lineageMismatch,
+             .unassignedPixel,
+             .duplicateOwnership,
+             .unsatisfiableConstraints:
+            kind = .contractUnmet
+        }
+        return GenerationEngine3ContractError(
+            domain: .regionConstruction,
+            kind: kind,
+            detail: detail,
+            physicalRegionReason: reason
         )
     }
 }

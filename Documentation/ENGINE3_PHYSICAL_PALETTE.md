@@ -4,7 +4,7 @@
 **Status:** Implemented — physical palette authority derived from the E3.64 canonical physical raster  
 **Policy identity:** `ge3.physical-palette.v1`  
 **Date:** 2026-08-14  
-**Authority:** Physical Palette Materialization owns the physical palette. This document does not authorise physical region construction, geometry, labels, Publication, Export, `.jeska`, or R6.
+**Authority:** Physical Palette Materialization owns the physical palette. Physical region pixel ownership is a separate authority (`Documentation/ENGINE3_PHYSICAL_REGIONS.md`). This document does not authorise geometry, labels, Publication, Export, `.jeska`, or R6.
 
 ---
 
@@ -16,8 +16,9 @@
 |---------|--------|
 | Canonical physical raster | Import / decoded source authority (`ge3.physical-raster.v1`) |
 | Physical palette | Physical Palette Materialization (`ge3.physical-palette.v1`) |
+| Physical pixel ownership | Physical Region Materialization (`ge3.physical-regions.v1`) |
 | Plan-level palette strategy (semantic colour-economy posture) | Artwork Planning / Palette Design facet (strategy stage) |
-| Realised region–colour assignments | Region Construction (later) |
+| Realised region–colour assignments | Region Construction (semantic Region Design) |
 
 The palette stage consumes the physical raster and must not mutate it.
 
@@ -120,7 +121,7 @@ The materialised palette records:
 - raster width, height, and pixel count;
 - encoded snapshot byte count.
 
-It does not copy raster storage. Later physical region construction must consume both the physical raster and this palette and verify the binding.
+It does not copy raster storage. Later physical region construction must consume both the physical raster and this palette and verify the binding (`Documentation/ENGINE3_PHYSICAL_REGIONS.md`, policy `ge3.physical-regions.v1`).
 
 ---
 
@@ -159,6 +160,6 @@ Engine 1 K-means retains a 25,000-sample cap and random seeding. Those character
 
 This milestone ends at **physical raster → physical palette**.
 
-It does not implement physical regions, connected components, masks, boundaries, geometry, centroids, numeric label placement, publication, export, `.jeska` package changes, or R6.
+Physical region pixel ownership is a later, separate authority (`Documentation/ENGINE3_PHYSICAL_REGIONS.md`). This palette document does not authorise geometry, labels, Publication, Export, `.jeska` package changes, or R6.
 
 The seven genuine production-artwork resource measurements remain pending from E3.64. This milestone invents no production performance limits.

@@ -460,6 +460,8 @@ Ensures colour identity is an authored concern, not an export-time renumbering a
 
 The authored set of paintable regions and their relationships — the Region Model for the Generation Run.
 
+Physical region pixel ownership derived from the canonical physical raster and physical palette is owned by Physical Region Materialization (`Documentation/ENGINE3_PHYSICAL_REGIONS.md`, policy `ge3.physical-regions.v1`). That physical membership is not this facet’s content, not Engine 1 `PaintableRegion` / connected-component output, and not Geometry.
+
 Conceptually includes:
 
 - Region identities
@@ -992,6 +994,8 @@ If a proposed feature cannot express its results in this model, redesign the fea
 - `Documentation/ARTWORK_PLANNING_ARCHITECTURE.md` — Authoritative Artwork Planning architecture (Milestone E3.21); primary writer of the Artwork Plan facet.
 - `Documentation/ARTWORK_AUTHORING_ARCHITECTURE.md` — Authoritative Artwork Authoring architecture (Milestone E3.22); realises Artwork Plan as Artwork Representation / Authoring Decisions before Region Construction.
 - `Documentation/IMPORT_ARCHITECTURE.md` — Authoritative Import architecture (Milestone E3.11); primary writer of Source Identity and run start-state initialisation.
+- `Documentation/ENGINE3_PHYSICAL_PALETTE.md` — Physical palette authority derived from the canonical physical raster; not Palette Design content.
+- `Documentation/ENGINE3_PHYSICAL_REGIONS.md` — Physical region pixel-ownership authority derived from the physical raster and physical palette; not Region Design content.
 - `Documentation/REGION_MODEL_ARCHITECTURE.md` — Authoritative Region Model architecture (Milestone E3.12); defines Paintable Region meaning hosted by Region Design and related facets.
 - `Documentation/REGION_CONSTRUCTION_ARCHITECTURE.md` — Authoritative Region Construction architecture (Milestone E3.23); primary writer of Region Design / Region Model.
 - `Documentation/GEOMETRY_REFINEMENT_ARCHITECTURE.md` — Authoritative Geometry Refinement architecture (Milestone E3.14); primary owner of Geometry after Region Construction.
