@@ -207,3 +207,5 @@ This milestone does not implement:
 - Collection `0.2.0` republish orchestration;
 - preview/lineart generation from physical raster;
 - UI rendering or Engine 4 behaviour.
+
+End-to-end synthetic composition of Import → physical layers → Publication → Export → `.jeska` read-back is documented in `Documentation/ENGINE3_PHYSICAL_END_TO_END.md`. That validation is not real-artwork production validation.

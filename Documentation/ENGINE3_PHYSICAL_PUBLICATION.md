@@ -123,3 +123,5 @@ Admission does not mutate raster, palette, regions, geometry, annotations, quali
 This milestone ends at **validated physical artwork → Publication**.
 
 Export Integration is implemented in `Documentation/ENGINE3_PHYSICAL_EXPORT.md`. Publication still does not write `.jeska` or advance lifecycle to `.published`.
+
+End-to-end synthetic composition of this physical chain is documented in `Documentation/ENGINE3_PHYSICAL_END_TO_END.md`. That validation is not real-artwork production validation.
