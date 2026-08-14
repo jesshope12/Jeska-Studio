@@ -2,7 +2,7 @@
 
 **Version:** 0.2.0  
 **Status:** Draft Specification  
-**Last updated:** 2026-07-21
+**Last updated:** 2026-08-14
 
 ---
 
@@ -26,6 +26,7 @@
 16. [Save Files](#save-files)
 17. [Versioning](#versioning)
 18. [Compatibility](#compatibility)
+19. [Engine 3 physical export](#engine-3-physical-export)
 
 ---
 
@@ -176,7 +177,9 @@ Each colour contains conceptual information such as:
 - Display number
 - Display colour
 
-This section defines palette responsibilities only. Colour encoding, ordering rules, and storage details are not specified here.
+Engine 3 physical packages additionally record IEEE-754 binary32 bit patterns of the authoritative physical colour (`redBits`, `greenBits`, `blueBits`). Those fields are additive; legacy packages omit them. Display numbers are authoritative paint numbers, not array indices. See `Documentation/ENGINE3_PHYSICAL_EXPORT.md`.
+
+This section defines palette responsibilities only. Colour encoding, ordering rules, and storage details are not specified here beyond the Engine 3 additive fields above.
 
 ---
 
@@ -191,7 +194,12 @@ It contains the information required for:
 - Number placement
 - Rendering
 
-Binary layout, encoding, and internal structures are intentionally not redefined in this revision. Implementations must continue to treat `geometry.bin` as opaque binary data except where a published format version defines a concrete binary contract.
+Binary layout, encoding, and internal structures are intentionally not redefined in this revision except for the Studio-internal JSKG versions:
+
+- **Version 2** — legacy Engine 1 / `PaintableRegion` layout.
+- **Version 3** — Engine 3 physical layout: version 2 region fields plus explicit E3.67 contours/holes (including hole rings) and an E3.66 label map. Label coordinates are E3.68 annotations, not centroids.
+
+Consumers must not reinterpret version 2 bytes as version 3. Unsupported versions must be rejected. Full physical layout is documented in `Documentation/ENGINE3_PHYSICAL_EXPORT.md`.
 
 Nesting `geometry.bin` under `artwork/<artwork-id>/` does not change its binary format.
 
@@ -312,9 +320,24 @@ Unknown or unsupported format versions should be rejected safely rather than par
 
 ---
 
+## Engine 3 physical export
+
+Engine 3 physical packages are a projection of admitted physical Publication into this file contract.
+
+- Palette comes from E3.65. Geometry/topology comes from E3.67. Labels come from E3.68. Membership label maps come from E3.66.
+- Export requires a physically admitted Publication payload whose E3.69 result is `valid` under `ge3.physical-quality.v1`.
+- Missing physical Publication must fail closed. It must not fall back to Engine 1, legacy palette, `PaintableRegion`, `RegionLabelMap`, preview, or lineart.
+- Preview and lineart remain visual assets only.
+- Additive metadata lineage (`physicalLineage`) records Publication and physical policy identities without replacing existing identity fields.
+
+Authoritative physical-export rules: `Documentation/ENGINE3_PHYSICAL_EXPORT.md`.
+
+---
+
 ## Related Documents
 
 - `Documentation/PUBLICATION_AND_EXPORT_ARCHITECTURE.md` — Authoritative Generation Engine 3 Publication & Export architecture (Milestone E3.18); owns the publication role and export mechanism that must produce packages conforming to this format contract.
 - `Documentation/CANONICAL_ARTWORK_MODEL.md` — Authorship truth from which published packages are projected.
 - `Documentation/QUALITY_VALIDATION_ARCHITECTURE.md` — Publication Readiness gate before finished package publication.
 - `Documentation/GENERATION_ENGINE_3_ARCHITECTURE.md` — Master Generation Engine 3 architecture.
+- `Documentation/ENGINE3_PHYSICAL_EXPORT.md` — Engine 3 physical Publication → `.jeska` serialisation.

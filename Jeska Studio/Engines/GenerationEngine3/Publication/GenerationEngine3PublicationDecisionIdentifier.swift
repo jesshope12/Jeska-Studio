@@ -42,6 +42,9 @@ nonisolated struct GenerationEngine3PublicationPassIdentity: Hashable, Sendable,
         self.rawValue = rawValue
     }
 
+    /// Provenance string for package lineage. Not a new identity.
+    var provenanceString: String { rawValue }
+
     static func < (
         lhs: GenerationEngine3PublicationPassIdentity,
         rhs: GenerationEngine3PublicationPassIdentity

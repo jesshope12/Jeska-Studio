@@ -152,6 +152,9 @@ nonisolated struct GenerationEngine3PhysicalRegionLabelMap: Sendable, Hashable {
 
     var pixelCount: Int { labels.count }
 
+    /// Row-major label storage for package serialisation. Not a second membership authority.
+    var rowMajorLabels: [UInt32] { labels }
+
     init(width: Int, height: Int, labels: [UInt32]) throws {
         let expectedCount = width.multipliedReportingOverflow(by: height)
         guard width > 0, height > 0,

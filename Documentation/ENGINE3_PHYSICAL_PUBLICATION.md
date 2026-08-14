@@ -20,7 +20,7 @@
 | Derived numeric label coordinates | Physical Annotation Materialization (`ge3.physical-annotation.v1`) |
 | Physical correctness | Physical Quality Validation (`ge3.physical-quality.v1`) |
 | Assembled/admitted publication representation | Publication |
-| Package bytes / `.jeska` | Export (future; not this milestone) |
+| Package bytes / `.jeska` | Export (`Documentation/ENGINE3_PHYSICAL_EXPORT.md`) |
 
 Semantic Publication Decisions, Publication Confidence, and `publicationReady` remain owned by Publication. They are not a substitute for the E3.69 physical quality gate.
 
@@ -106,7 +106,7 @@ Identity relationships are checked explicitly:
 
 Existing semantic-only admission is unchanged: it still admits `publicationReady` Publication without a physical payload.
 
-Physical admission is an additive overload. A physically admitted contract carries `physicalPayload`. Codable JSON for the contract remains the existing semantic surface; the physical payload is an in-memory binding until Export Integration.
+Physical admission is an additive overload. A physically admitted contract carries `physicalPayload`. Codable JSON for the contract remains the existing semantic surface; the physical payload is an in-memory binding consumed by Export Integration (`Documentation/ENGINE3_PHYSICAL_EXPORT.md`).
 
 Runtime Composition may supply an optional physical request. When omitted, existing semantic composition remains valid and does not invent physical artwork.
 
@@ -122,4 +122,4 @@ Admission does not mutate raster, palette, regions, geometry, annotations, quali
 
 This milestone ends at **validated physical artwork → Publication**.
 
-It does not write `.jeska`, `palette.json`, `geometry.bin`, previews, or lineart. It does not implement R6 or production resource measurements. It does not advance lifecycle to `.published`.
+Export Integration is implemented in `Documentation/ENGINE3_PHYSICAL_EXPORT.md`. Publication still does not write `.jeska` or advance lifecycle to `.published`.

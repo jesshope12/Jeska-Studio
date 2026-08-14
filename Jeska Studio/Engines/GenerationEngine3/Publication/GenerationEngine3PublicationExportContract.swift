@@ -240,8 +240,9 @@ nonisolated enum GenerationEngine3PublicationExportAdmissionPolicy {
 /// downstream projection only.
 ///
 /// `physicalPayload` is an in-memory binding of already-authoritative physical
-/// layers admitted by E3.70. It is not `.jeska` serialisation and is omitted
-/// from the existing contract Codable surface until Export Integration.
+/// layers admitted by E3.70. Physical Export Integration (E3.71) serialises
+/// that payload into `.jeska`. Codable JSON for the contract remains the
+/// existing semantic surface.
 nonisolated struct GenerationEngine3PublicationExportContract: Sendable, Hashable, Codable, GenerationEngine3PublicationExportProjectionSource {
     /// Domain that owns the Publication → Export boundary.
     static let owningDomain: GenerationEngine3Domain = .publication
@@ -255,8 +256,9 @@ nonisolated struct GenerationEngine3PublicationExportContract: Sendable, Hashabl
     /// Bound physical artwork admitted with this Publication, if physically gated.
     ///
     /// Nil preserves existing semantic-only Export admission. A physically
-    /// admitted contract always carries a complete payload. Publication does
-    /// not own the underlying physical layers.
+    /// admitted contract always carries a complete payload. Physical Export
+    /// fails closed when this is missing. Publication does not own the
+    /// underlying physical layers.
     let physicalPayload: GenerationEngine3PhysicalPublicationPayload?
 
     /// Designated initializer used only after successful admission.

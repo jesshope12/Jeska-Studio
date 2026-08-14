@@ -1091,6 +1091,7 @@ If a proposed change violates these rules, redesign the change — do not carve 
 - `Documentation/ENGINE3_PHYSICAL_ANNOTATION.md` — Physical numeric annotations derived from physical regions and physical geometry; not a replacement for semantic Annotation & Label Planning.
 - `Documentation/ENGINE3_PHYSICAL_QUALITY.md` — Observational physical quality validation of the complete physical chain; not semantic Quality Validation and not Publication.
 - `Documentation/ENGINE3_PHYSICAL_PUBLICATION.md` — Publication assembly/admission of physically validated artwork; not Export and not physical generation.
+- `Documentation/ENGINE3_PHYSICAL_EXPORT.md` — Physical Publication → `.jeska` serialisation; Export does not own physical authority.
 - `Documentation/REGION_MODEL_ARCHITECTURE.md` — Authoritative Region Model architecture (Milestone E3.12).
 - `Documentation/REGION_CONSTRUCTION_ARCHITECTURE.md` — Authoritative Region Construction architecture (Milestone E3.23).
 - `Documentation/GEOMETRY_REFINEMENT_ARCHITECTURE.md` — Authoritative Geometry Refinement architecture (Milestone E3.14).

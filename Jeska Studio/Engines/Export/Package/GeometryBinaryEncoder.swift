@@ -8,11 +8,10 @@
 import CoreGraphics
 import Foundation
 
-/// Encodes authoritative painting geometry for `geometry.bin`.
+/// Encodes legacy painting geometry for `geometry.bin` (JSKG version 2).
 ///
-/// Layout is Studio-internal until `EXPORT_FORMAT.md` publishes a concrete binary
-/// contract. Consumers must treat the payload as opaque except where a format
-/// version defines otherwise.
+/// Engine 3 physical export writes JSKG version 3 via `PhysicalGeometryBinaryCodec`.
+/// Consumers must not reinterpret version 2 bytes as version 3.
 ///
 /// Little-endian layout (version 2):
 /// - magic `"JSKG"` (4 bytes)
@@ -24,7 +23,10 @@ import Foundation
 /// - row-major `UInt32` label map (`width * height`)
 nonisolated enum GeometryBinaryEncoder {
     static let magic = Data("JSKG".utf8)
+    /// Legacy Engine 1 / `PaintableRegion` layout. Physical Export writes `physicalFormatVersion`.
     static let formatVersion: UInt32 = 2
+    /// Engine 3 physical geometry layout: v2 region records plus explicit contours/holes.
+    static let physicalFormatVersion: UInt32 = 3
 
     static func encode(
         package: JeskaExportPackage,

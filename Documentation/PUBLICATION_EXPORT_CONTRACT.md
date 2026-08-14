@@ -1,7 +1,7 @@
 # Publication → Export Contract
 
-**Status:** E3.59 R4  
-**Scope:** Boundary contract only — not Export implementation
+**Status:** E3.71  
+**Scope:** Boundary contract plus physical Export Integration serialisation
 
 ---
 
@@ -13,7 +13,7 @@ planningReady
     → publicationReady
     → Publication → Export contract (this document)
         optionally + physical payload (E3.70)
-    → Export projection (later)
+    → Export projection (E3.71 physical path)
     → .jeska package
 ```
 
@@ -57,8 +57,8 @@ These types must not:
 
 Lifecycle `.published` remains the Export-projection completion marker (E3.59 R3), distinct from domain `publicationReady`.
 
-Physical publication admission is documented in `Documentation/ENGINE3_PHYSICAL_PUBLICATION.md`. Physical correctness remains owned by `Documentation/ENGINE3_PHYSICAL_QUALITY.md`. Export Integration remains a later milestone.
+Physical publication admission is documented in `Documentation/ENGINE3_PHYSICAL_PUBLICATION.md`. Physical correctness remains owned by `Documentation/ENGINE3_PHYSICAL_QUALITY.md`. Physical Export Integration is documented in `Documentation/ENGINE3_PHYSICAL_EXPORT.md`.
 
 ## Legacy Export
 
-Existing `ExportInput` / `PaletteAssignmentResult` remain outside this contract until a later Export implementation milestone bridges or replaces them. See the E3.59 R4 report for classification.
+Existing `ExportInput` / `PaletteAssignmentResult` remain a separate Engine 1 / Stage 10 path. The Engine 3 physical export path must not fall back to them. See `Documentation/ENGINE3_PHYSICAL_EXPORT.md`.

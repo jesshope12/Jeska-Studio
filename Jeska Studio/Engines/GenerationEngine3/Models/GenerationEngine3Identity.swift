@@ -17,6 +17,9 @@ nonisolated struct GenerationEngine3RunIdentity: Hashable, Sendable, Codable {
     init(_ rawValue: String) {
         self.rawValue = rawValue
     }
+
+    /// Provenance string for package lineage. Not a new identity.
+    var provenanceString: String { rawValue }
 }
 
 /// Stable identity of an authoring configuration posture.
@@ -28,6 +31,9 @@ nonisolated struct GenerationEngine3ConfigurationIdentity: Hashable, Sendable, C
     init(_ rawValue: String) {
         self.rawValue = rawValue
     }
+
+    /// Provenance string for package lineage. Not a new identity.
+    var provenanceString: String { rawValue }
 }
 
 /// Stable identity of the Artwork being authored.
@@ -40,6 +46,9 @@ nonisolated struct GenerationEngine3ArtworkIdentity: Hashable, Sendable, Codable
     init(_ rawValue: String) {
         self.rawValue = rawValue
     }
+
+    /// Provenance string for package identity. Not a new identity.
+    var provenanceString: String { rawValue }
 }
 
 /// Conceptual engine / version / posture identity used for the run.
@@ -61,6 +70,9 @@ nonisolated struct GenerationEngine3SourceIdentity: Hashable, Sendable, Codable 
     init(_ rawValue: String) {
         self.rawValue = rawValue
     }
+
+    /// Provenance string for package lineage. Not a new identity.
+    var provenanceString: String { rawValue }
 }
 
 /// Opaque linkage from Generation Run provenance to admitted Source Identity.

@@ -24,7 +24,9 @@ enum PublishedGeometryHeaderReader {
         }
 
         let version = readUInt32(data, at: 4)
-        guard version == GeometryBinaryEncoder.formatVersion else {
+        guard version == GeometryBinaryEncoder.formatVersion
+            || version == GeometryBinaryEncoder.physicalFormatVersion
+        else {
             throw ReadError.unsupportedVersion(version)
         }
 
