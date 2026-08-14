@@ -507,6 +507,8 @@ This is where the artwork becomes a set of intentional paintable units.
 
 Authoritative paintable shapes and boundaries derived from region design.
 
+Physical geometry derived from physical region membership is owned by Physical Geometry Materialization (`Documentation/ENGINE3_PHYSICAL_GEOMETRY.md`, policy `ge3.physical-geometry.v1`). That derived contour representation is not this facet’s semantic Geometry content, not Engine 1 / `PaintableRegion` contours, and not exported `geometry.bin`. Physical Region membership remains the pixel-ownership authority; physical geometry does not replace it.
+
 Conceptually includes:
 
 - Boundary representation suitable for painter-facing geometry
@@ -996,6 +998,7 @@ If a proposed feature cannot express its results in this model, redesign the fea
 - `Documentation/IMPORT_ARCHITECTURE.md` — Authoritative Import architecture (Milestone E3.11); primary writer of Source Identity and run start-state initialisation.
 - `Documentation/ENGINE3_PHYSICAL_PALETTE.md` — Physical palette authority derived from the canonical physical raster; not Palette Design content.
 - `Documentation/ENGINE3_PHYSICAL_REGIONS.md` — Physical region pixel-ownership authority derived from the physical raster and physical palette; not Region Design content.
+- `Documentation/ENGINE3_PHYSICAL_GEOMETRY.md` — Physical geometry derived from physical region membership; not semantic Geometry facet content.
 - `Documentation/REGION_MODEL_ARCHITECTURE.md` — Authoritative Region Model architecture (Milestone E3.12); defines Paintable Region meaning hosted by Region Design and related facets.
 - `Documentation/REGION_CONSTRUCTION_ARCHITECTURE.md` — Authoritative Region Construction architecture (Milestone E3.23); primary writer of Region Design / Region Model.
 - `Documentation/GEOMETRY_REFINEMENT_ARCHITECTURE.md` — Authoritative Geometry Refinement architecture (Milestone E3.14); primary owner of Geometry after Region Construction.

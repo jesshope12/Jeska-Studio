@@ -706,6 +706,7 @@ If a proposed change violates these rules, redesign the change — do not collap
 - `Documentation/SCENE_UNDERSTANDING_ARCHITECTURE.md` — Upstream observation domain; not a Construction input.
 - `Documentation/REGION_MODEL_ARCHITECTURE.md` — Shared Paintable Region definition Region Construction creates under.
 - `Documentation/ENGINE3_PHYSICAL_REGIONS.md` — Physical pixel-ownership layer derived from the physical raster and physical palette; not Region Design and not a competing construction planner.
+- `Documentation/ENGINE3_PHYSICAL_GEOMETRY.md` — Physical contours derived from physical region membership; not Geometry Refinement and not a competing construction planner.
 - `Documentation/GEOMETRY_REFINEMENT_ARCHITECTURE.md` — Owns Geometry; improves constructed Region Model form without replacing construction.
 - `Documentation/PAINTABILITY_EVALUATION_ARCHITECTURE.md` — Evaluates constructed authorship without modifying it.
 - `Documentation/QUALITY_VALIDATION_ARCHITECTURE.md` — Judges constructed authorship for publication readiness.

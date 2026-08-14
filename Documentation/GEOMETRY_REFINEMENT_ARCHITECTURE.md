@@ -716,6 +716,7 @@ If a proposed change violates these rules, redesign the change — do not let re
 - `Documentation/GENERATION_ENGINE_3_ARCHITECTURE.md` — Master architecture; Geometry Refinement domain summary defers to this document for role definition.
 - `Documentation/REGION_MODEL_ARCHITECTURE.md` — Authoritative Region Model; defines Paintable Region entities whose geometry is refined.
 - `Documentation/REGION_CONSTRUCTION_ARCHITECTURE.md` — Authoritative Region Construction architecture (Milestone E3.23); creates the Region Model refinement improves without owning Geometry.
+- `Documentation/ENGINE3_PHYSICAL_GEOMETRY.md` — Physical contour geometry derived from physical region membership; not a replacement for this semantic Geometry Refinement owner.
 - `Documentation/CANONICAL_ARTWORK_MODEL.md` — Hosts Geometry and lawful Region Design updates written by refinement.
 - `Documentation/ARTWORK_GRAPH_ARCHITECTURE.md` — Relational structure whose geometric/structural currency refinement updates.
 - `Documentation/ARTWORK_QUALITY_MODEL.md` — Quality posture refinement should honour without emitting final readiness.

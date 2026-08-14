@@ -4,7 +4,7 @@
 **Status:** Implemented — physical region authority derived from the E3.64 canonical physical raster and the E3.65 physical palette  
 **Policy identity:** `ge3.physical-regions.v1`  
 **Date:** 2026-08-14  
-**Authority:** Physical Region Materialization owns physical pixel membership. This document does not authorise geometry refinement, numeric labels, Publication, Export, `.jeska`, or R6.
+**Authority:** Physical Region Materialization owns physical pixel membership. Derived physical contours are a later layer (`Documentation/ENGINE3_PHYSICAL_GEOMETRY.md`). This document does not authorise numeric labels, Publication, Export, `.jeska`, or R6.
 
 ---
 
@@ -18,8 +18,9 @@
 | Physical palette | Physical Palette Materialization (`ge3.physical-palette.v1`) |
 | Intended region behaviour (primary/secondary posture, ordering, priority, readiness, confidence) | Region Construction semantic architecture |
 | Physical pixel ownership | Physical Region Materialization (`ge3.physical-regions.v1`) |
+| Derived physical contours | Physical Geometry Materialization (`ge3.physical-geometry.v1`) |
 | Authored Region Design / Paintable Regions | Region Construction (semantic Region Model; not this layer) |
-| Painter-facing geometry | Geometry Refinement (later) |
+| Intended refinement behaviour / authored Geometry facet | Geometry Refinement (semantic architecture; not this layer) |
 
 This layer bridges already-authoritative physical raster + physical palette into exact pixel ownership. It does not replace Region Construction, does not assemble Region Design, and does not invent a second semantic region planner.
 
@@ -156,7 +157,7 @@ Arithmetic mean of owned integer pixel coordinates:
 
 `(sumX / pixelCount, sumY / pixelCount)`
 
-Accumulators are `Int64` sums. Intermediate values are not rounded. The centroid is not the bounding-box centre and not a pixel-centre (`+0.5`) offset. Engine 3 has no approved pixel-centre geometry convention yet; Geometry Refinement may later adopt a painter-facing coordinate convention.
+Accumulators are `Int64` sums. Intermediate values are not rounded. The centroid is not the bounding-box centre and not a pixel-centre (`+0.5`) offset. Physical geometry vertices use a separate pixel-boundary convention (`Documentation/ENGINE3_PHYSICAL_GEOMETRY.md`, policy `ge3.physical-geometry.v1`). That convention does not change this centroid definition.
 
 ---
 
@@ -243,4 +244,4 @@ Physical regions are materially derived from the E3 physical raster and E3 physi
 
 This milestone ends at **physical raster + physical palette → physical regions**.
 
-It does not implement geometry refinement, boundary simplification, contours, polygons, numeric label placement, publication, export, `.jeska` package changes, or R6.
+Derived physical contours are owned by Physical Geometry Materialization (`Documentation/ENGINE3_PHYSICAL_GEOMETRY.md`). This document does not implement numeric label placement, publication, export, `.jeska` package changes, or R6.

@@ -96,8 +96,9 @@ nonisolated struct GenerationEngine3PhysicalRegionBounds: Sendable, Hashable {
 ///
 /// Centroid is the arithmetic mean of owned integer pixel coordinates
 /// `(sumX / pixelCount, sumY / pixelCount)`. It is not the bounding-box
-/// centre and not a pixel-centre (+0.5) offset — Engine 3 has no approved
-/// pixel-centre geometry convention yet. Intermediate values are not rounded.
+/// centre and not a pixel-centre (+0.5) offset. Intermediate values are not
+/// rounded. Physical geometry vertices use a separate pixel-boundary
+/// convention (`ge3.physical-geometry.v1`).
 nonisolated struct GenerationEngine3PhysicalRegionCentroid: Sendable, Hashable {
     let sumX: Int64
     let sumY: Int64

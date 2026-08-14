@@ -58,6 +58,25 @@ nonisolated enum GenerationEngine3PhysicalRegionFailureReason: String, Sendable,
     case unsatisfiableConstraints
 }
 
+/// Structured Physical Geometry Materialization detail carried by the existing
+/// GE3 contract-error authority.
+///
+/// This is diagnostic detail, not a parallel `Error` hierarchy and not a claim
+/// that semantic Geometry Refinement or legacy contours own physical geometry.
+nonisolated enum GenerationEngine3PhysicalGeometryFailureReason: String, Sendable, Hashable, Codable, CaseIterable {
+    case missingPhysicalRegions
+    case invalidMembership
+    case invalidRasterValues
+    case missingLineage
+    case missingConfiguration
+    case missingPolicyIdentity
+    case lineageMismatch
+    case missingBoundary
+    case contradictoryTopology
+    case selfIntersection
+    case unsatisfiableConstraints
+}
+
 /// Architectural categories for Generation Engine 3 fail-closed outcomes.
 nonisolated enum GenerationEngine3FailureKind: String, Sendable, Hashable, CaseIterable {
     /// Source material was not admitted.
@@ -102,6 +121,7 @@ nonisolated struct GenerationEngine3ContractError: GenerationEngine3Error, Hasha
     let importReason: GenerationEngine3ImportFailureReason?
     let physicalPaletteReason: GenerationEngine3PhysicalPaletteFailureReason?
     let physicalRegionReason: GenerationEngine3PhysicalRegionFailureReason?
+    let physicalGeometryReason: GenerationEngine3PhysicalGeometryFailureReason?
 
     init(
         domain: GenerationEngine3Domain,
@@ -109,7 +129,8 @@ nonisolated struct GenerationEngine3ContractError: GenerationEngine3Error, Hasha
         detail: String,
         importReason: GenerationEngine3ImportFailureReason? = nil,
         physicalPaletteReason: GenerationEngine3PhysicalPaletteFailureReason? = nil,
-        physicalRegionReason: GenerationEngine3PhysicalRegionFailureReason? = nil
+        physicalRegionReason: GenerationEngine3PhysicalRegionFailureReason? = nil,
+        physicalGeometryReason: GenerationEngine3PhysicalGeometryFailureReason? = nil
     ) {
         self.domain = domain
         self.kind = kind
@@ -117,6 +138,7 @@ nonisolated struct GenerationEngine3ContractError: GenerationEngine3Error, Hasha
         self.importReason = importReason
         self.physicalPaletteReason = physicalPaletteReason
         self.physicalRegionReason = physicalRegionReason
+        self.physicalGeometryReason = physicalGeometryReason
     }
 
     static func importFailure(
@@ -185,6 +207,38 @@ nonisolated struct GenerationEngine3ContractError: GenerationEngine3Error, Hasha
             kind: kind,
             detail: detail,
             physicalRegionReason: reason
+        )
+    }
+
+    /// Fail-closed Physical Geometry Materialization diagnostic.
+    ///
+    /// Uses the existing contract-error surface. This does not make semantic
+    /// Geometry Refinement or Engine 1 contours the owner of physical geometry.
+    static func physicalGeometryFailure(
+        _ reason: GenerationEngine3PhysicalGeometryFailureReason,
+        detail: String
+    ) -> GenerationEngine3ContractError {
+        let kind: GenerationEngine3FailureKind
+        switch reason {
+        case .missingPhysicalRegions,
+             .missingLineage,
+             .missingConfiguration,
+             .missingPolicyIdentity:
+            kind = .missingRequiredFacet
+        case .invalidMembership,
+             .invalidRasterValues,
+             .lineageMismatch,
+             .missingBoundary,
+             .contradictoryTopology,
+             .selfIntersection,
+             .unsatisfiableConstraints:
+            kind = .contractUnmet
+        }
+        return GenerationEngine3ContractError(
+            domain: .geometryRefinement,
+            kind: kind,
+            detail: detail,
+            physicalGeometryReason: reason
         )
     }
 }
