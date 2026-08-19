@@ -209,3 +209,5 @@ This milestone does not implement:
 - UI rendering or Engine 4 behaviour.
 
 End-to-end synthetic composition of Import → physical layers → Publication → Export → `.jeska` read-back is documented in `Documentation/ENGINE3_PHYSICAL_END_TO_END.md`. That validation is not real-artwork production validation.
+
+E3.73 production-artwork validation is documented in `Documentation/ENGINE3_PHYSICAL_PRODUCTION_VALIDATION.md`. It remains outstanding because the seven genuine production artworks were unavailable.

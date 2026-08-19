@@ -45,7 +45,7 @@ This is **end-to-end synthetic validation**. It is not real-artwork production v
 | Serialisation / round-trip projection | Acceptable visual results at scale |
 | Fail-closed boundaries | R6, UI rendering, or release readiness |
 
-Those remaining proofs belong to **E3.73 — Real Artwork / Production Validation**.
+Those remaining proofs belong to **E3.73 — Real Artwork / Production Validation**. E3.73 is documented in `Documentation/ENGINE3_PHYSICAL_PRODUCTION_VALIDATION.md`. Production-artwork validation remains outstanding because the seven genuine production artworks were unavailable.
 
 ---
 
@@ -151,4 +151,4 @@ Synthetic fixtures prove the chain composes. They do not:
 - exercise UI rendering;
 - implement R6 or release workflow.
 
-E3.73 is the production-validation milestone.
+E3.73 inspected that corpus and recorded the blocker in `Documentation/ENGINE3_PHYSICAL_PRODUCTION_VALIDATION.md`. The seven genuine production artworks were still unavailable. Engine 3 remains architecturally complete and end-to-end validated; it is not production-artwork validated.

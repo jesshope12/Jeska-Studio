@@ -57,6 +57,8 @@ Testing against a fixed set ensures:
 
 Keep source artwork files in a dedicated folder outside version control (or in a private asset repository). This document records **names and intent** — not the image files themselves.
 
+E3.73 (`Documentation/ENGINE3_PHYSICAL_PRODUCTION_VALIDATION.md`) re-inspected this registry. The seven source files were still unavailable, including at the recommended local path below. Production-artwork validation therefore remains outstanding.
+
 Recommended local path (not committed):
 
 ```
@@ -79,6 +81,7 @@ Recommended local path (not committed):
 - [`KNOWN_LIMITATIONS.md`](KNOWN_LIMITATIONS.md) — Observed quality issues after testing
 - [`PROJECT_RULES.md`](PROJECT_RULES.md) — Development rules
 - [`Benchmark Artwork/README.md`](../Jeska%20Studio/Benchmark%20Artwork/README.md) — Committed benchmark suite (placeholders + manifest)
+- [`ENGINE3_PHYSICAL_PRODUCTION_VALIDATION.md`](ENGINE3_PHYSICAL_PRODUCTION_VALIDATION.md) — E3.73 production-artwork validation status
 
 ---
 

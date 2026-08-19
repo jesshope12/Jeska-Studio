@@ -783,6 +783,11 @@ production corpus unavailable; numeric production limits remain pending.
 the repository and were not found at `~/Documents/Jeska/Test Artwork/`. No
 production artworks were fabricated.
 
+E3.73 re-inspected that corpus and recorded the same blocker in
+`Documentation/ENGINE3_PHYSICAL_PRODUCTION_VALIDATION.md`. Engine 3 is
+architecturally complete and end-to-end validated; it is not production-artwork
+validated.
+
 The measurement harness implements warm-iteration statistics (min/median/p95/max +
 raw samples) and can exercise genuine non-production fixtures such as
 `TestAssets/test-gradient.png`, clearly classified as engineering-only.
