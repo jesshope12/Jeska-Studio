@@ -12,7 +12,7 @@ import Observation
 /// Manages artwork import and the full paint-by-number pipeline.
 ///
 /// Engine path is selected by `GenerationEngineSelection.activeVersion`
-/// (v1 Connected-Components path, or v2 paintability-first path).
+/// (v1 Connected-Components, v2 paintability-first, or v3 Engine 3).
 @Observable
 @MainActor
 final class GeneratorViewModel {
@@ -29,10 +29,17 @@ final class GeneratorViewModel {
     private(set) var numberPlacementResult: NumberPlacementResult?
     /// Engine 5 output (pass-through into Stage 10).
     private(set) var paletteAssignmentResult: PaletteAssignmentResult?
-    /// Engine 6 Stage 10 export package — source of truth for preview.
+    /// Engine 6 Stage 10 export package — source of truth for V1/V2 preview.
+    /// Nil after Engine 3 generation; Engine 3 does not create `ExportResult`.
     private(set) var exportResult: ExportResult?
-    /// Paint-by-number preview rendered from the export package.
+    /// Paint-by-number preview rendered from the export package or Engine 3 presentation.
     private(set) var paintByNumberPreviewImage: CGImage?
+    /// Display palette projected from Engine 3 package contents. Nil on V1/V2.
+    private(set) var engine3DisplayPalette: [ExportedPaletteColour] = []
+    /// Physical palette colour count produced by Engine 3. Information only.
+    private(set) var engine3PhysicalColourCount: Int?
+    /// Physical region count produced by Engine 3. Information only.
+    private(set) var engine3PhysicalRegionCount: Int?
     /// Set when generation finishes and the `.artwork` package has been persisted.
     /// The generator UI observes this to dismiss and return to the library.
     private(set) var completedGenerationArtwork: Artwork?
@@ -72,6 +79,7 @@ final class GeneratorViewModel {
 
     var colourCount = 16 {
         didSet {
+            guard !isEngine3Generation else { return }
             scheduleQuantisation()
         }
     }
@@ -83,6 +91,7 @@ final class GeneratorViewModel {
             var next = workspace
             next.generationSettings.difficulty = newValue
             workspace = next
+            guard !isEngine3Generation else { return }
             scheduleQuantisation()
         }
     }
@@ -91,8 +100,14 @@ final class GeneratorViewModel {
     /// Defaults to legacy so Difficulty behaviour and prior benchmarks stay intact.
     var colourCompatibilityStrategy: ColourCompatibilityStrategy = .legacyLinear {
         didSet {
+            guard !isEngine3Generation else { return }
             scheduleQuantisation()
         }
+    }
+
+    /// True when Studio is running Generation Engine 3 rather than V1/V2.
+    var isEngine3Generation: Bool {
+        GenerationEngineSelection.activeVersion == .v3
     }
 
     /// True while any pipeline stage is running.
@@ -115,10 +130,21 @@ final class GeneratorViewModel {
     private let paletteAssignmentEngine = PaletteAssignmentEngine()
     private let exportEngine = ExportEngine()
     private let artworkRepository: any ArtworkRepository
+    private let engine3StudioService: any GenerationEngine3StudioGenerating
     private var quantisationTask: Task<Void, Never>?
+    #if DEBUG
+    /// True when init launched the V1/V2 ColouringOptimiser verification suite.
+    private(set) var didLaunchLegacyPipelineVerification = false
+    /// True when this session started HangTrace's V1/V2 stall watchdog.
+    private(set) var didStartLegacyHangTraceWatchdog = false
+    #endif
 
-    init(artworkRepository: (any ArtworkRepository)? = nil) {
+    init(
+        artworkRepository: (any ArtworkRepository)? = nil,
+        engine3StudioService: (any GenerationEngine3StudioGenerating)? = nil
+    ) {
         self.artworkRepository = artworkRepository ?? StudioRepositories.makeArtworkRepository()
+        self.engine3StudioService = engine3StudioService ?? GenerationEngine3StudioService()
         if BenchmarkSuite.isEnabled {
             benchmarkReport = BenchmarkManager.validateSuite()
             mergeQualityBenchmarkSummary = MergeQualityBenchmark.validate()
@@ -128,9 +154,19 @@ final class GeneratorViewModel {
         #if DEBUG
         // Never block MainActor with the full verification suite — Phase 4 made
         // ColouringOptimisationVerification (Paintability / Noise Removal) much heavier.
-        Task.detached(priority: .utility) {
-            Self.runSegmentationVerificationIfNeeded()
-            SegmentationRegressionProbe.runIfRequested()
+        // V3 does not use the V1/V2 ColouringOptimiser/Paintability pipeline, so
+        // that verification must not run concurrently with Engine 3 generation.
+        if Self.shouldLaunchLegacyPipelineVerification(
+            engineVersion: GenerationEngineSelection.activeVersion
+        ) {
+            didLaunchLegacyPipelineVerification = true
+            Task.detached(priority: .utility) {
+                guard Self.shouldLaunchLegacyPipelineVerification(
+                    engineVersion: GenerationEngineSelection.activeVersion
+                ) else { return }
+                Self.runSegmentationVerificationIfNeeded()
+                SegmentationRegressionProbe.runIfRequested()
+            }
         }
         #endif
     }
@@ -274,6 +310,9 @@ final class GeneratorViewModel {
         paletteAssignmentResult = nil
         exportResult = nil
         paintByNumberPreviewImage = nil
+        engine3DisplayPalette = []
+        engine3PhysicalColourCount = nil
+        engine3PhysicalRegionCount = nil
         completedGenerationArtwork = nil
         regionQualityReport = nil
         lastGenerationDuration = nil
@@ -302,6 +341,7 @@ final class GeneratorViewModel {
         let colourCount = colourCount
         let difficulty = workspace.generationSettings.difficulty
         let image = importedImage.cgImage
+        let sourceURL = importedImage.sourceURL
         let artworkIdentifier = importedImage.id.uuidString
         let artworkTitle = Self.artworkTitle(for: importedImage)
         let imageLoadDuration = lastImageLoadDuration
@@ -315,6 +355,7 @@ final class GeneratorViewModel {
         let placementEngine = numberPlacementEngine
         let paletteEngine = paletteAssignmentEngine
         let exportEngine = exportEngine
+        let engine3Service = engine3StudioService
 
         quantisationTask = Task {
             isQuantising = true
@@ -333,10 +374,31 @@ final class GeneratorViewModel {
 
                 #if DEBUG
                 print("[Import] Quantisation started")
+                #endif
+                // Engine 3 does not use HangTrace's V1/V2 stage breadcrumbs.
+                // Start the legacy stall watchdog only after leaving the V3 path
+                // so a stale ColouringOptimiser stage cannot be reported as a hang.
+                if engineVersion == .v3 {
+                    try await runGenerationEngine3(
+                        sourceURL: sourceURL,
+                        image: image,
+                        artworkIdentifier: artworkIdentifier,
+                        artworkTitle: artworkTitle,
+                        imageLoadDuration: imageLoadDuration,
+                        pipelineWallStartedAt: pipelineWallStartedAt,
+                        engine3Service: engine3Service
+                    )
+                    resetLoadingFlags()
+                    return
+                }
+
+                #if DEBUG
                 HangTrace.resetRebuildCounters()
                 let hangWatchdog = HangTrace.startWatchdog(stallSeconds: 15)
+                didStartLegacyHangTraceWatchdog = true
                 defer { hangWatchdog.cancel() }
                 #endif
+
                 let input = ColourQuantisationInput(image: image, colourCount: colourCount)
                 let quantisationMeasured = try await PipelineProfiler.measureDetached {
                     try quantisationEngine.process(input)
@@ -693,6 +755,78 @@ final class GeneratorViewModel {
         }
     }
 
+    /// Generation Engine 3 path: E3.64–E3.71 via `GenerationEngine3StudioService`.
+    ///
+    /// Does not run KMeans, Generation V2, Number Placement, Palette Assignment,
+    /// or ExportEngine. Failures are reported; V2 is never used as a fallback.
+    private func runGenerationEngine3(
+        sourceURL: URL?,
+        image: CGImage,
+        artworkIdentifier: String,
+        artworkTitle: String,
+        imageLoadDuration: TimeInterval?,
+        pipelineWallStartedAt: CFAbsoluteTime,
+        engine3Service: any GenerationEngine3StudioGenerating
+    ) async throws {
+        guard let sourceURL else {
+            throw GenerationEngine3StudioServiceError.missingSourceFile
+        }
+
+        #if DEBUG
+        print("[GenerationEngine3] Studio generation started")
+        #endif
+
+        let generationMeasured = try await PipelineProfiler.measureDetached {
+            try engine3Service.generate(
+                sourceURL: sourceURL,
+                artworkIdentifier: artworkIdentifier,
+                artworkTitle: artworkTitle
+            )
+        }
+        let generation = generationMeasured.value
+
+        guard !Task.isCancelled else { return }
+
+        isQuantising = false
+        isExporting = true
+
+        try await persistGeneratedArtworkRuntimeAssets(assets: generation.runtimeAssets)
+
+        guard !Task.isCancelled else { return }
+
+        let pipelineWallSeconds = PipelineProfiler.elapsedSeconds(since: pipelineWallStartedAt)
+        let loadSeconds = imageLoadDuration ?? 0
+
+        paintByNumberPreviewImage = generation.previewImage
+        engine3DisplayPalette = generation.packageContents.palette.colours.map { colour in
+            ExportedPaletteColour(
+                paintNumber: colour.displayNumber,
+                red: colour.red,
+                green: colour.green,
+                blue: colour.blue
+            )
+        }
+        engine3PhysicalColourCount = generation.physicalColourCount
+        engine3PhysicalRegionCount = generation.physicalRegionCount
+        lastGenerationDuration = loadSeconds + generationMeasured.seconds
+
+        #if DEBUG
+        HangTrace.reportRebuildSummary()
+        HangTrace.progress(
+            "generation engine 3 wall-clock complete | \(String(format: "%.3fs", pipelineWallSeconds))"
+        )
+        print(
+            """
+            [GenerationEngine3] Summary
+            Physical colours: \(generation.physicalColourCount)
+            Physical regions: \(generation.physicalRegionCount)
+            Wall-clock: \(String(format: "%.3fs", loadSeconds + pipelineWallSeconds))
+            Image: \(image.width) × \(image.height)
+            """
+        )
+        #endif
+    }
+
     /// Generation Engine v2 path: Visual Analysis → … → Refinement → shared tail.
     ///
     /// Does not run Smart Segmentation, Simplification, or Colouring Optimiser.
@@ -904,6 +1038,40 @@ final class GeneratorViewModel {
         #endif
     }
 
+    /// Persists Engine 3 runtime assets through `ArtworkRepository`.
+    ///
+    /// Maps already-produced `ArtworkRuntimeAssets`. Does not create
+    /// `ExportResult` and does not call `ArtworkRuntimeAssetEncoder`.
+    private func persistGeneratedArtworkRuntimeAssets(
+        assets: ArtworkRuntimeAssets
+    ) async throws {
+        guard let artwork = markArtworkGenerated() else {
+            #if DEBUG
+            print("[ArtworkPersist] Skipping — no session artwork")
+            #endif
+            return
+        }
+
+        if try artworkRepository.fetch(id: artwork.id) != nil {
+            try artworkRepository.update(artwork)
+        } else if let sourceURL = workspace.importedImage?.sourceURL {
+            try artworkRepository.create(artwork, copyingSourceImageFrom: sourceURL)
+        } else {
+            try artworkRepository.create(artwork)
+        }
+
+        try artworkRepository.saveRuntimeAssets(assets, for: artwork.id)
+        Task {
+            await ThumbnailProvider.shared.invalidate(artworkID: artwork.id)
+        }
+
+        completedGenerationArtwork = artwork
+
+        #if DEBUG
+        print("[ArtworkPersist] Saved Engine 3 generated artwork \(artwork.id)")
+        #endif
+    }
+
     /// Prefer the imported filename; fall back to the stable artwork identifier.
     private nonisolated static func artworkTitle(for artwork: ImportedImage) -> String {
         if let sourceURL = artwork.sourceURL {
@@ -1026,6 +1194,13 @@ final class GeneratorViewModel {
     }
 
     #if DEBUG
+    /// Legacy ColouringOptimiser / Paintability verification is V1/V2-only.
+    nonisolated static func shouldLaunchLegacyPipelineVerification(
+        engineVersion: GenerationEngineVersion
+    ) -> Bool {
+        engineVersion != .v3
+    }
+
     nonisolated private static func runSegmentationVerificationIfNeeded() {
         do {
             try SmartSegmentationVerification.run()

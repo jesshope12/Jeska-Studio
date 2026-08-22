@@ -65,11 +65,15 @@ struct GeneratorWorkspace: View {
                     }
                 }
 
-                colourCountControls
-                difficultyControls
+                if viewModel.isEngine3Generation {
+                    engine3GenerationInfo
+                } else {
+                    colourCountControls
+                    difficultyControls
 
-                if PipelineProfiling.isEnabled {
-                    colourCompatibilityStrategyControls
+                    if PipelineProfiling.isEnabled {
+                        colourCompatibilityStrategyControls
+                    }
                 }
 
                 if PipelineProfiling.isEnabled {
@@ -101,9 +105,12 @@ struct GeneratorWorkspace: View {
                         || viewModel.isPlacingNumbers
                         || viewModel.isAssigningPalette
                         || viewModel.isExporting,
-                    palette: viewModel.exportResult?.package.palette ?? [],
-                    coloursUsed: viewModel.exportResult?.package.metadata.paletteSize,
-                    regionCount: viewModel.exportResult?.package.metadata.regionCount,
+                    palette: viewModel.exportResult?.package.palette
+                        ?? viewModel.engine3DisplayPalette,
+                    coloursUsed: viewModel.exportResult?.package.metadata.paletteSize
+                        ?? viewModel.engine3PhysicalColourCount,
+                    regionCount: viewModel.exportResult?.package.metadata.regionCount
+                        ?? viewModel.engine3PhysicalRegionCount,
                     regionsBefore: viewModel.optimisationResult?.optimisationReport.regionsBefore
                         ?? viewModel.segmentationResult?.regionCount,
                     passesCompleted: viewModel.optimisationResult?.optimisationReport.passesCompleted,
@@ -164,7 +171,7 @@ struct GeneratorWorkspace: View {
             Text(viewModel.importErrorMessage ?? "")
         }
         .alert(
-            "Quantisation Failed",
+            viewModel.isEngine3Generation ? "Generation Failed" : "Quantisation Failed",
             isPresented: quantisationErrorIsPresented
         ) {
             Button("OK", role: .cancel) {
@@ -243,11 +250,36 @@ struct GeneratorWorkspace: View {
             Text(
                 isLibrarySession
                     ? "Generate paint-by-number artwork. Results save to the Artwork Library automatically."
-                    : "Engines 1–6 — Full paint-by-number pipeline"
+                    : viewModel.isEngine3Generation
+                        ? "Generation Engine 3 — physical paint-by-number pipeline"
+                        : "Engines 1–6 — Full paint-by-number pipeline"
             )
                 .font(Typography.heroSubtitle)
                 .foregroundStyle(Theme.Colors.subtleText)
         }
+    }
+
+    private var engine3GenerationInfo: some View {
+        VStack(alignment: .leading, spacing: Theme.Spacing.xs) {
+            Text("Generation Engine 3")
+                .font(Typography.body)
+
+            Text(
+                "Colour count, Difficulty, and colour compatibility are Engine 1/2 settings and are not inputs to Engine 3."
+            )
+            .font(Typography.caption)
+            .foregroundStyle(Theme.Colors.subtleText)
+
+            if let colourCount = viewModel.engine3PhysicalColourCount {
+                Text("Physical colours: \(colourCount)")
+                    .font(Typography.body)
+            } else {
+                Text("Physical colour count is produced by generation, not selected beforehand.")
+                    .font(Typography.caption)
+                    .foregroundStyle(Theme.Colors.subtleText)
+            }
+        }
+        .frame(maxWidth: 420, alignment: .leading)
     }
 
     private var colourCountControls: some View {
