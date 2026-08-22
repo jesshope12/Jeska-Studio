@@ -124,6 +124,9 @@ nonisolated struct GenerationEngine3StudioService: GenerationEngine3StudioGenera
                 passIdentity: identities.palettePass
             )
         }
+        GenerationEngine3StudioStageLog.regionNote(
+            "input | width=\(decodedSource.raster.width) height=\(decodedSource.raster.height) pixels=\(decodedSource.raster.pixelCount) paletteSize=\(palette.colourCount)"
+        )
         let regions = try GenerationEngine3StudioStageLog.stage("regions") {
             try GenerationEngine3PhysicalRegionMaterializer.materialize(
                 from: decodedSource,
@@ -527,6 +530,33 @@ nonisolated enum GenerationEngine3StudioStageLog {
     static func publicationNote(_ name: String, _ detail: String) {
         #if DEBUG
         emit("NOTE publication.\(name) | \(detail)")
+        #endif
+    }
+
+    /// DEBUG-only Physical Region Materialization substage timing.
+    /// Does not change Engine 3 behaviour.
+    static func regionSubstage<T>(_ name: String, _ work: () throws -> T) rethrows -> T {
+        #if DEBUG
+        let started = CFAbsoluteTimeGetCurrent()
+        emit("BEGIN regions.\(name)")
+        do {
+            let value = try work()
+            emit("END regions.\(name) | \(formatMilliseconds(since: started))")
+            return value
+        } catch {
+            emit("FAIL regions.\(name) | \(formatMilliseconds(since: started)) | \(error)")
+            throw error
+        }
+        #else
+        return try work()
+        #endif
+    }
+
+    /// DEBUG-only Physical Region cardinality / probe note.
+    /// Does not change Engine 3 behaviour.
+    static func regionNote(_ detail: String) {
+        #if DEBUG
+        emit("NOTE regions.\(detail)")
         #endif
     }
 

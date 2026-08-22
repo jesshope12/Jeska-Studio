@@ -161,7 +161,32 @@ nonisolated struct GenerationEngine3PhysicalPalette: Sendable, Hashable {
     let runIdentity: GenerationEngine3RunIdentity
     let configurationIdentity: GenerationEngine3ConfigurationIdentity
     let rasterBinding: GenerationEngine3PhysicalPaletteRasterBinding
+    /// Ordered palette content. Sole ordering and body authority.
     let colours: [GenerationEngine3PhysicalPaletteColour]
+
+    /// Identity → first index in `colours`.
+    ///
+    /// Acceleration only. Ordered content remains `colours`. Duplicate identities
+    /// keep the first entry, matching `colours.first { $0.identity == identity }`.
+    /// The map is never encoded and is not a separate semantic authority.
+    private let identityIndex: [GenerationEngine3PhysicalColourIdentity: Int]
+
+    init(
+        policy: GenerationEngine3PhysicalPalettePolicy,
+        passIdentity: GenerationEngine3PhysicalPalettePassIdentity,
+        runIdentity: GenerationEngine3RunIdentity,
+        configurationIdentity: GenerationEngine3ConfigurationIdentity,
+        rasterBinding: GenerationEngine3PhysicalPaletteRasterBinding,
+        colours: [GenerationEngine3PhysicalPaletteColour]
+    ) {
+        self.policy = policy
+        self.passIdentity = passIdentity
+        self.runIdentity = runIdentity
+        self.configurationIdentity = configurationIdentity
+        self.rasterBinding = rasterBinding
+        self.colours = colours
+        self.identityIndex = Self.makeIdentityIndex(colours)
+    }
 
     var colourCount: Int { colours.count }
 
@@ -172,6 +197,45 @@ nonisolated struct GenerationEngine3PhysicalPalette: Sendable, Hashable {
     func colour(
         identity: GenerationEngine3PhysicalColourIdentity
     ) -> GenerationEngine3PhysicalPaletteColour? {
-        colours.first { $0.identity == identity }
+        guard let offset = identityIndex[identity] else { return nil }
+        return colours[offset]
+    }
+
+    /// First-wins index. A later duplicate identity is not inserted and does not
+    /// replace the earlier colour, matching linear `first(where:)` semantics.
+    private static func makeIdentityIndex(
+        _ colours: [GenerationEngine3PhysicalPaletteColour]
+    ) -> [GenerationEngine3PhysicalColourIdentity: Int] {
+        var index: [GenerationEngine3PhysicalColourIdentity: Int] = [:]
+        index.reserveCapacity(colours.count)
+        for (offset, colour) in colours.enumerated() {
+            if index[colour.identity] == nil {
+                index[colour.identity] = offset
+            }
+        }
+        return index
+    }
+
+    /// Equality is by policy, lineage, binding, and ordered colours.
+    /// The identity index is an acceleration structure and is not compared.
+    static func == (
+        lhs: GenerationEngine3PhysicalPalette,
+        rhs: GenerationEngine3PhysicalPalette
+    ) -> Bool {
+        lhs.policy == rhs.policy
+            && lhs.passIdentity == rhs.passIdentity
+            && lhs.runIdentity == rhs.runIdentity
+            && lhs.configurationIdentity == rhs.configurationIdentity
+            && lhs.rasterBinding == rhs.rasterBinding
+            && lhs.colours == rhs.colours
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(policy)
+        hasher.combine(passIdentity)
+        hasher.combine(runIdentity)
+        hasher.combine(configurationIdentity)
+        hasher.combine(rasterBinding)
+        hasher.combine(colours)
     }
 }

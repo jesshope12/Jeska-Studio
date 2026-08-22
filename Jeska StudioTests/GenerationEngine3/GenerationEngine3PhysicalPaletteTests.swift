@@ -403,6 +403,94 @@ final class GenerationEngine3PhysicalPaletteTests: XCTestCase {
         )
     }
 
+    func testIdentityLookupReturnsFirstColourAndNilForMissingIdentity() throws {
+        let red = try GenerationEngine3PhysicalRGB(red: 1, green: 0, blue: 0)
+        let green = try GenerationEngine3PhysicalRGB(red: 0, green: 1, blue: 0)
+        let palette = try materialize(pixels: [red, green], width: 2, height: 1)
+        let first = try XCTUnwrap(palette.colours.first)
+        let second = try XCTUnwrap(palette.colours.dropFirst().first)
+
+        XCTAssertEqual(palette.colour(identity: first.identity), first)
+        XCTAssertEqual(palette.colour(identity: second.identity), second)
+        XCTAssertNil(
+            palette.colour(
+                identity: GenerationEngine3PhysicalColourIdentity(
+                    palettePolicyIdentifier: first.identity.palettePolicyIdentifier,
+                    redBits: 0xDEADBEEF,
+                    greenBits: 0,
+                    blueBits: 0
+                )
+            )
+        )
+    }
+
+    func testDuplicateIdentityLookupKeepsFirstColour() throws {
+        let red = try GenerationEngine3PhysicalRGB(red: 1, green: 0, blue: 0)
+        let green = try GenerationEngine3PhysicalRGB(red: 0, green: 1, blue: 0)
+        let baseline = try materialize(pixels: [red], width: 1, height: 1)
+        let first = try XCTUnwrap(baseline.colours.first)
+        let duplicate = GenerationEngine3PhysicalPaletteColour(
+            identity: first.identity,
+            paintNumber: 99,
+            rgb: green,
+            sampleCount: 1
+        )
+        let palette = GenerationEngine3PhysicalPalette(
+            policy: baseline.policy,
+            passIdentity: baseline.passIdentity,
+            runIdentity: baseline.runIdentity,
+            configurationIdentity: baseline.configurationIdentity,
+            rasterBinding: baseline.rasterBinding,
+            colours: [first, duplicate]
+        )
+
+        let matched = try XCTUnwrap(palette.colour(identity: first.identity))
+        XCTAssertEqual(matched, first)
+        XCTAssertEqual(matched.paintNumber, first.paintNumber)
+        XCTAssertEqual(matched.rgb, red)
+        XCTAssertNotEqual(matched.paintNumber, 99)
+        XCTAssertEqual(palette.colours.map(\.paintNumber), [first.paintNumber, 99])
+    }
+
+    func testPaletteEqualityAndHashIgnoreIdentityIndex() throws {
+        let red = try GenerationEngine3PhysicalRGB(red: 1, green: 0, blue: 0)
+        let first = try materialize(pixels: [red], width: 1, height: 1)
+        let second = GenerationEngine3PhysicalPalette(
+            policy: first.policy,
+            passIdentity: first.passIdentity,
+            runIdentity: first.runIdentity,
+            configurationIdentity: first.configurationIdentity,
+            rasterBinding: first.rasterBinding,
+            colours: first.colours
+        )
+
+        XCTAssertEqual(first, second)
+        XCTAssertEqual(first.hashValue, second.hashValue)
+        XCTAssertEqual(Set([first, second]).count, 1)
+        XCTAssertEqual(first.colours, second.colours)
+        XCTAssertEqual(first.colours.map(\.identity), second.colours.map(\.identity))
+        XCTAssertEqual(first.colours.map(\.paintNumber), second.colours.map(\.paintNumber))
+    }
+
+    func testColourIdentityCodableRoundTripDoesNotDependOnLookupIndex() throws {
+        let red = try GenerationEngine3PhysicalRGB(red: 1, green: 0, blue: 0)
+        let green = try GenerationEngine3PhysicalRGB(red: 0, green: 1, blue: 0)
+        let palette = try materialize(pixels: [red, green, red], width: 3, height: 1)
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.sortedKeys]
+        let encoded = try encoder.encode(palette.colours.map(\.identity))
+        let decoded = try JSONDecoder().decode(
+            [GenerationEngine3PhysicalColourIdentity].self,
+            from: encoded
+        )
+        XCTAssertEqual(decoded, palette.colours.map(\.identity))
+        XCTAssertEqual(
+            decoded.map { palette.colour(identity: $0)?.paintNumber },
+            palette.colours.map(\.paintNumber)
+        )
+        XCTAssertEqual(try encoder.encode(decoded), encoded)
+    }
+
     // MARK: - Helpers
 
     private func distinctTieRaster() throws -> [GenerationEngine3PhysicalRGB] {

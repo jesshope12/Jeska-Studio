@@ -147,6 +147,7 @@ final class GenerationEngine3StudioServiceTests: XCTestCase {
         }
         XCTAssertTrue(source.contains("GenerationEngine3StudioStageLog.start()"))
         XCTAssertTrue(source.contains("publicationSubstage"))
+        XCTAssertTrue(source.contains("regionSubstage"))
     }
 
     private func serviceSourceURL() throws -> URL {

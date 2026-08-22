@@ -124,13 +124,44 @@ nonisolated enum GenerationEngine3PhysicalRegionMaterializer {
         )
 
         let raster = decodedSource.raster
-        let colourIndexByPixel = try assignPaletteIndices(from: raster, palette: palette)
-        let components = try collectComponents(
-            colourIndexByPixel: colourIndexByPixel,
-            palette: palette,
+        #if DEBUG
+        GenerationEngine3PhysicalRegionProbe.reset()
+        GenerationEngine3PhysicalRegionProbe.recordInput(
             width: raster.width,
-            height: raster.height
+            height: raster.height,
+            pixelCount: raster.pixelCount,
+            paletteSize: palette.colourCount
         )
+        GenerationEngine3StudioStageLog.regionNote(
+            GenerationEngine3PhysicalRegionProbe.inputSnapshot()
+        )
+        #endif
+        let colourIndexByPixel = try GenerationEngine3StudioStageLog.regionSubstage(
+            "assignPaletteIndices"
+        ) {
+            try assignPaletteIndices(from: raster, palette: palette)
+        }
+        let components = try GenerationEngine3StudioStageLog.regionSubstage(
+            "collectComponents"
+        ) {
+            try collectComponents(
+                colourIndexByPixel: colourIndexByPixel,
+                palette: palette,
+                width: raster.width,
+                height: raster.height
+            )
+        }
+        #if DEBUG
+        GenerationEngine3PhysicalRegionProbe.recordComponents(
+            count: components.count,
+            totalSpans: components.reduce(0) { $0 + $1.spans.count },
+            maxSpans: components.map(\.spans.count).max() ?? 0,
+            singletonPixelComponents: components.filter { $0.pixelCount == 1 }.count
+        )
+        GenerationEngine3StudioStageLog.regionNote(
+            GenerationEngine3PhysicalRegionProbe.componentSnapshot()
+        )
+        #endif
         let lineage = GenerationEngine3PhysicalRegionLineage(
             sourceIdentity: decodedSource.sourceIdentity,
             rasterPolicy: decodedSource.interpretationPolicy,
@@ -143,17 +174,21 @@ nonisolated enum GenerationEngine3PhysicalRegionMaterializer {
             pixelCount: raster.pixelCount,
             encodedByteCount: decodedSource.encodedSourceSnapshot.encodedByteCount
         )
-        let ordered = try makeRegions(
-            components: components,
-            palette: palette,
-            policy: policy,
-            lineage: lineage
-        )
-        let labelMap = try makeLabelMap(
-            regions: ordered,
-            width: raster.width,
-            height: raster.height
-        )
+        let ordered = try GenerationEngine3StudioStageLog.regionSubstage("makeRegions") {
+            try makeRegions(
+                components: components,
+                palette: palette,
+                policy: policy,
+                lineage: lineage
+            )
+        }
+        let labelMap = try GenerationEngine3StudioStageLog.regionSubstage("makeLabelMap") {
+            try makeLabelMap(
+                regions: ordered,
+                width: raster.width,
+                height: raster.height
+            )
+        }
         let result = GenerationEngine3PhysicalRegions(
             policy: policy,
             passIdentity: passIdentity,
@@ -163,7 +198,20 @@ nonisolated enum GenerationEngine3PhysicalRegionMaterializer {
             regions: ordered,
             labelMap: labelMap
         )
-        try validate(result, palette: palette)
+        #if DEBUG
+        GenerationEngine3PhysicalRegionProbe.recordFinalRegionCount(result.regionCount)
+        GenerationEngine3StudioStageLog.regionNote(
+            GenerationEngine3PhysicalRegionProbe.finalSnapshot()
+        )
+        #endif
+        try GenerationEngine3StudioStageLog.regionSubstage("validate") {
+            try validate(result, palette: palette)
+        }
+        #if DEBUG
+        GenerationEngine3StudioStageLog.regionNote(
+            GenerationEngine3PhysicalRegionProbe.validationSnapshot()
+        )
+        #endif
         return result
     }
 
@@ -192,6 +240,11 @@ nonisolated enum GenerationEngine3PhysicalRegionMaterializer {
         seenIdentities.reserveCapacity(regions.regions.count)
         var claimedPixels = 0
         var colourPixelCounts: [GenerationEngine3PhysicalColourIdentity: UInt64] = [:]
+        #if DEBUG
+        var paletteLookupSeconds: CFAbsoluteTime = 0
+        var membershipSeconds: CFAbsoluteTime = 0
+        var paletteLookupCount = 0
+        #endif
 
         for (offset, region) in regions.regions.enumerated() {
             let expectedLabel = UInt32(offset + 1)
@@ -226,6 +279,10 @@ nonisolated enum GenerationEngine3PhysicalRegionMaterializer {
                 )
             }
             if let palette {
+                #if DEBUG
+                let lookupStarted = CFAbsoluteTimeGetCurrent()
+                paletteLookupCount += 1
+                #endif
                 guard let colour = palette.colour(identity: region.colourIdentity),
                       colour.paintNumber == region.paintNumber
                 else {
@@ -234,13 +291,22 @@ nonisolated enum GenerationEngine3PhysicalRegionMaterializer {
                         detail: "Physical region references a colour that is absent from the physical palette."
                     )
                 }
+                #if DEBUG
+                paletteLookupSeconds += CFAbsoluteTimeGetCurrent() - lookupStarted
+                #endif
             }
 
+            #if DEBUG
+            let membershipStarted = CFAbsoluteTimeGetCurrent()
+            #endif
             let membershipCount = try countAndVerifyMembership(
                 region,
                 labelMap: regions.labelMap,
                 expectedLabel: expectedLabel
             )
+            #if DEBUG
+            membershipSeconds += CFAbsoluteTimeGetCurrent() - membershipStarted
+            #endif
             guard membershipCount == region.pixelCount else {
                 throw GenerationEngine3ContractError.physicalRegionFailure(
                     .unsatisfiableConstraints,
@@ -266,6 +332,14 @@ nonisolated enum GenerationEngine3PhysicalRegionMaterializer {
             }
             colourPixelCounts[region.colourIdentity] = summed.partialValue
         }
+
+        #if DEBUG
+        GenerationEngine3PhysicalRegionProbe.recordValidationLoop(
+            paletteLookupCount: paletteLookupCount,
+            paletteLookupSeconds: paletteLookupSeconds,
+            membershipSeconds: membershipSeconds
+        )
+        #endif
 
         try verifyExclusiveCoverage(
             labelMap: regions.labelMap,
@@ -519,6 +593,9 @@ nonisolated enum GenerationEngine3PhysicalRegionMaterializer {
         height: Int
     ) throws -> [AccumulatedComponent] {
         var unionFind = UnionFind(count: colourIndexByPixel.count)
+        #if DEBUG
+        let unionFindStarted = CFAbsoluteTimeGetCurrent()
+        #endif
         for y in 0..<height {
             for x in 0..<width {
                 let index = y * width + x
@@ -537,6 +614,12 @@ nonisolated enum GenerationEngine3PhysicalRegionMaterializer {
                 }
             }
         }
+        #if DEBUG
+        GenerationEngine3PhysicalRegionProbe.recordUnionFindSeconds(
+            CFAbsoluteTimeGetCurrent() - unionFindStarted
+        )
+        let accumulateStarted = CFAbsoluteTimeGetCurrent()
+        #endif
 
         var componentsByRoot: [Int: AccumulatedComponent] = [:]
         var firstSeenRoots: [Int] = []
@@ -588,6 +671,11 @@ nonisolated enum GenerationEngine3PhysicalRegionMaterializer {
             }
             components.append(component)
         }
+        #if DEBUG
+        GenerationEngine3PhysicalRegionProbe.recordAccumulateSeconds(
+            CFAbsoluteTimeGetCurrent() - accumulateStarted
+        )
+        #endif
         return components
     }
 
@@ -642,7 +730,17 @@ nonisolated enum GenerationEngine3PhysicalRegionMaterializer {
             )
         }
 
-        let ordered = unsorted.sorted(by: Self.isOrderedBefore)
+        let ordered: [GenerationEngine3PhysicalRegion]
+        #if DEBUG
+        let sortStarted = CFAbsoluteTimeGetCurrent()
+        ordered = unsorted.sorted(by: Self.isOrderedBefore)
+        GenerationEngine3PhysicalRegionProbe.recordSort(
+            regionCount: unsorted.count,
+            seconds: CFAbsoluteTimeGetCurrent() - sortStarted
+        )
+        #else
+        ordered = unsorted.sorted(by: Self.isOrderedBefore)
+        #endif
         var labelled: [GenerationEngine3PhysicalRegion] = []
         labelled.reserveCapacity(ordered.count)
         for (offset, region) in ordered.enumerated() {
@@ -932,3 +1030,190 @@ nonisolated enum GenerationEngine3PhysicalRegionMaterializer {
         }
     }
 }
+
+#if DEBUG
+/// DEBUG-only Physical Region Materialization accounting.
+/// Does not change production region behaviour.
+nonisolated enum GenerationEngine3PhysicalRegionProbe {
+    private static let lock = NSLock()
+    private static var width = 0
+    private static var height = 0
+    private static var pixelCount = 0
+    private static var paletteSize = 0
+    private static var componentCount = 0
+    private static var totalSpans = 0
+    private static var maxSpans = 0
+    private static var singletonPixelComponents = 0
+    private static var finalRegionCount = 0
+    private static var unionFindSeconds: CFAbsoluteTime = 0
+    private static var accumulateSeconds: CFAbsoluteTime = 0
+    private static var sortSeconds: CFAbsoluteTime = 0
+    private static var sortRegionCount = 0
+    private static var paletteLookupCount = 0
+    private static var paletteLookupSeconds: CFAbsoluteTime = 0
+    private static var membershipSeconds: CFAbsoluteTime = 0
+
+    static func reset() {
+        lock.lock()
+        width = 0
+        height = 0
+        pixelCount = 0
+        paletteSize = 0
+        componentCount = 0
+        totalSpans = 0
+        maxSpans = 0
+        singletonPixelComponents = 0
+        finalRegionCount = 0
+        unionFindSeconds = 0
+        accumulateSeconds = 0
+        sortSeconds = 0
+        sortRegionCount = 0
+        paletteLookupCount = 0
+        paletteLookupSeconds = 0
+        membershipSeconds = 0
+        lock.unlock()
+    }
+
+    static func recordInput(width: Int, height: Int, pixelCount: Int, paletteSize: Int) {
+        lock.lock()
+        self.width = width
+        self.height = height
+        self.pixelCount = pixelCount
+        self.paletteSize = paletteSize
+        lock.unlock()
+    }
+
+    static func recordComponents(
+        count: Int,
+        totalSpans: Int,
+        maxSpans: Int,
+        singletonPixelComponents: Int
+    ) {
+        lock.lock()
+        componentCount = count
+        self.totalSpans = totalSpans
+        self.maxSpans = maxSpans
+        self.singletonPixelComponents = singletonPixelComponents
+        lock.unlock()
+    }
+
+    static func recordFinalRegionCount(_ count: Int) {
+        lock.lock()
+        finalRegionCount = count
+        lock.unlock()
+    }
+
+    static func recordUnionFindSeconds(_ seconds: CFAbsoluteTime) {
+        lock.lock()
+        unionFindSeconds = seconds
+        lock.unlock()
+    }
+
+    static func recordAccumulateSeconds(_ seconds: CFAbsoluteTime) {
+        lock.lock()
+        accumulateSeconds = seconds
+        lock.unlock()
+    }
+
+    static func recordSort(regionCount: Int, seconds: CFAbsoluteTime) {
+        lock.lock()
+        sortRegionCount = regionCount
+        sortSeconds = seconds
+        lock.unlock()
+    }
+
+    static func recordValidationLoop(
+        paletteLookupCount: Int,
+        paletteLookupSeconds: CFAbsoluteTime,
+        membershipSeconds: CFAbsoluteTime
+    ) {
+        lock.lock()
+        self.paletteLookupCount = paletteLookupCount
+        self.paletteLookupSeconds = paletteLookupSeconds
+        self.membershipSeconds = membershipSeconds
+        lock.unlock()
+    }
+
+    static func inputSnapshot() -> String {
+        lock.lock()
+        let text = "input | width=\(width) height=\(height) pixels=\(pixelCount) paletteSize=\(paletteSize)"
+        lock.unlock()
+        return text
+    }
+
+    static func componentSnapshot() -> String {
+        lock.lock()
+        let product = componentCount * paletteSize
+        let text = [
+            "components | seeds=\(componentCount)",
+            "candidateRegions=\(componentCount)",
+            "totalSpans=\(totalSpans)",
+            "maxSpans=\(maxSpans)",
+            "singletonPixelComponents=\(singletonPixelComponents)",
+            "unionFind=\(formatMilliseconds(unionFindSeconds))",
+            "accumulate=\(formatMilliseconds(accumulateSeconds))",
+            "regionTimesPalette=\(product)",
+        ].joined(separator: " ")
+        lock.unlock()
+        return text
+    }
+
+    static func finalSnapshot() -> String {
+        lock.lock()
+        let text = [
+            "final | regions=\(finalRegionCount)",
+            "seeds=\(componentCount)",
+            "sort=\(formatMilliseconds(sortSeconds))",
+            "sortedRegions=\(sortRegionCount)",
+            "fullImageScans=7",
+        ].joined(separator: " ")
+        lock.unlock()
+        return text
+    }
+
+    static func validationSnapshot() -> String {
+        lock.lock()
+        let text = [
+            "validate | paletteLookups=\(paletteLookupCount)",
+            "palette.colour(identity:) first(where:)=\(formatMilliseconds(paletteLookupSeconds))",
+            "countAndVerifyMembership=\(formatMilliseconds(membershipSeconds))",
+            "complexity=O(regions*paletteSize)=\(finalRegionCount)*\(paletteSize)",
+        ].joined(separator: " ")
+        lock.unlock()
+        return text
+    }
+
+    static func snapshot() -> String {
+        [
+            inputSnapshot(),
+            componentSnapshot(),
+            finalSnapshot(),
+            validationSnapshot(),
+        ].joined(separator: " ; ")
+    }
+
+    static var lastWidth: Int { locked { width } }
+    static var lastHeight: Int { locked { height } }
+    static var lastPixelCount: Int { locked { pixelCount } }
+    static var lastPaletteSize: Int { locked { paletteSize } }
+    static var lastComponentCount: Int { locked { componentCount } }
+    static var lastFinalRegionCount: Int { locked { finalRegionCount } }
+    static var lastPaletteLookupCount: Int { locked { paletteLookupCount } }
+    static var lastPaletteLookupSeconds: CFAbsoluteTime { locked { paletteLookupSeconds } }
+    static var lastMembershipSeconds: CFAbsoluteTime { locked { membershipSeconds } }
+    static var lastUnionFindSeconds: CFAbsoluteTime { locked { unionFindSeconds } }
+    static var lastAccumulateSeconds: CFAbsoluteTime { locked { accumulateSeconds } }
+    static var lastSortSeconds: CFAbsoluteTime { locked { sortSeconds } }
+
+    private static func locked<T>(_ body: () -> T) -> T {
+        lock.lock()
+        defer { lock.unlock() }
+        return body()
+    }
+
+    private static func formatMilliseconds(_ seconds: CFAbsoluteTime) -> String {
+        String(format: "%.0fms", seconds * 1000)
+    }
+}
+#endif
+
