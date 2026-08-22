@@ -368,12 +368,19 @@ nonisolated struct GenerationEngine3PrimaryPaintabilityEvaluationPolicy: Sendabl
         from strategy: GenerationEngine3PaintabilityEvaluationStrategy,
         refinedGeometry: GenerationEngine3RefinedGeometry
     ) throws -> [GenerationEngine3PrimaryPaintabilityEvaluationDecisionProposal] {
-        let refinementByIdentifier = Dictionary(
-            uniqueKeysWithValues: refinedGeometry.orderedDecisions.map { ($0.identifier, $0) }
-        )
+        let refinementByIdentifier = GenerationEngine3StudioStageLog.publicationSubstage(
+            "semantic.primaryPaintabilityEvaluation.proposals.indexRefinedGeometry"
+        ) {
+            Dictionary(
+                uniqueKeysWithValues: refinedGeometry.orderedDecisions.map { ($0.identifier, $0) }
+            )
+        }
         var proposals: [GenerationEngine3PrimaryPaintabilityEvaluationDecisionProposal] = []
 
-        for kind in kinds {
+        try GenerationEngine3StudioStageLog.publicationSubstage(
+            "semantic.primaryPaintabilityEvaluation.proposals.enumerate"
+        ) {
+            for kind in kinds {
             switch kind {
             case .primaryRegionUsability,
                  .primaryRegionAccessibility,
@@ -479,6 +486,7 @@ nonisolated struct GenerationEngine3PrimaryPaintabilityEvaluationPolicy: Sendabl
                         )
                     )
                 }
+            }
             }
         }
 

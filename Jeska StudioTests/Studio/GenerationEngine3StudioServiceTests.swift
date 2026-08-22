@@ -129,6 +129,24 @@ final class GenerationEngine3StudioServiceTests: XCTestCase {
         XCTAssertTrue(source.contains("GenerationEngine3RuntimeComposer.compose"))
         XCTAssertTrue(source.contains("GenerationEngine3PhysicalExport.assemble"))
         XCTAssertTrue(source.contains("DEVELOPMENT SAFETY GUARD — NOT A PRODUCTION LIMIT."))
+        for stage in [
+            "source admission",
+            "raster",
+            "palette",
+            "regions",
+            "geometry",
+            "annotations",
+            "quality",
+            "publication",
+            "export"
+        ] {
+            XCTAssertTrue(
+                source.contains("\"\(stage)\""),
+                "DEBUG stage logging must wrap \(stage)"
+            )
+        }
+        XCTAssertTrue(source.contains("GenerationEngine3StudioStageLog.start()"))
+        XCTAssertTrue(source.contains("publicationSubstage"))
     }
 
     private func serviceSourceURL() throws -> URL {

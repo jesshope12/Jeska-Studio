@@ -53,133 +53,173 @@ nonisolated struct GenerationEngine3StudioService: GenerationEngine3StudioGenera
         artworkIdentifier: String,
         artworkTitle: String
     ) throws -> GenerationEngine3StudioGenerationResult {
-        let sourceReference = try GenerationEngine3SourceReference(localFileURL: sourceURL)
-        let descriptor = GenerationEngine3SourceDescriptor(sourceReference: sourceReference)
-        let identities = StudioIdentities.make(
-            artworkIdentifier: artworkIdentifier,
-            sourceIdentity: descriptor.derivedSourceIdentity
-        )
-        let developmentSafetyGuard = try StudioDevelopmentSafetyGuard.make(
-            from: sourceReference
-        )
+        GenerationEngine3StudioStageLog.start()
 
-        var physicalRun = identities.makeSourcedRun()
-        var diagnostics = GenerationEngine3DiagnosticCollector(
-            runIdentity: physicalRun.runIdentity
-        )
-        let admissionResult = try GenerationEngine3SourceAdmission.admit(
-            descriptor: descriptor,
-            into: &physicalRun,
-            diagnostics: &diagnostics
-        )
-        guard let admittedRecord = admissionResult.record else {
-            throw admissionResult.error ?? GenerationEngine3ContractError(
-                domain: .import,
-                kind: .admissionRejected,
-                detail: "Engine 3 source admission failed closed."
+        let admitted = try GenerationEngine3StudioStageLog.stage("source admission") {
+            let sourceReference = try GenerationEngine3SourceReference(localFileURL: sourceURL)
+            let descriptor = GenerationEngine3SourceDescriptor(sourceReference: sourceReference)
+            let identities = StudioIdentities.make(
+                artworkIdentifier: artworkIdentifier,
+                sourceIdentity: descriptor.derivedSourceIdentity
+            )
+            let developmentSafetyGuard = try StudioDevelopmentSafetyGuard.make(
+                from: sourceReference
+            )
+
+            var physicalRun = identities.makeSourcedRun()
+            var diagnostics = GenerationEngine3DiagnosticCollector(
+                runIdentity: physicalRun.runIdentity
+            )
+            let admissionResult = try GenerationEngine3SourceAdmission.admit(
+                descriptor: descriptor,
+                into: &physicalRun,
+                diagnostics: &diagnostics
+            )
+            guard let admittedRecord = admissionResult.record else {
+                throw admissionResult.error ?? GenerationEngine3ContractError(
+                    domain: .import,
+                    kind: .admissionRejected,
+                    detail: "Engine 3 source admission failed closed."
+                )
+            }
+            guard admittedRecord.sourceIdentity == identities.source else {
+                throw GenerationEngine3ContractError(
+                    domain: .import,
+                    kind: .ownershipViolation,
+                    detail: "Admitted Source Identity does not match the Studio Engine 3 source identity."
+                )
+            }
+            return (
+                sourceReference,
+                descriptor,
+                identities,
+                developmentSafetyGuard,
+                admittedRecord
             )
         }
-        guard admittedRecord.sourceIdentity == identities.source else {
-            throw GenerationEngine3ContractError(
-                domain: .import,
-                kind: .ownershipViolation,
-                detail: "Admitted Source Identity does not match the Studio Engine 3 source identity."
+        let sourceReference = admitted.0
+        let descriptor = admitted.1
+        let identities = admitted.2
+        let developmentSafetyGuard = admitted.3
+        let admittedRecord = admitted.4
+
+        let decoded = try GenerationEngine3StudioStageLog.stage("raster") {
+            let provider = try GenerationEngine3RasterSourceProvider(admittedRecord: admittedRecord)
+            let decodedSource = try GenerationEngine3DecodedSourceFactory.makeAuthority(
+                admittedRecord: admittedRecord,
+                provider: provider,
+                sourceReference: sourceReference,
+                resourceEnvelope: developmentSafetyGuard
+            )
+            return (provider, decodedSource)
+        }
+        let provider = decoded.0
+        let decodedSource = decoded.1
+
+        let palette = try GenerationEngine3StudioStageLog.stage("palette") {
+            try GenerationEngine3PhysicalPaletteMaterializer.materialize(
+                from: decodedSource,
+                runIdentity: identities.run,
+                configurationIdentity: identities.configuration,
+                passIdentity: identities.palettePass
+            )
+        }
+        let regions = try GenerationEngine3StudioStageLog.stage("regions") {
+            try GenerationEngine3PhysicalRegionMaterializer.materialize(
+                from: decodedSource,
+                physicalPalette: palette,
+                runIdentity: identities.run,
+                configurationIdentity: identities.configuration,
+                passIdentity: identities.regionPass
+            )
+        }
+        let geometries = try GenerationEngine3StudioStageLog.stage("geometry") {
+            try GenerationEngine3PhysicalGeometryMaterializer.materialize(
+                from: regions,
+                decodedSource: decodedSource,
+                physicalPalette: palette,
+                runIdentity: identities.run,
+                configurationIdentity: identities.configuration,
+                passIdentity: identities.geometryPass
+            )
+        }
+        let annotations = try GenerationEngine3StudioStageLog.stage("annotations") {
+            try GenerationEngine3PhysicalAnnotationMaterializer.materialize(
+                from: regions,
+                physicalGeometries: geometries,
+                decodedSource: decodedSource,
+                physicalPalette: palette,
+                runIdentity: identities.run,
+                configurationIdentity: identities.configuration,
+                passIdentity: identities.annotationPass
+            )
+        }
+        let quality = try GenerationEngine3StudioStageLog.stage("quality") {
+            let quality = GenerationEngine3PhysicalQualityValidator.validate(
+                decodedSource: decodedSource,
+                physicalPalette: palette,
+                physicalRegions: regions,
+                physicalGeometries: geometries,
+                physicalAnnotations: annotations,
+                runIdentity: identities.run,
+                configurationIdentity: identities.configuration,
+                passIdentity: identities.qualityPass
+            )
+            guard quality.outcome == .valid else {
+                throw GenerationEngine3ContractError.physicalQualityFailure(
+                    .invalidPhysicalArtwork,
+                    detail: "Engine 3 physical quality validation did not pass. Publication is not admitted."
+                )
+            }
+            return quality
+        }
+
+        let composition = try GenerationEngine3StudioStageLog.stage("publication") {
+            let physicalPublication = GenerationEngine3PhysicalPublicationRequest(
+                decodedSource: decodedSource,
+                physicalPalette: palette,
+                physicalRegions: regions,
+                physicalGeometries: geometries,
+                physicalAnnotations: annotations,
+                physicalQuality: quality,
+                publicationPassIdentity: identities.passIdentities.publication
+            )
+
+            // Composer performs its own Import admission and requires a sourced run
+            // VALUE. Identities are shared; this is not a second unrelated run.
+            return try GenerationEngine3RuntimeComposer.compose(
+                descriptor: descriptor,
+                provider: provider,
+                run: identities.makeSourcedRun(),
+                passIdentities: identities.passIdentities,
+                physicalPublication: physicalPublication
             )
         }
 
-        let provider = try GenerationEngine3RasterSourceProvider(admittedRecord: admittedRecord)
-        let decodedSource = try GenerationEngine3DecodedSourceFactory.makeAuthority(
-            admittedRecord: admittedRecord,
-            provider: provider,
-            sourceReference: sourceReference,
-            resourceEnvelope: developmentSafetyGuard
-        )
-
-        let palette = try GenerationEngine3PhysicalPaletteMaterializer.materialize(
-            from: decodedSource,
-            runIdentity: identities.run,
-            configurationIdentity: identities.configuration,
-            passIdentity: identities.palettePass
-        )
-        let regions = try GenerationEngine3PhysicalRegionMaterializer.materialize(
-            from: decodedSource,
-            physicalPalette: palette,
-            runIdentity: identities.run,
-            configurationIdentity: identities.configuration,
-            passIdentity: identities.regionPass
-        )
-        let geometries = try GenerationEngine3PhysicalGeometryMaterializer.materialize(
-            from: regions,
-            decodedSource: decodedSource,
-            physicalPalette: palette,
-            runIdentity: identities.run,
-            configurationIdentity: identities.configuration,
-            passIdentity: identities.geometryPass
-        )
-        let annotations = try GenerationEngine3PhysicalAnnotationMaterializer.materialize(
-            from: regions,
-            physicalGeometries: geometries,
-            decodedSource: decodedSource,
-            physicalPalette: palette,
-            runIdentity: identities.run,
-            configurationIdentity: identities.configuration,
-            passIdentity: identities.annotationPass
-        )
-        let quality = GenerationEngine3PhysicalQualityValidator.validate(
-            decodedSource: decodedSource,
-            physicalPalette: palette,
-            physicalRegions: regions,
-            physicalGeometries: geometries,
-            physicalAnnotations: annotations,
-            runIdentity: identities.run,
-            configurationIdentity: identities.configuration,
-            passIdentity: identities.qualityPass
-        )
-        guard quality.outcome == .valid else {
-            throw GenerationEngine3ContractError.physicalQualityFailure(
-                .invalidPhysicalArtwork,
-                detail: "Engine 3 physical quality validation did not pass. Publication is not admitted."
+        let assembled = try GenerationEngine3StudioStageLog.stage("export") {
+            let preview = try GenerationEngine3StudioPreviewRenderer.render(
+                palette: palette,
+                regions: regions,
+                annotations: annotations
             )
+            let presentation = GenerationEngine3PhysicalExportPresentation(
+                previewData: preview.previewData,
+                lineArtData: preview.lineArtData,
+                artworkTitle: artworkTitle
+            )
+            let assembled = try GenerationEngine3PhysicalExport.assemble(
+                contract: composition.publicationExportContract,
+                presentation: presentation
+            )
+            let runtimeAssets = try GenerationEngine3ArtworkRuntimeMapper.map(assembled.contents)
+            return (preview, assembled, runtimeAssets)
         }
-
-        let physicalPublication = GenerationEngine3PhysicalPublicationRequest(
-            decodedSource: decodedSource,
-            physicalPalette: palette,
-            physicalRegions: regions,
-            physicalGeometries: geometries,
-            physicalAnnotations: annotations,
-            physicalQuality: quality,
-            publicationPassIdentity: identities.passIdentities.publication
-        )
-
-        // Composer performs its own Import admission and requires a sourced run
-        // VALUE. Identities are shared; this is not a second unrelated run.
-        let composition = try GenerationEngine3RuntimeComposer.compose(
-            descriptor: descriptor,
-            provider: provider,
-            run: identities.makeSourcedRun(),
-            passIdentities: identities.passIdentities,
-            physicalPublication: physicalPublication
-        )
-
-        let preview = try GenerationEngine3StudioPreviewRenderer.render(
-            palette: palette,
-            regions: regions,
-            annotations: annotations
-        )
-        let presentation = GenerationEngine3PhysicalExportPresentation(
-            previewData: preview.previewData,
-            lineArtData: preview.lineArtData,
-            artworkTitle: artworkTitle
-        )
-        let assembled = try GenerationEngine3PhysicalExport.assemble(
-            contract: composition.publicationExportContract,
-            presentation: presentation
-        )
-        let runtimeAssets = try GenerationEngine3ArtworkRuntimeMapper.map(assembled.contents)
+        let preview = assembled.0
+        let assembledPackage = assembled.1
+        let runtimeAssets = assembled.2
 
         return GenerationEngine3StudioGenerationResult(
-            packageContents: assembled.contents,
+            packageContents: assembledPackage.contents,
             runtimeAssets: runtimeAssets,
             previewImage: preview.previewImage,
             physicalColourCount: palette.colourCount,
@@ -429,4 +469,95 @@ private enum StudioDevelopmentSafetyGuard {
         }
         return total
     }
+}
+
+// MARK: - DEBUG stage logging
+
+/// Studio-only diagnostics around existing Engine 3 production calls.
+/// Does not change algorithms, timings, or Engine 3 behaviour.
+nonisolated enum GenerationEngine3StudioStageLog {
+    static func start() {
+        #if DEBUG
+        emit("START | mainThread=\(Thread.isMainThread)")
+        #endif
+    }
+
+    static func complete() {
+        #if DEBUG
+        emit("COMPLETE | mainThread=\(Thread.isMainThread)")
+        #endif
+    }
+
+    static func stage<T>(_ name: String, _ work: () throws -> T) rethrows -> T {
+        #if DEBUG
+        let started = CFAbsoluteTimeGetCurrent()
+        emit("BEGIN \(name) | mainThread=\(Thread.isMainThread)")
+        do {
+            let value = try work()
+            emit("END \(name) | \(formatMilliseconds(since: started))")
+            return value
+        } catch {
+            emit("FAIL \(name) | \(formatMilliseconds(since: started)) | \(error)")
+            throw error
+        }
+        #else
+        return try work()
+        #endif
+    }
+
+    /// DEBUG-only compose() substage timing. Does not change Engine 3 behaviour.
+    static func publicationSubstage<T>(_ name: String, _ work: () throws -> T) rethrows -> T {
+        #if DEBUG
+        let started = CFAbsoluteTimeGetCurrent()
+        emit("BEGIN publication.\(name)")
+        do {
+            let value = try work()
+            emit("END publication.\(name) | \(formatMilliseconds(since: started))")
+            return value
+        } catch {
+            emit("FAIL publication.\(name) | \(formatMilliseconds(since: started)) | \(error)")
+            throw error
+        }
+        #else
+        return try work()
+        #endif
+    }
+
+    /// DEBUG-only cardinality / probe note. Does not change Engine 3 behaviour.
+    static func publicationNote(_ name: String, _ detail: String) {
+        #if DEBUG
+        emit("NOTE publication.\(name) | \(detail)")
+        #endif
+    }
+
+    static func stageAsync<T>(
+        _ name: String,
+        _ work: () async throws -> T
+    ) async rethrows -> T {
+        #if DEBUG
+        let started = CFAbsoluteTimeGetCurrent()
+        emit("BEGIN \(name) | mainThread=\(Thread.isMainThread)")
+        do {
+            let value = try await work()
+            emit("END \(name) | \(formatMilliseconds(since: started))")
+            return value
+        } catch {
+            emit("FAIL \(name) | \(formatMilliseconds(since: started)) | \(error)")
+            throw error
+        }
+        #else
+        return try await work()
+        #endif
+    }
+
+    #if DEBUG
+    private static func formatMilliseconds(since started: CFAbsoluteTime) -> String {
+        String(format: "%.0fms", (CFAbsoluteTimeGetCurrent() - started) * 1000)
+    }
+
+    private static func emit(_ message: String) {
+        fputs("[GenerationEngine3] \(message)\n", stderr)
+        fflush(stderr)
+    }
+    #endif
 }

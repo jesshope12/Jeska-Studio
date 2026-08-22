@@ -776,6 +776,7 @@ final class GeneratorViewModel {
         print("[GenerationEngine3] Studio generation started")
         #endif
 
+        GenerationEngine3StudioStageLog.start()
         let generationMeasured = try await PipelineProfiler.measureDetached {
             try engine3Service.generate(
                 sourceURL: sourceURL,
@@ -790,7 +791,9 @@ final class GeneratorViewModel {
         isQuantising = false
         isExporting = true
 
-        try await persistGeneratedArtworkRuntimeAssets(assets: generation.runtimeAssets)
+        try await GenerationEngine3StudioStageLog.stageAsync("persistence") {
+            try await persistGeneratedArtworkRuntimeAssets(assets: generation.runtimeAssets)
+        }
 
         guard !Task.isCancelled else { return }
 
@@ -825,6 +828,7 @@ final class GeneratorViewModel {
             """
         )
         #endif
+        GenerationEngine3StudioStageLog.complete()
     }
 
     /// Generation Engine v2 path: Visual Analysis → … → Refinement → shared tail.

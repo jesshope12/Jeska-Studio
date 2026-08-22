@@ -356,6 +356,41 @@ final class GenerationEngine3PaintabilityEvaluationFrameworkTests: XCTestCase {
         XCTAssertEqual(collection.decisions(in: .structuralPaintability), [second])
     }
 
+    func testPaintabilityEvaluationIndexedLookupMatchesOrderedSearch() throws {
+        let context = makeContext()
+        var collection = GenerationEngine3PaintabilityEvaluationDecisionCollection(context: context)
+        try collection.record(
+            identifier: GenerationEngine3PaintabilityEvaluationDecisionIdentifier("decision-1"),
+            category: .regionUsability,
+            confidence: .strong,
+            descriptor: "evaluate-region-subject-usability"
+        )
+        try collection.record(
+            identifier: GenerationEngine3PaintabilityEvaluationDecisionIdentifier("decision-2"),
+            category: .regionAccessibility,
+            confidence: .moderate,
+            descriptor: "evaluate-region-subject-accessibility"
+        )
+        let evaluation = try GenerationEngine3PaintabilityEvaluation(
+            context: context,
+            decisions: collection,
+            evaluationConfidence: .strong,
+            evaluationState: .validationReady
+        )
+        for decision in evaluation.orderedDecisions {
+            XCTAssertEqual(evaluation.decision(for: decision.identifier), decision)
+            XCTAssertEqual(
+                evaluation.orderedDecisions.first { $0.identifier == decision.identifier },
+                evaluation.decision(for: decision.identifier)
+            )
+        }
+        XCTAssertNil(
+            evaluation.decision(
+                for: GenerationEngine3PaintabilityEvaluationDecisionIdentifier("missing")
+            )
+        )
+    }
+
     func testCollectionRejectsMismatchedContext() {
         var collection = GenerationEngine3PaintabilityEvaluationDecisionCollection(
             context: makeContext(evaluationPassID: "evaluation-pass-1")
@@ -391,6 +426,114 @@ final class GenerationEngine3PaintabilityEvaluationFrameworkTests: XCTestCase {
             XCTAssertEqual(contract?.kind, .contractUnmet)
         }
         XCTAssertEqual(collection.count, 1)
+        XCTAssertEqual(
+            collection.decision(
+                for: GenerationEngine3PaintabilityEvaluationDecisionIdentifier("decision-dup")
+            )?.descriptor,
+            "accessibility-a"
+        )
+        XCTAssertEqual(
+            collection.decision(
+                for: GenerationEngine3PaintabilityEvaluationDecisionIdentifier("decision-dup")
+            )?.category,
+            .regionAccessibility
+        )
+    }
+
+    func testCollectionDuplicateAppendDoesNotOverwriteExistingBody() throws {
+        let context = makeContext()
+        var collection = GenerationEngine3PaintabilityEvaluationDecisionCollection(context: context)
+        let original = makeDecision(
+            id: "decision-dup",
+            category: .regionUsability,
+            confidence: .weak,
+            context: context,
+            ordinal: 0,
+            descriptor: "original-body"
+        )
+        try collection.append(original)
+
+        let duplicate = makeDecision(
+            id: "decision-dup",
+            category: .geometricPaintability,
+            confidence: .strong,
+            context: context,
+            ordinal: 1,
+            descriptor: "replacement-body"
+        )
+        XCTAssertThrowsError(try collection.append(duplicate))
+        XCTAssertEqual(collection.count, 1)
+        XCTAssertEqual(collection.ordered, [original])
+        XCTAssertEqual(
+            collection.decision(for: original.identifier),
+            original
+        )
+    }
+
+    func testEmptyCollectionLookupAndOrdering() {
+        let collection = GenerationEngine3PaintabilityEvaluationDecisionCollection(context: makeContext())
+        XCTAssertTrue(collection.isEmpty)
+        XCTAssertTrue(collection.ordered.isEmpty)
+        XCTAssertNil(
+            collection.decision(
+                for: GenerationEngine3PaintabilityEvaluationDecisionIdentifier("missing")
+            )
+        )
+        XCTAssertFalse(
+            collection.contains(
+                identifier: GenerationEngine3PaintabilityEvaluationDecisionIdentifier("missing")
+            )
+        )
+    }
+
+    func testSingleDecisionLookupAndOrdering() throws {
+        var collection = GenerationEngine3PaintabilityEvaluationDecisionCollection(context: makeContext())
+        let recorded = try collection.record(
+            identifier: GenerationEngine3PaintabilityEvaluationDecisionIdentifier("only"),
+            category: .regionReadability,
+            confidence: .moderate,
+            descriptor: "single"
+        )
+
+        XCTAssertEqual(collection.count, 1)
+        XCTAssertEqual(collection.ordered, [recorded])
+        XCTAssertEqual(collection.decision(for: recorded.identifier), recorded)
+        XCTAssertTrue(collection.contains(identifier: recorded.identifier))
+        XCTAssertNil(
+            collection.decision(
+                for: GenerationEngine3PaintabilityEvaluationDecisionIdentifier("missing")
+            )
+        )
+    }
+
+    func testRepeatedAppendPreservesDeterministicOrderAndIndexedLookup() throws {
+        let context = makeContext()
+        var collection = GenerationEngine3PaintabilityEvaluationDecisionCollection(context: context)
+        let first = try collection.record(
+            identifier: GenerationEngine3PaintabilityEvaluationDecisionIdentifier("first"),
+            category: .regionUsability,
+            confidence: .strong,
+            descriptor: "first"
+        )
+        let second = try collection.record(
+            identifier: GenerationEngine3PaintabilityEvaluationDecisionIdentifier("second"),
+            category: .regionAccessibility,
+            confidence: .moderate,
+            descriptor: "second"
+        )
+        let third = try collection.record(
+            identifier: GenerationEngine3PaintabilityEvaluationDecisionIdentifier("third"),
+            category: .regionReadability,
+            confidence: .weak,
+            descriptor: "third"
+        )
+
+        XCTAssertEqual(collection.count, 3)
+        XCTAssertEqual(collection.ordered.map(\.identifier), [first, second, third].map(\.identifier))
+        XCTAssertEqual(collection.decision(for: second.identifier), second)
+        XCTAssertEqual(collection.decision(for: first.identifier), first)
+        XCTAssertEqual(collection.decision(for: third.identifier), third)
+        XCTAssertEqual(collection.ordered.map(\.ordinal), [0, 1, 2])
     }
 
     // MARK: - Deterministic ordering
@@ -435,6 +578,58 @@ final class GenerationEngine3PaintabilityEvaluationFrameworkTests: XCTestCase {
         )
 
         XCTAssertEqual(collection.ordered.map(\.ordinal), [1, 5])
+    }
+
+    func testCollectionsWithDifferentInsertionOrderAreEqualWhenOrderedMembershipMatches() throws {
+        let context = makeContext()
+        var first = GenerationEngine3PaintabilityEvaluationDecisionCollection(context: context)
+        var second = GenerationEngine3PaintabilityEvaluationDecisionCollection(context: context)
+        let late = makeDecision(id: "decision-c", context: context, ordinal: 2)
+        let early = makeDecision(id: "decision-a", context: context, ordinal: 0)
+        let mid = makeDecision(id: "decision-b", context: context, ordinal: 1)
+
+        try first.append(late)
+        try first.append(early)
+        try first.append(mid)
+
+        try second.append(early)
+        try second.append(mid)
+        try second.append(late)
+
+        XCTAssertEqual(first, second)
+        XCTAssertEqual(first.hashValue, second.hashValue)
+        XCTAssertEqual(first.ordered, second.ordered)
+        XCTAssertEqual(first.decision(for: mid.identifier), mid)
+        XCTAssertEqual(second.decision(for: late.identifier), late)
+        XCTAssertEqual(
+            try roundTrip(first).ordered.map(\.identifier),
+            first.ordered.map(\.identifier)
+        )
+    }
+
+    func testCollectionEncodingUsesDeterministicOrderNotInsertionOrder() throws {
+        let context = makeContext()
+        var collection = GenerationEngine3PaintabilityEvaluationDecisionCollection(context: context)
+        try collection.append(makeDecision(id: "decision-c", context: context, ordinal: 2))
+        try collection.append(makeDecision(id: "decision-a", context: context, ordinal: 0))
+        try collection.append(makeDecision(id: "decision-b", context: context, ordinal: 1))
+
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.sortedKeys]
+        let data = try encoder.encode(collection)
+        let decoded = try JSONDecoder().decode(
+            GenerationEngine3PaintabilityEvaluationDecisionCollection.self,
+            from: data
+        )
+        XCTAssertEqual(
+            decoded.ordered.map(\.identifier),
+            [
+                GenerationEngine3PaintabilityEvaluationDecisionIdentifier("decision-a"),
+                GenerationEngine3PaintabilityEvaluationDecisionIdentifier("decision-b"),
+                GenerationEngine3PaintabilityEvaluationDecisionIdentifier("decision-c"),
+            ]
+        )
+        XCTAssertEqual(decoded, collection)
     }
 
     // MARK: - Codable round-tripping

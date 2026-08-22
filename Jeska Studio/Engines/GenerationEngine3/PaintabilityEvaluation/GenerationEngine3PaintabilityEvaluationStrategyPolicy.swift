@@ -275,6 +275,9 @@ nonisolated struct GenerationEngine3PaintabilityEvaluationStrategyPolicy: Sendab
         let enabledKinds = Set(kinds)
         var proposals: [GenerationEngine3PaintabilityEvaluationStrategyDecisionProposal] = []
 
+        try GenerationEngine3StudioStageLog.publicationSubstage(
+            "semantic.paintabilityEvaluationStrategy.proposals.enumerate"
+        ) {
         // Emit kinds in policy kind order for deterministic proposal shape.
         for kind in kinds {
             guard enabledKinds.contains(kind) else { continue }
@@ -338,6 +341,7 @@ nonisolated struct GenerationEngine3PaintabilityEvaluationStrategyPolicy: Sendab
                     )
                 )
             }
+        }
         }
 
         if requiresNonEmptyEvaluationDecisions, proposals.isEmpty {

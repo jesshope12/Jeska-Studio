@@ -1443,4 +1443,84 @@ final class GenerationEngine3PaintabilityEvaluationAssemblyTests: XCTestCase {
         XCTAssertEqual(try roundTrip(assemblyA.evaluation), assemblyA.evaluation)
         XCTAssertEqual(try roundTrip(assemblyA), assemblyA)
     }
+
+    func testCollectionMatchAndCollectionReconcileAreNotIdenticalOperations() throws {
+        var run = makeRun()
+        var diagnostics = makeCollector(for: run)
+        let prepared = try prepareEvaluationPipeline(
+            into: &run,
+            diagnostics: &diagnostics
+        )
+        let policy = GenerationEngine3PaintabilityEvaluationAssemblyPolicy.default
+
+        XCTAssertNil(
+            policy.evaluateEligibility(
+                strategy: prepared.strategy,
+                primary: prepared.primary,
+                secondary: prepared.secondary,
+                refinedGeometry: prepared.refinedGeometry,
+                collection: prepared.collection,
+                against: run
+            )
+        )
+        XCTAssertNoThrow(
+            try policy.organise(
+                strategy: prepared.strategy,
+                primary: prepared.primary,
+                secondary: prepared.secondary,
+                collection: prepared.collection
+            )
+        )
+
+        let original = prepared.strategy.strategyDecisions[0].decision
+        let corruptedFramework = GenerationEngine3PaintabilityEvaluationDecision(
+            identifier: original.identifier,
+            category: original.category,
+            confidence: original.confidence,
+            context: original.context,
+            ordinal: original.ordinal,
+            descriptor: original.descriptor + ".body-mismatch",
+            sourceGeometryRefinementDecisionIdentifier: original.sourceGeometryRefinementDecisionIdentifier
+        )
+        var rebuilt = GenerationEngine3PaintabilityEvaluationDecisionCollection(
+            context: prepared.collection.context
+        )
+        for decision in prepared.collection.ordered {
+            if decision.identifier == original.identifier {
+                try rebuilt.append(corruptedFramework)
+            } else {
+                try rebuilt.append(decision)
+            }
+        }
+
+        let matchError = policy.evaluateEligibility(
+            strategy: prepared.strategy,
+            primary: prepared.primary,
+            secondary: prepared.secondary,
+            refinedGeometry: prepared.refinedGeometry,
+            collection: rebuilt,
+            against: run
+        )
+        XCTAssertEqual(matchError?.kind, .contractUnmet)
+        XCTAssertEqual(
+            matchError?.detail,
+            "Paintability Evaluation assembly decision body mismatch between subsystem output and shared collection."
+        )
+
+        XCTAssertThrowsError(
+            try policy.organise(
+                strategy: prepared.strategy,
+                primary: prepared.primary,
+                secondary: prepared.secondary,
+                collection: rebuilt
+            )
+        ) { error in
+            let contract = error as? GenerationEngine3ContractError
+            XCTAssertEqual(contract?.kind, .contractUnmet)
+            XCTAssertEqual(
+                contract?.detail,
+                "Paintability Evaluation assembly could not reconcile consolidated decision with the shared decision collection."
+            )
+        }
+    }
 }

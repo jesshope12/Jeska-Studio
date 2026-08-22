@@ -206,13 +206,18 @@ nonisolated struct GenerationEngine3PaintabilityEvaluationAssemblyPolicy: Sendab
             )
         }
 
-        if let error = Self.validateSubsystemIdentity(
-            strategy: strategy,
-            primary: primary,
-            secondary: secondary,
-            refinedGeometry: refinedGeometry,
-            context: context,
-            against: run
+        if let error = GenerationEngine3StudioStageLog.publicationSubstage(
+            "semantic.paintabilityEvaluationAssembly.eligibility.identity",
+            {
+                Self.validateSubsystemIdentity(
+                    strategy: strategy,
+                    primary: primary,
+                    secondary: secondary,
+                    refinedGeometry: refinedGeometry,
+                    context: context,
+                    against: run
+                )
+            }
         ) {
             return error
         }
@@ -249,15 +254,25 @@ nonisolated struct GenerationEngine3PaintabilityEvaluationAssemblyPolicy: Sendab
             )
         }
 
-        if let error = Self.validateDescriptorLineage(
-            strategy: strategy,
-            primary: primary,
-            secondary: secondary
+        if let error = GenerationEngine3StudioStageLog.publicationSubstage(
+            "semantic.paintabilityEvaluationAssembly.eligibility.descriptorLineage",
+            {
+                Self.validateDescriptorLineage(
+                    strategy: strategy,
+                    primary: primary,
+                    secondary: secondary
+                )
+            }
         ) {
             return error
         }
 
-        if let error = Self.validateDecisionDescriptorLineage(collection: collection) {
+        if let error = GenerationEngine3StudioStageLog.publicationSubstage(
+            "semantic.paintabilityEvaluationAssembly.eligibility.collectionDescriptorLineage",
+            {
+                Self.validateDecisionDescriptorLineage(collection: collection)
+            }
+        ) {
             return error
         }
 
@@ -274,20 +289,30 @@ nonisolated struct GenerationEngine3PaintabilityEvaluationAssemblyPolicy: Sendab
             }
         }
 
-        if let error = Self.validateCollectionMatchesSubsystemOutputs(
-            strategy: strategy,
-            primary: primary,
-            secondary: secondary,
-            collection: collection
+        if let error = GenerationEngine3StudioStageLog.publicationSubstage(
+            "semantic.paintabilityEvaluationAssembly.eligibility.collectionMatch",
+            {
+                Self.validateCollectionMatchesSubsystemOutputs(
+                    strategy: strategy,
+                    primary: primary,
+                    secondary: secondary,
+                    collection: collection
+                )
+            }
         ) {
             return error
         }
 
-        if let error = Self.validateConfidence(
-            strategy: strategy,
-            primary: primary,
-            secondary: secondary,
-            refinedGeometry: refinedGeometry
+        if let error = GenerationEngine3StudioStageLog.publicationSubstage(
+            "semantic.paintabilityEvaluationAssembly.eligibility.confidence",
+            {
+                Self.validateConfidence(
+                    strategy: strategy,
+                    primary: primary,
+                    secondary: secondary,
+                    refinedGeometry: refinedGeometry
+                )
+            }
         ) {
             return error
         }
@@ -316,10 +341,14 @@ nonisolated struct GenerationEngine3PaintabilityEvaluationAssemblyPolicy: Sendab
         let consolidatedDecisions =
             strategy.decisions + primary.decisions + secondary.decisions
 
-        let lineageGroups = try Self.organiseLineages(
-            decisions: consolidatedDecisions,
-            includedLineages: includedLineages
-        )
+        let lineageGroups = try GenerationEngine3StudioStageLog.publicationSubstage(
+            "semantic.paintabilityEvaluationAssembly.organise.lineageGroups"
+        ) {
+            try Self.organiseLineages(
+                decisions: consolidatedDecisions,
+                includedLineages: includedLineages
+            )
+        }
 
         let orderedFromGroups = lineageGroups.flatMap(\.decisions)
         guard orderedFromGroups.map(\.identifier) == consolidatedDecisions.map(\.identifier) else {
@@ -330,17 +359,26 @@ nonisolated struct GenerationEngine3PaintabilityEvaluationAssemblyPolicy: Sendab
             )
         }
 
-        // Preserve collection ordinal / identity bodies: every consolidated decision
-        // must remain byte-identical to the shared collection record.
-        for decision in consolidatedDecisions {
-            guard let collected = collection.decision(for: decision.identifier),
-                  collected == decision
-            else {
-                throw GenerationEngine3ContractError(
-                    domain: .paintabilityEvaluation,
-                    kind: .contractUnmet,
-                    detail: "Paintability Evaluation assembly could not reconcile consolidated decision with the shared decision collection."
-                )
+        // Body-equality by identifier is the same check as collectionMatch
+        // (`validateCollectionMatchesSubsystemOutputs`). collectionMatch also
+        // proves uniqueness, set equality, and Strategy → Primary → Secondary
+        // order. The two operations are not identical, so organise keeps this
+        // independent fail-closed reconciliation when called without eligibility.
+        // Identifier lookup uses the collection index; this is not a second
+        // linear scan.
+        try GenerationEngine3StudioStageLog.publicationSubstage(
+            "semantic.paintabilityEvaluationAssembly.organise.collectionReconcile"
+        ) {
+            for decision in consolidatedDecisions {
+                guard let collected = collection.decision(for: decision.identifier),
+                      collected == decision
+                else {
+                    throw GenerationEngine3ContractError(
+                        domain: .paintabilityEvaluation,
+                        kind: .contractUnmet,
+                        detail: "Paintability Evaluation assembly could not reconcile consolidated decision with the shared decision collection."
+                    )
+                }
             }
         }
 
@@ -350,16 +388,24 @@ nonisolated struct GenerationEngine3PaintabilityEvaluationAssemblyPolicy: Sendab
         var consolidatedCollection = GenerationEngine3PaintabilityEvaluationDecisionCollection(
             context: collection.context
         )
-        for decision in consolidatedDecisions {
-            try consolidatedCollection.append(decision)
+        try GenerationEngine3StudioStageLog.publicationSubstage(
+            "semantic.paintabilityEvaluationAssembly.organise.appendCollection"
+        ) {
+            for decision in consolidatedDecisions {
+                try consolidatedCollection.append(decision)
+            }
         }
 
-        let evaluation = try GenerationEngine3PaintabilityEvaluation(
-            context: collection.context,
-            decisions: consolidatedCollection,
-            evaluationConfidence: confidence,
-            evaluationState: state
-        )
+        let evaluation = try GenerationEngine3StudioStageLog.publicationSubstage(
+            "semantic.paintabilityEvaluationAssembly.organise.evaluationInit"
+        ) {
+            try GenerationEngine3PaintabilityEvaluation(
+                context: collection.context,
+                decisions: consolidatedCollection,
+                evaluationConfidence: confidence,
+                evaluationState: state
+            )
+        }
 
         return (evaluation, lineageGroups)
     }

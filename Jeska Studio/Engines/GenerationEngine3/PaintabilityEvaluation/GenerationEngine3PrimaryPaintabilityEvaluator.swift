@@ -92,9 +92,25 @@ nonisolated struct GenerationEngine3PrimaryPaintabilityEvaluator: GenerationEngi
             return .rejected(eligibilityError)
         }
 
+        #if DEBUG
+        GenerationEngine3PaintabilityCollectionProbe.reset()
+        GenerationEngine3StudioStageLog.publicationNote(
+            "semantic.primaryPaintabilityEvaluation.cardinality",
+            "strategy=\(strategy.count) refinedGeometry=\(refinedGeometry.decisionCount) collection=\(decisionCollection.count)"
+        )
+        #endif
+
         let proposals: [GenerationEngine3PrimaryPaintabilityEvaluationDecisionProposal]
         do {
-            proposals = try policy.proposals(from: strategy, refinedGeometry: refinedGeometry)
+            proposals = try GenerationEngine3StudioStageLog.publicationSubstage(
+                "semantic.primaryPaintabilityEvaluation.proposals"
+            ) {
+                try policy.proposals(from: strategy, refinedGeometry: refinedGeometry)
+            }
+            GenerationEngine3StudioStageLog.publicationNote(
+                "semantic.primaryPaintabilityEvaluation.proposalCount",
+                "count=\(proposals.count)"
+            )
         } catch {
             let contractError = (error as? GenerationEngine3ContractError) ?? GenerationEngine3ContractError(
                 domain: .paintabilityEvaluation,
@@ -123,20 +139,24 @@ nonisolated struct GenerationEngine3PrimaryPaintabilityEvaluator: GenerationEngi
         var primaryDecisions: [GenerationEngine3PrimaryPaintabilityEvaluationDecision] = []
 
         do {
-            for proposal in proposals {
-                let frameworkDecision = try workingCollection.record(
-                    identifier: proposal.identifier,
-                    category: proposal.category,
-                    confidence: proposal.confidence,
-                    descriptor: proposal.descriptor,
-                    sourceGeometryRefinementDecisionIdentifier: proposal.sourceGeometryRefinementDecisionIdentifier
-                )
-                let primaryDecision = try GenerationEngine3PrimaryPaintabilityEvaluationDecision(
-                    kind: proposal.kind,
-                    decision: frameworkDecision,
-                    sourceStrategyDecisionIdentifier: proposal.sourceStrategyDecisionIdentifier
-                )
-                primaryDecisions.append(primaryDecision)
+            try GenerationEngine3StudioStageLog.publicationSubstage(
+                "semantic.primaryPaintabilityEvaluation.recordDecisions"
+            ) {
+                for proposal in proposals {
+                    let frameworkDecision = try workingCollection.record(
+                        identifier: proposal.identifier,
+                        category: proposal.category,
+                        confidence: proposal.confidence,
+                        descriptor: proposal.descriptor,
+                        sourceGeometryRefinementDecisionIdentifier: proposal.sourceGeometryRefinementDecisionIdentifier
+                    )
+                    let primaryDecision = try GenerationEngine3PrimaryPaintabilityEvaluationDecision(
+                        kind: proposal.kind,
+                        decision: frameworkDecision,
+                        sourceStrategyDecisionIdentifier: proposal.sourceStrategyDecisionIdentifier
+                    )
+                    primaryDecisions.append(primaryDecision)
+                }
             }
         } catch {
             let contractError = (error as? GenerationEngine3ContractError) ?? GenerationEngine3ContractError(
@@ -193,11 +213,20 @@ nonisolated struct GenerationEngine3PrimaryPaintabilityEvaluator: GenerationEngi
 
         // Ownership / CAM / geometry preservation: Primary Paintability Evaluation
         // must not mutate model identity, lifecycle, facets, provenance, or Refined Geometry.
-        guard run.canonicalArtwork.identity == identityBefore,
-              run.lifecycleStage == lifecycleBefore,
-              run.canonicalArtwork.facets == facetsBefore,
-              run.provenance == provenanceBefore,
-              refinedGeometry == refinedGeometryBefore
+        let identityUnchanged = GenerationEngine3StudioStageLog.publicationSubstage(
+            "semantic.primaryPaintabilityEvaluation.equality.camIdentity"
+        ) {
+            run.canonicalArtwork.identity == identityBefore
+                && run.lifecycleStage == lifecycleBefore
+                && run.canonicalArtwork.facets == facetsBefore
+                && run.provenance == provenanceBefore
+        }
+        let refinedGeometryUnchanged = GenerationEngine3StudioStageLog.publicationSubstage(
+            "semantic.primaryPaintabilityEvaluation.equality.refinedGeometry"
+        ) {
+            refinedGeometry == refinedGeometryBefore
+        }
+        guard identityUnchanged, refinedGeometryUnchanged
         else {
             let error = GenerationEngine3ContractError(
                 domain: .paintabilityEvaluation,
@@ -228,21 +257,32 @@ nonisolated struct GenerationEngine3PrimaryPaintabilityEvaluator: GenerationEngi
             primaryDecisions: primaryDecisions
         )
 
-        let diagnostic = try diagnostics.record(
-            using: recorder,
-            detail: "Primary Paintability Evaluation complete: \(primaryDecisions.count).",
-            severity: .info,
-            category: .contract,
-            metadata: GenerationEngine3DiagnosticMetadata(entries: [
-                "primaryPaintabilityEvaluationDecisionCount": String(primaryDecisions.count),
-                "kinds": primaryDecisions.map(\.kind.rawValue).joined(separator: ","),
-                "paintabilityEvaluationStrategyDecisionCount": String(strategy.count),
-                "refinementConfidence": refinedGeometry.refinementConfidence.rawValue,
-                "refinementState": refinedGeometry.refinementState.rawValue,
-                "evaluationConfidence": evaluationConfidence.rawValue,
-            ])
-        )
+        let diagnostic = try GenerationEngine3StudioStageLog.publicationSubstage(
+            "semantic.primaryPaintabilityEvaluation.diagnostic"
+        ) {
+            try diagnostics.record(
+                using: recorder,
+                detail: "Primary Paintability Evaluation complete: \(primaryDecisions.count).",
+                severity: .info,
+                category: .contract,
+                metadata: GenerationEngine3DiagnosticMetadata(entries: [
+                    "primaryPaintabilityEvaluationDecisionCount": String(primaryDecisions.count),
+                    "kinds": primaryDecisions.map(\.kind.rawValue).joined(separator: ","),
+                    "paintabilityEvaluationStrategyDecisionCount": String(strategy.count),
+                    "refinementConfidence": refinedGeometry.refinementConfidence.rawValue,
+                    "refinementState": refinedGeometry.refinementState.rawValue,
+                    "evaluationConfidence": evaluationConfidence.rawValue,
+                ])
+            )
+        }
         try run.appendDiagnostic(diagnostic)
+
+        #if DEBUG
+        GenerationEngine3StudioStageLog.publicationNote(
+            "semantic.primaryPaintabilityEvaluation.collectionProbe",
+            GenerationEngine3PaintabilityCollectionProbe.snapshot()
+        )
+        #endif
 
         return .evaluated(evaluation)
     }

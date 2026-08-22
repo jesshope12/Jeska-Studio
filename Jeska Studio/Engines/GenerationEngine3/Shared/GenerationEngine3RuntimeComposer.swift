@@ -123,11 +123,19 @@ nonisolated enum GenerationEngine3RuntimeComposer {
 
         // MARK: Import
 
-        let admissionResult = try GenerationEngine3SourceAdmission.admit(
-            descriptor: descriptor,
-            into: &run,
-            diagnostics: &diagnostics
-        )
+        #if DEBUG
+        let _semanticDomainStarted = CFAbsoluteTimeGetCurrent()
+        fputs("[GenerationEngine3] BEGIN publication.semanticDomainComposition\n", stderr)
+        fflush(stderr)
+        #endif
+
+        let admissionResult = try publicationStage("semantic.sourceAdmission") {
+            try GenerationEngine3SourceAdmission.admit(
+                descriptor: descriptor,
+                into: &run,
+                diagnostics: &diagnostics
+            )
+        }
         let admission = try require(
             admissionResult.record,
             error: admissionResult.error,
@@ -142,11 +150,13 @@ nonisolated enum GenerationEngine3RuntimeComposer {
             )
         }
 
-        let sourceValidationResult = try GenerationEngine3SourceValidation.validate(
-            provider: provider,
-            against: &run,
-            diagnostics: &diagnostics
-        )
+        let sourceValidationResult = try publicationStage("semantic.sourceValidation") {
+            try GenerationEngine3SourceValidation.validate(
+                provider: provider,
+                against: &run,
+                diagnostics: &diagnostics
+            )
+        }
         let validation = try require(
             sourceValidationResult.record,
             error: sourceValidationResult.error,
@@ -155,11 +165,13 @@ nonisolated enum GenerationEngine3RuntimeComposer {
         )
 
         let initialisationResult =
-            try GenerationEngine3CanonicalArtworkInitialiser.initialise(
-                from: validation,
-                into: &run,
-                diagnostics: &diagnostics
-            )
+            try publicationStage("semantic.canonicalArtworkInitialisation") {
+                try GenerationEngine3CanonicalArtworkInitialiser.initialise(
+                    from: validation,
+                    into: &run,
+                    diagnostics: &diagnostics
+                )
+            }
         _ = try require(
             initialisationResult.record,
             error: initialisationResult.error,
@@ -178,13 +190,15 @@ nonisolated enum GenerationEngine3RuntimeComposer {
             context: observationContext
         )
 
-        let structuralObservation = try GenerationEngine3StructuralObserver.observe(
-            provider: provider,
-            observationPassIdentity: passIdentities.observation,
-            into: &run,
-            collection: &observations,
-            diagnostics: &diagnostics
-        )
+        let structuralObservation = try publicationStage("semantic.structuralObservation") {
+            try GenerationEngine3StructuralObserver.observe(
+                provider: provider,
+                observationPassIdentity: passIdentities.observation,
+                into: &run,
+                collection: &observations,
+                diagnostics: &diagnostics
+            )
+        }
         _ = try require(
             structuralObservation.record,
             error: structuralObservation.error,
@@ -192,13 +206,15 @@ nonisolated enum GenerationEngine3RuntimeComposer {
             operation: "Structural Observation"
         )
 
-        let colourObservation = try GenerationEngine3ColourObserver.observe(
-            provider: provider,
-            observationPassIdentity: passIdentities.observation,
-            into: &run,
-            collection: &observations,
-            diagnostics: &diagnostics
-        )
+        let colourObservation = try publicationStage("semantic.colourObservation") {
+            try GenerationEngine3ColourObserver.observe(
+                provider: provider,
+                observationPassIdentity: passIdentities.observation,
+                into: &run,
+                collection: &observations,
+                diagnostics: &diagnostics
+            )
+        }
         _ = try require(
             colourObservation.record,
             error: colourObservation.error,
@@ -206,13 +222,15 @@ nonisolated enum GenerationEngine3RuntimeComposer {
             operation: "Colour Observation"
         )
 
-        let spatialObservation = try GenerationEngine3SpatialObserver.observe(
-            provider: provider,
-            observationPassIdentity: passIdentities.observation,
-            into: &run,
-            collection: &observations,
-            diagnostics: &diagnostics
-        )
+        let spatialObservation = try publicationStage("semantic.spatialObservation") {
+            try GenerationEngine3SpatialObserver.observe(
+                provider: provider,
+                observationPassIdentity: passIdentities.observation,
+                into: &run,
+                collection: &observations,
+                diagnostics: &diagnostics
+            )
+        }
         _ = try require(
             spatialObservation.record,
             error: spatialObservation.error,
@@ -221,13 +239,15 @@ nonisolated enum GenerationEngine3RuntimeComposer {
         )
 
         let multiScaleObservation =
-            try GenerationEngine3MultiScaleObserver.observe(
-                provider: provider,
-                observationPassIdentity: passIdentities.observation,
-                into: &run,
-                collection: &observations,
-                diagnostics: &diagnostics
-            )
+            try publicationStage("semantic.multiScaleObservation") {
+                try GenerationEngine3MultiScaleObserver.observe(
+                    provider: provider,
+                    observationPassIdentity: passIdentities.observation,
+                    into: &run,
+                    collection: &observations,
+                    diagnostics: &diagnostics
+                )
+            }
         _ = try require(
             multiScaleObservation.record,
             error: multiScaleObservation.error,
@@ -235,12 +255,14 @@ nonisolated enum GenerationEngine3RuntimeComposer {
             operation: "Multi-Scale Observation"
         )
 
-        let sceneResult = try GenerationEngine3SceneEvidenceAssembler.assemble(
-            collection: observations,
-            observationPassIdentity: passIdentities.observation,
-            into: &run,
-            diagnostics: &diagnostics
-        )
+        let sceneResult = try publicationStage("semantic.sceneEvidenceAssembly") {
+            try GenerationEngine3SceneEvidenceAssembler.assemble(
+                collection: observations,
+                observationPassIdentity: passIdentities.observation,
+                into: &run,
+                diagnostics: &diagnostics
+            )
+        }
         let sceneEvidence = try require(
             sceneResult.assembly,
             error: sceneResult.error,
@@ -259,13 +281,15 @@ nonisolated enum GenerationEngine3RuntimeComposer {
         )
 
         let structuralAnalysis =
-            try GenerationEngine3StructuralEvidenceAnalyser.analyse(
-                observations: observations,
-                evidencePassIdentity: passIdentities.visualEvidence,
-                into: &run,
-                evidenceCollection: &visualEvidenceCollection,
-                diagnostics: &diagnostics
-            )
+            try publicationStage("semantic.structuralEvidenceAnalysis") {
+                try GenerationEngine3StructuralEvidenceAnalyser.analyse(
+                    observations: observations,
+                    evidencePassIdentity: passIdentities.visualEvidence,
+                    into: &run,
+                    evidenceCollection: &visualEvidenceCollection,
+                    diagnostics: &diagnostics
+                )
+            }
         _ = try require(
             structuralAnalysis.analysis,
             error: structuralAnalysis.error,
@@ -273,13 +297,15 @@ nonisolated enum GenerationEngine3RuntimeComposer {
             operation: "Structural Evidence Analysis"
         )
 
-        let colourAnalysis = try GenerationEngine3ColourEvidenceAnalyser.analyse(
-            observations: observations,
-            evidencePassIdentity: passIdentities.visualEvidence,
-            into: &run,
-            evidenceCollection: &visualEvidenceCollection,
-            diagnostics: &diagnostics
-        )
+        let colourAnalysis = try publicationStage("semantic.colourEvidenceAnalysis") {
+            try GenerationEngine3ColourEvidenceAnalyser.analyse(
+                observations: observations,
+                evidencePassIdentity: passIdentities.visualEvidence,
+                into: &run,
+                evidenceCollection: &visualEvidenceCollection,
+                diagnostics: &diagnostics
+            )
+        }
         _ = try require(
             colourAnalysis.analysis,
             error: colourAnalysis.error,
@@ -287,13 +313,15 @@ nonisolated enum GenerationEngine3RuntimeComposer {
             operation: "Colour Evidence Analysis"
         )
 
-        let spatialAnalysis = try GenerationEngine3SpatialEvidenceAnalyser.analyse(
-            observations: observations,
-            evidencePassIdentity: passIdentities.visualEvidence,
-            into: &run,
-            evidenceCollection: &visualEvidenceCollection,
-            diagnostics: &diagnostics
-        )
+        let spatialAnalysis = try publicationStage("semantic.spatialEvidenceAnalysis") {
+            try GenerationEngine3SpatialEvidenceAnalyser.analyse(
+                observations: observations,
+                evidencePassIdentity: passIdentities.visualEvidence,
+                into: &run,
+                evidenceCollection: &visualEvidenceCollection,
+                diagnostics: &diagnostics
+            )
+        }
         _ = try require(
             spatialAnalysis.analysis,
             error: spatialAnalysis.error,
@@ -302,12 +330,14 @@ nonisolated enum GenerationEngine3RuntimeComposer {
         )
 
         let crossDomainAnalysis =
-            try GenerationEngine3CrossDomainEvidenceAnalyser.analyse(
-                evidencePassIdentity: passIdentities.visualEvidence,
-                into: &run,
-                evidenceCollection: &visualEvidenceCollection,
-                diagnostics: &diagnostics
-            )
+            try publicationStage("semantic.crossDomainEvidenceAnalysis") {
+                try GenerationEngine3CrossDomainEvidenceAnalyser.analyse(
+                    evidencePassIdentity: passIdentities.visualEvidence,
+                    into: &run,
+                    evidenceCollection: &visualEvidenceCollection,
+                    diagnostics: &diagnostics
+                )
+            }
         _ = try require(
             crossDomainAnalysis.analysis,
             error: crossDomainAnalysis.error,
@@ -315,12 +345,14 @@ nonisolated enum GenerationEngine3RuntimeComposer {
             operation: "Cross-Domain Evidence Analysis"
         )
 
-        let visualResult = try GenerationEngine3VisualEvidenceAssembler.assemble(
-            collection: visualEvidenceCollection,
-            evidencePassIdentity: passIdentities.visualEvidence,
-            into: &run,
-            diagnostics: &diagnostics
-        )
+        let visualResult = try publicationStage("semantic.visualEvidenceAssembly") {
+            try GenerationEngine3VisualEvidenceAssembler.assemble(
+                collection: visualEvidenceCollection,
+                evidencePassIdentity: passIdentities.visualEvidence,
+                into: &run,
+                diagnostics: &diagnostics
+            )
+        }
         let visualEvidence = try require(
             visualResult.assembly,
             error: visualResult.error,
@@ -339,13 +371,15 @@ nonisolated enum GenerationEngine3RuntimeComposer {
         )
 
         let structuralInterpretation =
-            try GenerationEngine3StructuralInterpreter.interpret(
-                evidence: visualEvidenceCollection,
-                interpretationPassIdentity: passIdentities.artisticInterpretation,
-                into: &run,
-                findingCollection: &artisticFindings,
-                diagnostics: &diagnostics
-            )
+            try publicationStage("semantic.structuralInterpretation") {
+                try GenerationEngine3StructuralInterpreter.interpret(
+                    evidence: visualEvidenceCollection,
+                    interpretationPassIdentity: passIdentities.artisticInterpretation,
+                    into: &run,
+                    findingCollection: &artisticFindings,
+                    diagnostics: &diagnostics
+                )
+            }
         _ = try require(
             structuralInterpretation.interpretation,
             error: structuralInterpretation.error,
@@ -353,13 +387,15 @@ nonisolated enum GenerationEngine3RuntimeComposer {
             operation: "Structural Interpretation"
         )
 
-        let colourInterpretation = try GenerationEngine3ColourInterpreter.interpret(
-            evidence: visualEvidenceCollection,
-            interpretationPassIdentity: passIdentities.artisticInterpretation,
-            into: &run,
-            findingCollection: &artisticFindings,
-            diagnostics: &diagnostics
-        )
+        let colourInterpretation = try publicationStage("semantic.colourInterpretation") {
+            try GenerationEngine3ColourInterpreter.interpret(
+                evidence: visualEvidenceCollection,
+                interpretationPassIdentity: passIdentities.artisticInterpretation,
+                into: &run,
+                findingCollection: &artisticFindings,
+                diagnostics: &diagnostics
+            )
+        }
         _ = try require(
             colourInterpretation.interpretation,
             error: colourInterpretation.error,
@@ -367,13 +403,15 @@ nonisolated enum GenerationEngine3RuntimeComposer {
             operation: "Colour Interpretation"
         )
 
-        let spatialInterpretation = try GenerationEngine3SpatialInterpreter.interpret(
-            evidence: visualEvidenceCollection,
-            interpretationPassIdentity: passIdentities.artisticInterpretation,
-            into: &run,
-            findingCollection: &artisticFindings,
-            diagnostics: &diagnostics
-        )
+        let spatialInterpretation = try publicationStage("semantic.spatialInterpretation") {
+            try GenerationEngine3SpatialInterpreter.interpret(
+                evidence: visualEvidenceCollection,
+                interpretationPassIdentity: passIdentities.artisticInterpretation,
+                into: &run,
+                findingCollection: &artisticFindings,
+                diagnostics: &diagnostics
+            )
+        }
         _ = try require(
             spatialInterpretation.interpretation,
             error: spatialInterpretation.error,
@@ -381,12 +419,14 @@ nonisolated enum GenerationEngine3RuntimeComposer {
             operation: "Spatial Interpretation"
         )
 
-        let intentResult = try GenerationEngine3ArtisticIntentAssembler.assemble(
-            collection: artisticFindings,
-            interpretationPassIdentity: passIdentities.artisticInterpretation,
-            into: &run,
-            diagnostics: &diagnostics
-        )
+        let intentResult = try publicationStage("semantic.artisticIntentAssembly") {
+            try GenerationEngine3ArtisticIntentAssembler.assemble(
+                collection: artisticFindings,
+                interpretationPassIdentity: passIdentities.artisticInterpretation,
+                into: &run,
+                diagnostics: &diagnostics
+            )
+        }
         let artisticIntent = try require(
             intentResult.assembly,
             error: intentResult.error,
@@ -404,13 +444,15 @@ nonisolated enum GenerationEngine3RuntimeComposer {
             context: planningContext
         )
 
-        let preservation = try GenerationEngine3PreservationPlanner.plan(
-            intent: artisticIntent.intent,
-            planningPassIdentity: passIdentities.artworkPlanning,
-            into: &run,
-            decisionCollection: &planningDecisions,
-            diagnostics: &diagnostics
-        )
+        let preservation = try publicationStage("semantic.preservationPlanning") {
+            try GenerationEngine3PreservationPlanner.plan(
+                intent: artisticIntent.intent,
+                planningPassIdentity: passIdentities.artworkPlanning,
+                into: &run,
+                decisionCollection: &planningDecisions,
+                diagnostics: &diagnostics
+            )
+        }
         let preservationPlanning = try require(
             preservation.planning,
             error: preservation.error,
@@ -418,14 +460,16 @@ nonisolated enum GenerationEngine3RuntimeComposer {
             operation: "Preservation Planning"
         )
 
-        let simplification = try GenerationEngine3SimplificationPlanner.plan(
-            intent: artisticIntent.intent,
-            preservationPlanning: preservationPlanning,
-            planningPassIdentity: passIdentities.artworkPlanning,
-            into: &run,
-            decisionCollection: &planningDecisions,
-            diagnostics: &diagnostics
-        )
+        let simplification = try publicationStage("semantic.simplificationPlanning") {
+            try GenerationEngine3SimplificationPlanner.plan(
+                intent: artisticIntent.intent,
+                preservationPlanning: preservationPlanning,
+                planningPassIdentity: passIdentities.artworkPlanning,
+                into: &run,
+                decisionCollection: &planningDecisions,
+                diagnostics: &diagnostics
+            )
+        }
         let simplificationPlanning = try require(
             simplification.planning,
             error: simplification.error,
@@ -433,15 +477,17 @@ nonisolated enum GenerationEngine3RuntimeComposer {
             operation: "Simplification Planning"
         )
 
-        let detail = try GenerationEngine3DetailPlanner.plan(
-            intent: artisticIntent.intent,
-            preservationPlanning: preservationPlanning,
-            simplificationPlanning: simplificationPlanning,
-            planningPassIdentity: passIdentities.artworkPlanning,
-            into: &run,
-            decisionCollection: &planningDecisions,
-            diagnostics: &diagnostics
-        )
+        let detail = try publicationStage("semantic.detailPlanning") {
+            try GenerationEngine3DetailPlanner.plan(
+                intent: artisticIntent.intent,
+                preservationPlanning: preservationPlanning,
+                simplificationPlanning: simplificationPlanning,
+                planningPassIdentity: passIdentities.artworkPlanning,
+                into: &run,
+                decisionCollection: &planningDecisions,
+                diagnostics: &diagnostics
+            )
+        }
         let detailPlanning = try require(
             detail.planning,
             error: detail.error,
@@ -449,16 +495,18 @@ nonisolated enum GenerationEngine3RuntimeComposer {
             operation: "Detail Planning"
         )
 
-        let density = try GenerationEngine3RegionDensityPlanner.plan(
-            intent: artisticIntent.intent,
-            preservationPlanning: preservationPlanning,
-            simplificationPlanning: simplificationPlanning,
-            detailPlanning: detailPlanning,
-            planningPassIdentity: passIdentities.artworkPlanning,
-            into: &run,
-            decisionCollection: &planningDecisions,
-            diagnostics: &diagnostics
-        )
+        let density = try publicationStage("semantic.regionDensityPlanning") {
+            try GenerationEngine3RegionDensityPlanner.plan(
+                intent: artisticIntent.intent,
+                preservationPlanning: preservationPlanning,
+                simplificationPlanning: simplificationPlanning,
+                detailPlanning: detailPlanning,
+                planningPassIdentity: passIdentities.artworkPlanning,
+                into: &run,
+                decisionCollection: &planningDecisions,
+                diagnostics: &diagnostics
+            )
+        }
         _ = try require(
             density.planning,
             error: density.error,
@@ -466,12 +514,14 @@ nonisolated enum GenerationEngine3RuntimeComposer {
             operation: "Region Density Planning"
         )
 
-        let planResult = try GenerationEngine3ArtworkPlanAssembler.assemble(
-            collection: planningDecisions,
-            planningPassIdentity: passIdentities.artworkPlanning,
-            into: &run,
-            diagnostics: &diagnostics
-        )
+        let planResult = try publicationStage("semantic.artworkPlanAssembly") {
+            try GenerationEngine3ArtworkPlanAssembler.assemble(
+                collection: planningDecisions,
+                planningPassIdentity: passIdentities.artworkPlanning,
+                into: &run,
+                diagnostics: &diagnostics
+            )
+        }
         let artworkPlan = try require(
             planResult.assembly,
             error: planResult.error,
@@ -490,13 +540,15 @@ nonisolated enum GenerationEngine3RuntimeComposer {
         )
 
         let authoringStrategyResult =
-            try GenerationEngine3AuthoringStrategist.strategise(
-                plan: artworkPlan.plan,
-                authoringPassIdentity: passIdentities.artworkAuthoring,
-                into: &run,
-                decisionCollection: &authoringDecisions,
-                diagnostics: &diagnostics
-            )
+            try publicationStage("semantic.authoringStrategy") {
+                try GenerationEngine3AuthoringStrategist.strategise(
+                    plan: artworkPlan.plan,
+                    authoringPassIdentity: passIdentities.artworkAuthoring,
+                    into: &run,
+                    decisionCollection: &authoringDecisions,
+                    diagnostics: &diagnostics
+                )
+            }
         let authoringStrategy = try require(
             authoringStrategyResult.strategy,
             error: authoringStrategyResult.error,
@@ -505,14 +557,16 @@ nonisolated enum GenerationEngine3RuntimeComposer {
         )
 
         let structuralAuthoringResult =
-            try GenerationEngine3StructuralAuthor.author(
-                strategy: authoringStrategy,
-                plan: artworkPlan.plan,
-                authoringPassIdentity: passIdentities.artworkAuthoring,
-                into: &run,
-                decisionCollection: &authoringDecisions,
-                diagnostics: &diagnostics
-            )
+            try publicationStage("semantic.structuralAuthoring") {
+                try GenerationEngine3StructuralAuthor.author(
+                    strategy: authoringStrategy,
+                    plan: artworkPlan.plan,
+                    authoringPassIdentity: passIdentities.artworkAuthoring,
+                    into: &run,
+                    decisionCollection: &authoringDecisions,
+                    diagnostics: &diagnostics
+                )
+            }
         let structuralAuthoring = try require(
             structuralAuthoringResult.authoring,
             error: structuralAuthoringResult.error,
@@ -520,15 +574,17 @@ nonisolated enum GenerationEngine3RuntimeComposer {
             operation: "Structural Authoring"
         )
 
-        let detailAuthoringResult = try GenerationEngine3DetailAuthor.author(
-            structural: structuralAuthoring,
-            strategy: authoringStrategy,
-            plan: artworkPlan.plan,
-            authoringPassIdentity: passIdentities.artworkAuthoring,
-            into: &run,
-            decisionCollection: &authoringDecisions,
-            diagnostics: &diagnostics
-        )
+        let detailAuthoringResult = try publicationStage("semantic.detailAuthoring") {
+            try GenerationEngine3DetailAuthor.author(
+                structural: structuralAuthoring,
+                strategy: authoringStrategy,
+                plan: artworkPlan.plan,
+                authoringPassIdentity: passIdentities.artworkAuthoring,
+                into: &run,
+                decisionCollection: &authoringDecisions,
+                diagnostics: &diagnostics
+            )
+        }
         _ = try require(
             detailAuthoringResult.authoring,
             error: detailAuthoringResult.error,
@@ -537,12 +593,14 @@ nonisolated enum GenerationEngine3RuntimeComposer {
         )
 
         let representationResult =
-            try GenerationEngine3RepresentationAssembler.assemble(
-                collection: authoringDecisions,
-                authoringPassIdentity: passIdentities.artworkAuthoring,
-                into: &run,
-                diagnostics: &diagnostics
-            )
+            try publicationStage("semantic.artworkRepresentationAssembly") {
+                try GenerationEngine3RepresentationAssembler.assemble(
+                    collection: authoringDecisions,
+                    authoringPassIdentity: passIdentities.artworkAuthoring,
+                    into: &run,
+                    diagnostics: &diagnostics
+                )
+            }
         let artworkRepresentation = try require(
             representationResult.assembly,
             error: representationResult.error,
@@ -563,13 +621,15 @@ nonisolated enum GenerationEngine3RuntimeComposer {
             )
 
         let constructionStrategyResult =
-            try GenerationEngine3ConstructionStrategist.strategise(
-                representation: artworkRepresentation.representation,
-                constructionPassIdentity: passIdentities.regionConstruction,
-                into: &run,
-                decisionCollection: &constructionDecisions,
-                diagnostics: &diagnostics
-            )
+            try publicationStage("semantic.constructionStrategy") {
+                try GenerationEngine3ConstructionStrategist.strategise(
+                    representation: artworkRepresentation.representation,
+                    constructionPassIdentity: passIdentities.regionConstruction,
+                    into: &run,
+                    decisionCollection: &constructionDecisions,
+                    diagnostics: &diagnostics
+                )
+            }
         let constructionStrategy = try require(
             constructionStrategyResult.strategy,
             error: constructionStrategyResult.error,
@@ -578,14 +638,16 @@ nonisolated enum GenerationEngine3RuntimeComposer {
         )
 
         let primaryConstructionResult =
-            try GenerationEngine3PrimaryRegionConstructor.construct(
-                strategy: constructionStrategy,
-                representation: artworkRepresentation.representation,
-                constructionPassIdentity: passIdentities.regionConstruction,
-                into: &run,
-                decisionCollection: &constructionDecisions,
-                diagnostics: &diagnostics
-            )
+            try publicationStage("semantic.primaryRegionConstruction") {
+                try GenerationEngine3PrimaryRegionConstructor.construct(
+                    strategy: constructionStrategy,
+                    representation: artworkRepresentation.representation,
+                    constructionPassIdentity: passIdentities.regionConstruction,
+                    into: &run,
+                    decisionCollection: &constructionDecisions,
+                    diagnostics: &diagnostics
+                )
+            }
         let primaryConstruction = try require(
             primaryConstructionResult.construction,
             error: primaryConstructionResult.error,
@@ -594,15 +656,17 @@ nonisolated enum GenerationEngine3RuntimeComposer {
         )
 
         let secondaryConstructionResult =
-            try GenerationEngine3SecondaryRegionConstructor.construct(
-                primary: primaryConstruction,
-                strategy: constructionStrategy,
-                representation: artworkRepresentation.representation,
-                constructionPassIdentity: passIdentities.regionConstruction,
-                into: &run,
-                decisionCollection: &constructionDecisions,
-                diagnostics: &diagnostics
-            )
+            try publicationStage("semantic.secondaryRegionConstruction") {
+                try GenerationEngine3SecondaryRegionConstructor.construct(
+                    primary: primaryConstruction,
+                    strategy: constructionStrategy,
+                    representation: artworkRepresentation.representation,
+                    constructionPassIdentity: passIdentities.regionConstruction,
+                    into: &run,
+                    decisionCollection: &constructionDecisions,
+                    diagnostics: &diagnostics
+                )
+            }
         _ = try require(
             secondaryConstructionResult.construction,
             error: secondaryConstructionResult.error,
@@ -610,12 +674,14 @@ nonisolated enum GenerationEngine3RuntimeComposer {
             operation: "Secondary Region Construction"
         )
 
-        let regionResult = try GenerationEngine3RegionModelAssembler.assemble(
-            collection: constructionDecisions,
-            constructionPassIdentity: passIdentities.regionConstruction,
-            into: &run,
-            diagnostics: &diagnostics
-        )
+        let regionResult = try publicationStage("semantic.regionModelAssembly") {
+            try GenerationEngine3RegionModelAssembler.assemble(
+                collection: constructionDecisions,
+                constructionPassIdentity: passIdentities.regionConstruction,
+                into: &run,
+                diagnostics: &diagnostics
+            )
+        }
         let regionModel = try require(
             regionResult.assembly,
             error: regionResult.error,
@@ -639,13 +705,15 @@ nonisolated enum GenerationEngine3RuntimeComposer {
             )
 
         let refinementStrategyResult =
-            try GenerationEngine3GeometryRefinementStrategist.strategise(
-                regionModel: regionModel.regionModel,
-                refinementPassIdentity: passIdentities.geometryRefinement,
-                into: &run,
-                decisionCollection: &refinementDecisions,
-                diagnostics: &diagnostics
-            )
+            try publicationStage("semantic.geometryRefinementStrategy") {
+                try GenerationEngine3GeometryRefinementStrategist.strategise(
+                    regionModel: regionModel.regionModel,
+                    refinementPassIdentity: passIdentities.geometryRefinement,
+                    into: &run,
+                    decisionCollection: &refinementDecisions,
+                    diagnostics: &diagnostics
+                )
+            }
         let refinementStrategy = try require(
             refinementStrategyResult.strategy,
             error: refinementStrategyResult.error,
@@ -654,14 +722,16 @@ nonisolated enum GenerationEngine3RuntimeComposer {
         )
 
         let primaryRefinementResult =
-            try GenerationEngine3PrimaryGeometryRefiner.refine(
-                strategy: refinementStrategy,
-                regionModel: regionModel.regionModel,
-                refinementPassIdentity: passIdentities.geometryRefinement,
-                into: &run,
-                decisionCollection: &refinementDecisions,
-                diagnostics: &diagnostics
-            )
+            try publicationStage("semantic.primaryGeometryRefinement") {
+                try GenerationEngine3PrimaryGeometryRefiner.refine(
+                    strategy: refinementStrategy,
+                    regionModel: regionModel.regionModel,
+                    refinementPassIdentity: passIdentities.geometryRefinement,
+                    into: &run,
+                    decisionCollection: &refinementDecisions,
+                    diagnostics: &diagnostics
+                )
+            }
         let primaryRefinement = try require(
             primaryRefinementResult.refinement,
             error: primaryRefinementResult.error,
@@ -670,21 +740,23 @@ nonisolated enum GenerationEngine3RuntimeComposer {
         )
 
         let secondaryRefinementResult =
-            try GenerationEngine3SecondaryGeometryRefiner.refine(
-                primary: primaryRefinement,
-                strategy: refinementStrategy,
-                regionModel: regionModel.regionModel,
-                policy: GenerationEngine3SecondaryGeometryRefinementPolicy(
-                    kinds: GenerationEngine3SecondaryGeometryRefinementKind
-                        .allCases
-                        .filter { $0 != .secondaryBoundaryQuality },
-                    requiresSecondaryRegionModelSupport: false
-                ),
-                refinementPassIdentity: passIdentities.geometryRefinement,
-                into: &run,
-                decisionCollection: &refinementDecisions,
-                diagnostics: &diagnostics
-            )
+            try publicationStage("semantic.secondaryGeometryRefinement") {
+                try GenerationEngine3SecondaryGeometryRefiner.refine(
+                    primary: primaryRefinement,
+                    strategy: refinementStrategy,
+                    regionModel: regionModel.regionModel,
+                    policy: GenerationEngine3SecondaryGeometryRefinementPolicy(
+                        kinds: GenerationEngine3SecondaryGeometryRefinementKind
+                            .allCases
+                            .filter { $0 != .secondaryBoundaryQuality },
+                        requiresSecondaryRegionModelSupport: false
+                    ),
+                    refinementPassIdentity: passIdentities.geometryRefinement,
+                    into: &run,
+                    decisionCollection: &refinementDecisions,
+                    diagnostics: &diagnostics
+                )
+            }
         _ = try require(
             secondaryRefinementResult.refinement,
             error: secondaryRefinementResult.error,
@@ -693,12 +765,14 @@ nonisolated enum GenerationEngine3RuntimeComposer {
         )
 
         let geometryResult =
-            try GenerationEngine3RefinedGeometryAssembler.assemble(
-                collection: refinementDecisions,
-                refinementPassIdentity: passIdentities.geometryRefinement,
-                into: &run,
-                diagnostics: &diagnostics
-            )
+            try publicationStage("semantic.refinedGeometryAssembly") {
+                try GenerationEngine3RefinedGeometryAssembler.assemble(
+                    collection: refinementDecisions,
+                    refinementPassIdentity: passIdentities.geometryRefinement,
+                    into: &run,
+                    diagnostics: &diagnostics
+                )
+            }
         let refinedGeometry = try require(
             geometryResult.assembly,
             error: geometryResult.error,
@@ -724,13 +798,15 @@ nonisolated enum GenerationEngine3RuntimeComposer {
             )
 
         let evaluationStrategyResult =
-            try GenerationEngine3PaintabilityEvaluationStrategist.strategise(
-                refinedGeometry: refinedGeometry.refinedGeometry,
-                evaluationPassIdentity: passIdentities.paintabilityEvaluation,
-                into: &run,
-                decisionCollection: &evaluationDecisions,
-                diagnostics: &diagnostics
-            )
+            try publicationStage("semantic.paintabilityEvaluationStrategy") {
+                try GenerationEngine3PaintabilityEvaluationStrategist.strategise(
+                    refinedGeometry: refinedGeometry.refinedGeometry,
+                    evaluationPassIdentity: passIdentities.paintabilityEvaluation,
+                    into: &run,
+                    decisionCollection: &evaluationDecisions,
+                    diagnostics: &diagnostics
+                )
+            }
         let evaluationStrategy = try require(
             evaluationStrategyResult.strategy,
             error: evaluationStrategyResult.error,
@@ -739,18 +815,20 @@ nonisolated enum GenerationEngine3RuntimeComposer {
         )
 
         let primaryEvaluationResult =
-            try GenerationEngine3PrimaryPaintabilityEvaluator.evaluate(
-                strategy: evaluationStrategy,
-                refinedGeometry: refinedGeometry.refinedGeometry,
-                policy: GenerationEngine3PrimaryPaintabilityEvaluationPolicy(
-                    kinds: GenerationEngine3PrimaryPaintabilityEvaluationKind.allCases,
-                    requiresPrimaryRefinedGeometrySupport: false
-                ),
-                evaluationPassIdentity: passIdentities.paintabilityEvaluation,
-                into: &run,
-                decisionCollection: &evaluationDecisions,
-                diagnostics: &diagnostics
-            )
+            try publicationStage("semantic.primaryPaintabilityEvaluation") {
+                try GenerationEngine3PrimaryPaintabilityEvaluator.evaluate(
+                    strategy: evaluationStrategy,
+                    refinedGeometry: refinedGeometry.refinedGeometry,
+                    policy: GenerationEngine3PrimaryPaintabilityEvaluationPolicy(
+                        kinds: GenerationEngine3PrimaryPaintabilityEvaluationKind.allCases,
+                        requiresPrimaryRefinedGeometrySupport: false
+                    ),
+                    evaluationPassIdentity: passIdentities.paintabilityEvaluation,
+                    into: &run,
+                    decisionCollection: &evaluationDecisions,
+                    diagnostics: &diagnostics
+                )
+            }
         let primaryEvaluation = try require(
             primaryEvaluationResult.evaluation,
             error: primaryEvaluationResult.error,
@@ -759,19 +837,21 @@ nonisolated enum GenerationEngine3RuntimeComposer {
         )
 
         let secondaryEvaluationResult =
-            try GenerationEngine3SecondaryPaintabilityEvaluator.evaluate(
-                primary: primaryEvaluation,
-                strategy: evaluationStrategy,
-                refinedGeometry: refinedGeometry.refinedGeometry,
-                policy: GenerationEngine3SecondaryPaintabilityEvaluationPolicy(
-                    kinds: GenerationEngine3SecondaryPaintabilityEvaluationKind.allCases,
-                    requiresSecondaryRefinedGeometrySupport: false
-                ),
-                evaluationPassIdentity: passIdentities.paintabilityEvaluation,
-                into: &run,
-                decisionCollection: &evaluationDecisions,
-                diagnostics: &diagnostics
-            )
+            try publicationStage("semantic.secondaryPaintabilityEvaluation") {
+                try GenerationEngine3SecondaryPaintabilityEvaluator.evaluate(
+                    primary: primaryEvaluation,
+                    strategy: evaluationStrategy,
+                    refinedGeometry: refinedGeometry.refinedGeometry,
+                    policy: GenerationEngine3SecondaryPaintabilityEvaluationPolicy(
+                        kinds: GenerationEngine3SecondaryPaintabilityEvaluationKind.allCases,
+                        requiresSecondaryRefinedGeometrySupport: false
+                    ),
+                    evaluationPassIdentity: passIdentities.paintabilityEvaluation,
+                    into: &run,
+                    decisionCollection: &evaluationDecisions,
+                    diagnostics: &diagnostics
+                )
+            }
         let secondaryEvaluation = try require(
             secondaryEvaluationResult.evaluation,
             error: secondaryEvaluationResult.error,
@@ -780,16 +860,18 @@ nonisolated enum GenerationEngine3RuntimeComposer {
         )
 
         let evaluationResult =
-            try GenerationEngine3PaintabilityEvaluationAssembler.assemble(
-                strategy: evaluationStrategy,
-                primary: primaryEvaluation,
-                secondary: secondaryEvaluation,
-                refinedGeometry: refinedGeometry.refinedGeometry,
-                evaluationPassIdentity: passIdentities.paintabilityEvaluation,
-                into: &run,
-                decisionCollection: evaluationDecisions,
-                diagnostics: &diagnostics
-            )
+            try publicationStage("semantic.paintabilityEvaluationAssembly") {
+                try GenerationEngine3PaintabilityEvaluationAssembler.assemble(
+                    strategy: evaluationStrategy,
+                    primary: primaryEvaluation,
+                    secondary: secondaryEvaluation,
+                    refinedGeometry: refinedGeometry.refinedGeometry,
+                    evaluationPassIdentity: passIdentities.paintabilityEvaluation,
+                    into: &run,
+                    decisionCollection: evaluationDecisions,
+                    diagnostics: &diagnostics
+                )
+            }
         let paintabilityEvaluation = try require(
             evaluationResult.assembly,
             error: evaluationResult.error,
@@ -797,31 +879,35 @@ nonisolated enum GenerationEngine3RuntimeComposer {
             operation: "Paintability Evaluation Assembly"
         )
 
-        let identity = GenerationEngine3LateStageCompactIdentityBinding(
-            artworkIdentity: run.provenance.artworkIdentity,
-            runIdentity: run.runIdentity,
-            sourceIdentity: admission.sourceIdentity,
-            configurationIdentity: run.configuration.identity
-        )
+        let identity = try publicationStage("identityLineageValidation.lateStageBinding") {
+            GenerationEngine3LateStageCompactIdentityBinding(
+                artworkIdentity: run.provenance.artworkIdentity,
+                runIdentity: run.runIdentity,
+                sourceIdentity: admission.sourceIdentity,
+                configurationIdentity: run.configuration.identity
+            )
+        }
 
         // MARK: PE → QV compact boundary
 
         let paintabilityToQualityAuthority =
-            try GenerationEngine3PaintabilityEvaluationCompactProjectionBuilder
-                .project(
-                    paintabilityEvaluation.evaluation,
-                    refinedGeometry: refinedGeometry.refinedGeometry,
-                    expecting: GenerationEngine3LateStageCompactProjectionExpectation(
-                        sourceDomain: .paintabilityEvaluation,
-                        identity: identity,
-                        passLineage: GenerationEngine3LateStageCompactPassLineage(
-                            authoringPassIdentity: passIdentities.artworkAuthoring,
-                            constructionPassIdentity: passIdentities.regionConstruction,
-                            refinementPassIdentity: passIdentities.geometryRefinement,
-                            evaluationPassIdentity: passIdentities.paintabilityEvaluation
+            try publicationStage("semantic.paintabilityToQualityProjection") {
+                try GenerationEngine3PaintabilityEvaluationCompactProjectionBuilder
+                    .project(
+                        paintabilityEvaluation.evaluation,
+                        refinedGeometry: refinedGeometry.refinedGeometry,
+                        expecting: GenerationEngine3LateStageCompactProjectionExpectation(
+                            sourceDomain: .paintabilityEvaluation,
+                            identity: identity,
+                            passLineage: GenerationEngine3LateStageCompactPassLineage(
+                                authoringPassIdentity: passIdentities.artworkAuthoring,
+                                constructionPassIdentity: passIdentities.regionConstruction,
+                                refinementPassIdentity: passIdentities.geometryRefinement,
+                                evaluationPassIdentity: passIdentities.paintabilityEvaluation
+                            )
                         )
                     )
-                )
+            }
 
         // MARK: Quality Validation
 
@@ -842,17 +928,19 @@ nonisolated enum GenerationEngine3RuntimeComposer {
             )
 
         let validationStrategyResult =
-            try GenerationEngine3QualityValidationStrategist.strategise(
-                compactAuthority: paintabilityToQualityAuthority,
-                paintabilityEvaluation: paintabilityEvaluation.evaluation,
-                refinedGeometry: refinedGeometry.refinedGeometry,
-                regionModel: regionModel.regionModel,
-                artworkRepresentation: artworkRepresentation.representation,
-                validationPassIdentity: passIdentities.qualityValidation,
-                into: &run,
-                decisionCollection: &validationDecisions,
-                diagnostics: &diagnostics
-            )
+            try publicationStage("semantic.qualityValidationStrategy") {
+                try GenerationEngine3QualityValidationStrategist.strategise(
+                    compactAuthority: paintabilityToQualityAuthority,
+                    paintabilityEvaluation: paintabilityEvaluation.evaluation,
+                    refinedGeometry: refinedGeometry.refinedGeometry,
+                    regionModel: regionModel.regionModel,
+                    artworkRepresentation: artworkRepresentation.representation,
+                    validationPassIdentity: passIdentities.qualityValidation,
+                    into: &run,
+                    decisionCollection: &validationDecisions,
+                    diagnostics: &diagnostics
+                )
+            }
         let validationStrategy = try require(
             validationStrategyResult.strategy,
             error: validationStrategyResult.error,
@@ -861,28 +949,30 @@ nonisolated enum GenerationEngine3RuntimeComposer {
         )
 
         let primaryValidationResult =
-            try GenerationEngine3PrimaryQualityValidator.evaluate(
-                strategy: validationStrategy,
-                paintabilityEvaluation: paintabilityEvaluation.evaluation,
-                refinedGeometry: refinedGeometry.refinedGeometry,
-                regionModel: regionModel.regionModel,
-                artworkRepresentation: artworkRepresentation.representation,
-                policy: GenerationEngine3PrimaryQualityValidationPolicy(
-                    kinds: [
-                        .primaryOverallCoherence,
-                        .primaryGenerationIntegrity,
-                        .primaryValidationOrdering,
-                        .primaryValidationPriority,
-                        .primaryValidationReadiness,
-                        .primaryValidationConfidence,
-                    ],
-                    requiresPaletteRealisationForColourPalette: false
-                ),
-                validationPassIdentity: passIdentities.qualityValidation,
-                into: &run,
-                decisionCollection: &validationDecisions,
-                diagnostics: &diagnostics
-            )
+            try publicationStage("semantic.primaryQualityValidation") {
+                try GenerationEngine3PrimaryQualityValidator.evaluate(
+                    strategy: validationStrategy,
+                    paintabilityEvaluation: paintabilityEvaluation.evaluation,
+                    refinedGeometry: refinedGeometry.refinedGeometry,
+                    regionModel: regionModel.regionModel,
+                    artworkRepresentation: artworkRepresentation.representation,
+                    policy: GenerationEngine3PrimaryQualityValidationPolicy(
+                        kinds: [
+                            .primaryOverallCoherence,
+                            .primaryGenerationIntegrity,
+                            .primaryValidationOrdering,
+                            .primaryValidationPriority,
+                            .primaryValidationReadiness,
+                            .primaryValidationConfidence,
+                        ],
+                        requiresPaletteRealisationForColourPalette: false
+                    ),
+                    validationPassIdentity: passIdentities.qualityValidation,
+                    into: &run,
+                    decisionCollection: &validationDecisions,
+                    diagnostics: &diagnostics
+                )
+            }
         let primaryValidation = try require(
             primaryValidationResult.evaluation,
             error: primaryValidationResult.error,
@@ -891,27 +981,29 @@ nonisolated enum GenerationEngine3RuntimeComposer {
         )
 
         let secondaryValidationResult =
-            try GenerationEngine3SecondaryQualityValidator.evaluate(
-                primary: primaryValidation,
-                strategy: validationStrategy,
-                paintabilityEvaluation: paintabilityEvaluation.evaluation,
-                refinedGeometry: refinedGeometry.refinedGeometry,
-                regionModel: regionModel.regionModel,
-                artworkRepresentation: artworkRepresentation.representation,
-                policy: GenerationEngine3SecondaryQualityValidationPolicy(
-                    kinds: [
-                        .secondaryValidationOrdering,
-                        .secondaryValidationPriority,
-                        .secondaryValidationReadiness,
-                        .secondaryValidationConfidence,
-                    ],
-                    requiresPaletteRealisationForColourPalette: false
-                ),
-                validationPassIdentity: passIdentities.qualityValidation,
-                into: &run,
-                decisionCollection: &validationDecisions,
-                diagnostics: &diagnostics
-            )
+            try publicationStage("semantic.secondaryQualityValidation") {
+                try GenerationEngine3SecondaryQualityValidator.evaluate(
+                    primary: primaryValidation,
+                    strategy: validationStrategy,
+                    paintabilityEvaluation: paintabilityEvaluation.evaluation,
+                    refinedGeometry: refinedGeometry.refinedGeometry,
+                    regionModel: regionModel.regionModel,
+                    artworkRepresentation: artworkRepresentation.representation,
+                    policy: GenerationEngine3SecondaryQualityValidationPolicy(
+                        kinds: [
+                            .secondaryValidationOrdering,
+                            .secondaryValidationPriority,
+                            .secondaryValidationReadiness,
+                            .secondaryValidationConfidence,
+                        ],
+                        requiresPaletteRealisationForColourPalette: false
+                    ),
+                    validationPassIdentity: passIdentities.qualityValidation,
+                    into: &run,
+                    decisionCollection: &validationDecisions,
+                    diagnostics: &diagnostics
+                )
+            }
         let secondaryValidation = try require(
             secondaryValidationResult.evaluation,
             error: secondaryValidationResult.error,
@@ -920,19 +1012,21 @@ nonisolated enum GenerationEngine3RuntimeComposer {
         )
 
         let validationResult =
-            try GenerationEngine3QualityValidationAssembler.assemble(
-                strategy: validationStrategy,
-                primary: primaryValidation,
-                secondary: secondaryValidation,
-                paintabilityEvaluation: paintabilityEvaluation.evaluation,
-                refinedGeometry: refinedGeometry.refinedGeometry,
-                regionModel: regionModel.regionModel,
-                artworkRepresentation: artworkRepresentation.representation,
-                validationPassIdentity: passIdentities.qualityValidation,
-                into: &run,
-                decisionCollection: validationDecisions,
-                diagnostics: &diagnostics
-            )
+            try publicationStage("semantic.qualityValidationAssembly") {
+                try GenerationEngine3QualityValidationAssembler.assemble(
+                    strategy: validationStrategy,
+                    primary: primaryValidation,
+                    secondary: secondaryValidation,
+                    paintabilityEvaluation: paintabilityEvaluation.evaluation,
+                    refinedGeometry: refinedGeometry.refinedGeometry,
+                    regionModel: regionModel.regionModel,
+                    artworkRepresentation: artworkRepresentation.representation,
+                    validationPassIdentity: passIdentities.qualityValidation,
+                    into: &run,
+                    decisionCollection: validationDecisions,
+                    diagnostics: &diagnostics
+                )
+            }
         let qualityValidation = try require(
             validationResult.assembly,
             error: validationResult.error,
@@ -943,21 +1037,23 @@ nonisolated enum GenerationEngine3RuntimeComposer {
         // MARK: QV → Annotation compact boundary
 
         let qualityToAnnotationAuthority =
-            try GenerationEngine3QualityValidationCompactProjectionBuilder.project(
-                qualityValidation.validation,
-                paintabilityEvaluation: paintabilityEvaluation.evaluation,
-                expecting: GenerationEngine3LateStageCompactProjectionExpectation(
-                    sourceDomain: .qualityValidation,
-                    identity: identity,
-                    passLineage: GenerationEngine3LateStageCompactPassLineage(
-                        authoringPassIdentity: passIdentities.artworkAuthoring,
-                        constructionPassIdentity: passIdentities.regionConstruction,
-                        refinementPassIdentity: passIdentities.geometryRefinement,
-                        evaluationPassIdentity: passIdentities.paintabilityEvaluation,
-                        validationPassIdentity: passIdentities.qualityValidation
+            try publicationStage("semantic.qualityToAnnotationProjection") {
+                try GenerationEngine3QualityValidationCompactProjectionBuilder.project(
+                    qualityValidation.validation,
+                    paintabilityEvaluation: paintabilityEvaluation.evaluation,
+                    expecting: GenerationEngine3LateStageCompactProjectionExpectation(
+                        sourceDomain: .qualityValidation,
+                        identity: identity,
+                        passLineage: GenerationEngine3LateStageCompactPassLineage(
+                            authoringPassIdentity: passIdentities.artworkAuthoring,
+                            constructionPassIdentity: passIdentities.regionConstruction,
+                            refinementPassIdentity: passIdentities.geometryRefinement,
+                            evaluationPassIdentity: passIdentities.paintabilityEvaluation,
+                            validationPassIdentity: passIdentities.qualityValidation
+                        )
                     )
                 )
-            )
+            }
 
         // MARK: Annotation / Label Planning
 
@@ -980,18 +1076,20 @@ nonisolated enum GenerationEngine3RuntimeComposer {
             )
 
         let annotationStrategyResult =
-            try GenerationEngine3AnnotationAndLabelPlanningStrategist.strategise(
-                compactAuthority: qualityToAnnotationAuthority,
-                qualityValidation: qualityValidation.validation,
-                paintabilityEvaluation: paintabilityEvaluation.evaluation,
-                refinedGeometry: refinedGeometry.refinedGeometry,
-                regionModel: regionModel.regionModel,
-                artworkRepresentation: artworkRepresentation.representation,
-                planningPassIdentity: passIdentities.annotationAndLabelPlanning,
-                into: &run,
-                decisionCollection: &annotationDecisions,
-                diagnostics: &diagnostics
-            )
+            try publicationStage("semantic.annotationStrategy") {
+                try GenerationEngine3AnnotationAndLabelPlanningStrategist.strategise(
+                    compactAuthority: qualityToAnnotationAuthority,
+                    qualityValidation: qualityValidation.validation,
+                    paintabilityEvaluation: paintabilityEvaluation.evaluation,
+                    refinedGeometry: refinedGeometry.refinedGeometry,
+                    regionModel: regionModel.regionModel,
+                    artworkRepresentation: artworkRepresentation.representation,
+                    planningPassIdentity: passIdentities.annotationAndLabelPlanning,
+                    into: &run,
+                    decisionCollection: &annotationDecisions,
+                    diagnostics: &diagnostics
+                )
+            }
         let annotationStrategy = try require(
             annotationStrategyResult.strategy,
             error: annotationStrategyResult.error,
@@ -1000,29 +1098,31 @@ nonisolated enum GenerationEngine3RuntimeComposer {
         )
 
         let primaryAnnotationResult =
-            try GenerationEngine3PrimaryAnnotationAndLabelPlanner.evaluate(
-                strategy: annotationStrategy,
-                qualityValidation: qualityValidation.validation,
-                paintabilityEvaluation: paintabilityEvaluation.evaluation,
-                refinedGeometry: refinedGeometry.refinedGeometry,
-                regionModel: regionModel.regionModel,
-                artworkRepresentation: artworkRepresentation.representation,
-                policy: GenerationEngine3PrimaryAnnotationAndLabelPlanningPolicy(
-                    kinds: [
-                        .primaryAnnotationEligibility,
-                        .primaryLabelAssociation,
-                        .primaryLabelPlacement,
-                        .primaryPlanningOrdering,
-                        .primaryPlanningPriority,
-                        .primaryPlanningReadiness,
-                        .primaryPlanningConfidence,
-                    ]
-                ),
-                planningPassIdentity: passIdentities.annotationAndLabelPlanning,
-                into: &run,
-                decisionCollection: &annotationDecisions,
-                diagnostics: &diagnostics
-            )
+            try publicationStage("semantic.primaryAnnotationPlanning") {
+                try GenerationEngine3PrimaryAnnotationAndLabelPlanner.evaluate(
+                    strategy: annotationStrategy,
+                    qualityValidation: qualityValidation.validation,
+                    paintabilityEvaluation: paintabilityEvaluation.evaluation,
+                    refinedGeometry: refinedGeometry.refinedGeometry,
+                    regionModel: regionModel.regionModel,
+                    artworkRepresentation: artworkRepresentation.representation,
+                    policy: GenerationEngine3PrimaryAnnotationAndLabelPlanningPolicy(
+                        kinds: [
+                            .primaryAnnotationEligibility,
+                            .primaryLabelAssociation,
+                            .primaryLabelPlacement,
+                            .primaryPlanningOrdering,
+                            .primaryPlanningPriority,
+                            .primaryPlanningReadiness,
+                            .primaryPlanningConfidence,
+                        ]
+                    ),
+                    planningPassIdentity: passIdentities.annotationAndLabelPlanning,
+                    into: &run,
+                    decisionCollection: &annotationDecisions,
+                    diagnostics: &diagnostics
+                )
+            }
         let primaryAnnotation = try require(
             primaryAnnotationResult.evaluation,
             error: primaryAnnotationResult.error,
@@ -1031,28 +1131,30 @@ nonisolated enum GenerationEngine3RuntimeComposer {
         )
 
         let secondaryAnnotationResult =
-            try GenerationEngine3SecondaryAnnotationAndLabelPlanner.evaluate(
-                primary: primaryAnnotation,
-                strategy: annotationStrategy,
-                qualityValidation: qualityValidation.validation,
-                paintabilityEvaluation: paintabilityEvaluation.evaluation,
-                refinedGeometry: refinedGeometry.refinedGeometry,
-                regionModel: regionModel.regionModel,
-                artworkRepresentation: artworkRepresentation.representation,
-                policy: GenerationEngine3SecondaryAnnotationAndLabelPlanningPolicy(
-                    kinds: [
-                        .secondaryPlanningOrdering,
-                        .secondaryPlanningPriority,
-                        .secondaryPlanningReadiness,
-                        .secondaryPlanningConfidence,
-                    ],
-                    requiresRequiredPrimaryDecisions: false
-                ),
-                planningPassIdentity: passIdentities.annotationAndLabelPlanning,
-                into: &run,
-                decisionCollection: &annotationDecisions,
-                diagnostics: &diagnostics
-            )
+            try publicationStage("semantic.secondaryAnnotationPlanning") {
+                try GenerationEngine3SecondaryAnnotationAndLabelPlanner.evaluate(
+                    primary: primaryAnnotation,
+                    strategy: annotationStrategy,
+                    qualityValidation: qualityValidation.validation,
+                    paintabilityEvaluation: paintabilityEvaluation.evaluation,
+                    refinedGeometry: refinedGeometry.refinedGeometry,
+                    regionModel: regionModel.regionModel,
+                    artworkRepresentation: artworkRepresentation.representation,
+                    policy: GenerationEngine3SecondaryAnnotationAndLabelPlanningPolicy(
+                        kinds: [
+                            .secondaryPlanningOrdering,
+                            .secondaryPlanningPriority,
+                            .secondaryPlanningReadiness,
+                            .secondaryPlanningConfidence,
+                        ],
+                        requiresRequiredPrimaryDecisions: false
+                    ),
+                    planningPassIdentity: passIdentities.annotationAndLabelPlanning,
+                    into: &run,
+                    decisionCollection: &annotationDecisions,
+                    diagnostics: &diagnostics
+                )
+            }
         let secondaryAnnotation = try require(
             secondaryAnnotationResult.evaluation,
             error: secondaryAnnotationResult.error,
@@ -1061,20 +1163,22 @@ nonisolated enum GenerationEngine3RuntimeComposer {
         )
 
         let annotationResult =
-            try GenerationEngine3AnnotationAndLabelPlanningAssembler.assemble(
-                strategy: annotationStrategy,
-                primary: primaryAnnotation,
-                secondary: secondaryAnnotation,
-                qualityValidation: qualityValidation.validation,
-                paintabilityEvaluation: paintabilityEvaluation.evaluation,
-                refinedGeometry: refinedGeometry.refinedGeometry,
-                regionModel: regionModel.regionModel,
-                artworkRepresentation: artworkRepresentation.representation,
-                planningPassIdentity: passIdentities.annotationAndLabelPlanning,
-                into: &run,
-                decisionCollection: annotationDecisions,
-                diagnostics: &diagnostics
-            )
+            try publicationStage("semantic.annotationAssembly") {
+                try GenerationEngine3AnnotationAndLabelPlanningAssembler.assemble(
+                    strategy: annotationStrategy,
+                    primary: primaryAnnotation,
+                    secondary: secondaryAnnotation,
+                    qualityValidation: qualityValidation.validation,
+                    paintabilityEvaluation: paintabilityEvaluation.evaluation,
+                    refinedGeometry: refinedGeometry.refinedGeometry,
+                    regionModel: regionModel.regionModel,
+                    artworkRepresentation: artworkRepresentation.representation,
+                    planningPassIdentity: passIdentities.annotationAndLabelPlanning,
+                    into: &run,
+                    decisionCollection: annotationDecisions,
+                    diagnostics: &diagnostics
+                )
+            }
         let annotationAndLabelPlanning = try require(
             annotationResult.assembly,
             error: annotationResult.error,
@@ -1085,23 +1189,38 @@ nonisolated enum GenerationEngine3RuntimeComposer {
         // MARK: Annotation → Publication compact boundary
 
         let annotationToPublicationAuthority =
-            try GenerationEngine3AnnotationAndLabelPlanningCompactProjectionBuilder
-                .project(
-                    annotationAndLabelPlanning.planning,
-                    qualityValidation: qualityValidation.validation,
-                    expecting: GenerationEngine3LateStageCompactProjectionExpectation(
-                        sourceDomain: .labelPlanning,
-                        identity: identity,
-                        passLineage: GenerationEngine3LateStageCompactPassLineage(
-                            authoringPassIdentity: passIdentities.artworkAuthoring,
-                            constructionPassIdentity: passIdentities.regionConstruction,
-                            refinementPassIdentity: passIdentities.geometryRefinement,
-                            evaluationPassIdentity: passIdentities.paintabilityEvaluation,
-                            validationPassIdentity: passIdentities.qualityValidation,
-                            planningPassIdentity: passIdentities.annotationAndLabelPlanning
+            try publicationStage("semantic.annotationToPublicationProjection") {
+                try GenerationEngine3AnnotationAndLabelPlanningCompactProjectionBuilder
+                    .project(
+                        annotationAndLabelPlanning.planning,
+                        qualityValidation: qualityValidation.validation,
+                        expecting: GenerationEngine3LateStageCompactProjectionExpectation(
+                            sourceDomain: .labelPlanning,
+                            identity: identity,
+                            passLineage: GenerationEngine3LateStageCompactPassLineage(
+                                authoringPassIdentity: passIdentities.artworkAuthoring,
+                                constructionPassIdentity: passIdentities.regionConstruction,
+                                refinementPassIdentity: passIdentities.geometryRefinement,
+                                evaluationPassIdentity: passIdentities.paintabilityEvaluation,
+                                validationPassIdentity: passIdentities.qualityValidation,
+                                planningPassIdentity: passIdentities.annotationAndLabelPlanning
+                            )
                         )
                     )
+            }
+
+        #if DEBUG
+        fputs(
+            "[GenerationEngine3] END publication.semanticDomainComposition | "
+                + String(
+                    format: "%.0fms",
+                    (CFAbsoluteTimeGetCurrent() - _semanticDomainStarted) * 1000
                 )
+                + "\n",
+            stderr
+        )
+        fflush(stderr)
+        #endif
 
         // MARK: Publication
 
@@ -1123,19 +1242,21 @@ nonisolated enum GenerationEngine3RuntimeComposer {
         )
 
         let publicationStrategyResult =
-            try GenerationEngine3PublicationStrategist.strategise(
-                compactAuthority: annotationToPublicationAuthority,
-                annotationAndLabelPlanning: annotationAndLabelPlanning.planning,
-                qualityValidation: qualityValidation.validation,
-                paintabilityEvaluation: paintabilityEvaluation.evaluation,
-                refinedGeometry: refinedGeometry.refinedGeometry,
-                regionModel: regionModel.regionModel,
-                artworkRepresentation: artworkRepresentation.representation,
-                publicationPassIdentity: passIdentities.publication,
-                into: &run,
-                decisionCollection: &publicationDecisions,
-                diagnostics: &diagnostics
-            )
+            try publicationStage("strategy") {
+                try GenerationEngine3PublicationStrategist.strategise(
+                    compactAuthority: annotationToPublicationAuthority,
+                    annotationAndLabelPlanning: annotationAndLabelPlanning.planning,
+                    qualityValidation: qualityValidation.validation,
+                    paintabilityEvaluation: paintabilityEvaluation.evaluation,
+                    refinedGeometry: refinedGeometry.refinedGeometry,
+                    regionModel: regionModel.regionModel,
+                    artworkRepresentation: artworkRepresentation.representation,
+                    publicationPassIdentity: passIdentities.publication,
+                    into: &run,
+                    decisionCollection: &publicationDecisions,
+                    diagnostics: &diagnostics
+                )
+            }
         let publicationStrategy = try require(
             publicationStrategyResult.strategy,
             error: publicationStrategyResult.error,
@@ -1144,19 +1265,21 @@ nonisolated enum GenerationEngine3RuntimeComposer {
         )
 
         let primaryPublicationResult =
-            try GenerationEngine3PrimaryPublisher.evaluate(
-                strategy: publicationStrategy,
-                annotationAndLabelPlanning: annotationAndLabelPlanning.planning,
-                qualityValidation: qualityValidation.validation,
-                paintabilityEvaluation: paintabilityEvaluation.evaluation,
-                refinedGeometry: refinedGeometry.refinedGeometry,
-                regionModel: regionModel.regionModel,
-                artworkRepresentation: artworkRepresentation.representation,
-                publicationPassIdentity: passIdentities.publication,
-                into: &run,
-                decisionCollection: &publicationDecisions,
-                diagnostics: &diagnostics
-            )
+            try publicationStage("primary") {
+                try GenerationEngine3PrimaryPublisher.evaluate(
+                    strategy: publicationStrategy,
+                    annotationAndLabelPlanning: annotationAndLabelPlanning.planning,
+                    qualityValidation: qualityValidation.validation,
+                    paintabilityEvaluation: paintabilityEvaluation.evaluation,
+                    refinedGeometry: refinedGeometry.refinedGeometry,
+                    regionModel: regionModel.regionModel,
+                    artworkRepresentation: artworkRepresentation.representation,
+                    publicationPassIdentity: passIdentities.publication,
+                    into: &run,
+                    decisionCollection: &publicationDecisions,
+                    diagnostics: &diagnostics
+                )
+            }
         let primaryPublication = try require(
             primaryPublicationResult.evaluation,
             error: primaryPublicationResult.error,
@@ -1165,9 +1288,34 @@ nonisolated enum GenerationEngine3RuntimeComposer {
         )
 
         let secondaryPublicationResult =
-            try GenerationEngine3SecondaryPublisher.evaluate(
-                primary: primaryPublication,
+            try publicationStage("secondary") {
+                try GenerationEngine3SecondaryPublisher.evaluate(
+                    primary: primaryPublication,
+                    strategy: publicationStrategy,
+                    annotationAndLabelPlanning: annotationAndLabelPlanning.planning,
+                    qualityValidation: qualityValidation.validation,
+                    paintabilityEvaluation: paintabilityEvaluation.evaluation,
+                    refinedGeometry: refinedGeometry.refinedGeometry,
+                    regionModel: regionModel.regionModel,
+                    artworkRepresentation: artworkRepresentation.representation,
+                    publicationPassIdentity: passIdentities.publication,
+                    into: &run,
+                    decisionCollection: &publicationDecisions,
+                    diagnostics: &diagnostics
+                )
+            }
+        let secondaryPublication = try require(
+            secondaryPublicationResult.evaluation,
+            error: secondaryPublicationResult.error,
+            domain: .publication,
+            operation: "Secondary Publication"
+        )
+
+        let publicationResult = try publicationStage("assembly") {
+            try GenerationEngine3PublicationAssembler.assemble(
                 strategy: publicationStrategy,
+                primary: primaryPublication,
+                secondary: secondaryPublication,
                 annotationAndLabelPlanning: annotationAndLabelPlanning.planning,
                 qualityValidation: qualityValidation.validation,
                 paintabilityEvaluation: paintabilityEvaluation.evaluation,
@@ -1176,31 +1324,10 @@ nonisolated enum GenerationEngine3RuntimeComposer {
                 artworkRepresentation: artworkRepresentation.representation,
                 publicationPassIdentity: passIdentities.publication,
                 into: &run,
-                decisionCollection: &publicationDecisions,
+                decisionCollection: publicationDecisions,
                 diagnostics: &diagnostics
             )
-        let secondaryPublication = try require(
-            secondaryPublicationResult.evaluation,
-            error: secondaryPublicationResult.error,
-            domain: .publication,
-            operation: "Secondary Publication"
-        )
-
-        let publicationResult = try GenerationEngine3PublicationAssembler.assemble(
-            strategy: publicationStrategy,
-            primary: primaryPublication,
-            secondary: secondaryPublication,
-            annotationAndLabelPlanning: annotationAndLabelPlanning.planning,
-            qualityValidation: qualityValidation.validation,
-            paintabilityEvaluation: paintabilityEvaluation.evaluation,
-            refinedGeometry: refinedGeometry.refinedGeometry,
-            regionModel: regionModel.regionModel,
-            artworkRepresentation: artworkRepresentation.representation,
-            publicationPassIdentity: passIdentities.publication,
-            into: &run,
-            decisionCollection: publicationDecisions,
-            diagnostics: &diagnostics
-        )
+        }
         let publication = try require(
             publicationResult.assembly,
             error: publicationResult.error,
@@ -1214,14 +1341,18 @@ nonisolated enum GenerationEngine3RuntimeComposer {
         // payload is admitted without generating or repairing physical data.
         let exportAdmission: GenerationEngine3PublicationExportAdmissionResult
         if let physicalPublication {
-            exportAdmission = GenerationEngine3PublicationExportAdmissionPolicy.admit(
-                assembly: publication,
-                physical: physicalPublication
-            )
+            exportAdmission = try publicationStage("exportAdmission") {
+                GenerationEngine3PublicationExportAdmissionPolicy.admit(
+                    assembly: publication,
+                    physical: physicalPublication
+                )
+            }
         } else {
-            exportAdmission = GenerationEngine3PublicationExportAdmissionPolicy.admit(
-                assembly: publication
-            )
+            exportAdmission = try publicationStage("semanticReadinessAdmission") {
+                GenerationEngine3PublicationExportAdmissionPolicy.admit(
+                    assembly: publication
+                )
+            }
         }
         let publicationExportContract = try require(
             exportAdmission.contract,
@@ -1230,34 +1361,43 @@ nonisolated enum GenerationEngine3RuntimeComposer {
             operation: "Publication to Export Admission"
         )
 
-        return GenerationEngine3RuntimeCompositionResult(
-            run: run,
-            sceneEvidence: sceneEvidence,
-            visualEvidence: visualEvidence,
-            artisticIntent: artisticIntent,
-            artworkPlan: artworkPlan,
-            artworkRepresentation: artworkRepresentation,
-            regionModel: regionModel,
-            refinedGeometry: refinedGeometry,
-            paintabilityEvaluation: paintabilityEvaluation,
-            paintabilityToQualityAuthority: paintabilityToQualityAuthority,
-            qualityValidation: qualityValidation,
-            qualityToAnnotationAuthority: qualityToAnnotationAuthority,
-            annotationAndLabelPlanning: annotationAndLabelPlanning,
-            annotationToPublicationAuthority: annotationToPublicationAuthority,
-            publication: publication,
-            publicationExportContract: publicationExportContract,
-            physicalPublicationPayload: publicationExportContract.physicalPayload,
-            lateStageCardinality: GenerationEngine3RuntimeLateStageCardinality(
-                paintabilityAssembly: paintabilityEvaluation.decisionCount,
-                qualityStrategy: validationStrategy.decisions.count,
-                qualityAssembly: qualityValidation.decisionCount,
-                annotationStrategy: annotationStrategy.decisions.count,
-                annotationAssembly: annotationAndLabelPlanning.decisionCount,
-                publicationStrategy: publicationStrategy.decisions.count,
-                publicationAssembly: publication.decisionCount
+        return try publicationStage("resultMaterialisation") {
+            GenerationEngine3RuntimeCompositionResult(
+                run: run,
+                sceneEvidence: sceneEvidence,
+                visualEvidence: visualEvidence,
+                artisticIntent: artisticIntent,
+                artworkPlan: artworkPlan,
+                artworkRepresentation: artworkRepresentation,
+                regionModel: regionModel,
+                refinedGeometry: refinedGeometry,
+                paintabilityEvaluation: paintabilityEvaluation,
+                paintabilityToQualityAuthority: paintabilityToQualityAuthority,
+                qualityValidation: qualityValidation,
+                qualityToAnnotationAuthority: qualityToAnnotationAuthority,
+                annotationAndLabelPlanning: annotationAndLabelPlanning,
+                annotationToPublicationAuthority: annotationToPublicationAuthority,
+                publication: publication,
+                publicationExportContract: publicationExportContract,
+                physicalPublicationPayload: publicationExportContract.physicalPayload,
+                lateStageCardinality: GenerationEngine3RuntimeLateStageCardinality(
+                    paintabilityAssembly: paintabilityEvaluation.decisionCount,
+                    qualityStrategy: validationStrategy.decisions.count,
+                    qualityAssembly: qualityValidation.decisionCount,
+                    annotationStrategy: annotationStrategy.decisions.count,
+                    annotationAssembly: annotationAndLabelPlanning.decisionCount,
+                    publicationStrategy: publicationStrategy.decisions.count,
+                    publicationAssembly: publication.decisionCount
+                )
             )
-        )
+        }
+    }
+
+    private static func publicationStage<T>(
+        _ name: String,
+        _ work: () throws -> T
+    ) rethrows -> T {
+        try GenerationEngine3StudioStageLog.publicationSubstage(name, work)
     }
 
     private static func require<Value>(

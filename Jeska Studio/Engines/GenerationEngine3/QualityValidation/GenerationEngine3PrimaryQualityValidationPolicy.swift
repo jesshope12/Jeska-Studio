@@ -736,7 +736,7 @@ nonisolated struct GenerationEngine3PrimaryQualityValidationPolicy: Sendable, Ha
         guard let evaluationID = strategyDecision.sourcePaintabilityEvaluationDecisionIdentifier else {
             return nil
         }
-        return paintabilityEvaluation.orderedDecisions.first { $0.identifier == evaluationID }
+        return paintabilityEvaluation.decision(for: evaluationID)
     }
 
     private func proposal(

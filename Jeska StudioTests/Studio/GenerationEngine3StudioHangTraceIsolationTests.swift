@@ -161,6 +161,9 @@ final class GenerationEngine3StudioHangTraceIsolationTests: XCTestCase {
             source.contains("engineVersion != .v3"),
             "V3 must be the only version that skips legacy verification."
         )
+        XCTAssertTrue(source.contains("GenerationEngine3StudioStageLog.start()"))
+        XCTAssertTrue(source.contains("stageAsync(\"persistence\")"))
+        XCTAssertTrue(source.contains("GenerationEngine3StudioStageLog.complete()"))
     }
 
     private func generatorViewModelSourceURL() throws -> URL {

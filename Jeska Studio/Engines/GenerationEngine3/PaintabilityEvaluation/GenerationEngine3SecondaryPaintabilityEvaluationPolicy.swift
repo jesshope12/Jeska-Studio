@@ -414,9 +414,13 @@ nonisolated struct GenerationEngine3SecondaryPaintabilityEvaluationPolicy: Senda
         strategy: GenerationEngine3PaintabilityEvaluationStrategy,
         refinedGeometry: GenerationEngine3RefinedGeometry
     ) throws -> [GenerationEngine3SecondaryPaintabilityEvaluationDecisionProposal] {
-        let refinementByIdentifier = Dictionary(
-            uniqueKeysWithValues: refinedGeometry.orderedDecisions.map { ($0.identifier, $0) }
-        )
+        let refinementByIdentifier = GenerationEngine3StudioStageLog.publicationSubstage(
+            "semantic.secondaryPaintabilityEvaluation.proposals.indexRefinedGeometry"
+        ) {
+            Dictionary(
+                uniqueKeysWithValues: refinedGeometry.orderedDecisions.map { ($0.identifier, $0) }
+            )
+        }
         var proposals: [GenerationEngine3SecondaryPaintabilityEvaluationDecisionProposal] = []
 
         for kind in kinds {

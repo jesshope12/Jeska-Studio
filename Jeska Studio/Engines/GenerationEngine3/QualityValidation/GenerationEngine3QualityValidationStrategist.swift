@@ -139,13 +139,18 @@ nonisolated struct GenerationEngine3QualityValidationStrategist: GenerationEngin
             return .rejected(error)
         }
 
-        if let eligibilityError = policy.evaluateEligibility(
-            paintabilityEvaluation: paintabilityEvaluation,
-            refinedGeometry: refinedGeometry,
-            regionModel: regionModel,
-            artworkRepresentation: artworkRepresentation,
-            validationContext: decisionCollection.context,
-            against: run
+        if let eligibilityError = GenerationEngine3StudioStageLog.publicationSubstage(
+            "semantic.qualityValidationStrategy.eligibility",
+            {
+                policy.evaluateEligibility(
+                    paintabilityEvaluation: paintabilityEvaluation,
+                    refinedGeometry: refinedGeometry,
+                    regionModel: regionModel,
+                    artworkRepresentation: artworkRepresentation,
+                    validationContext: decisionCollection.context,
+                    against: run
+                )
+            }
         ) {
             try recordRejection(
                 eligibilityError,
@@ -171,12 +176,17 @@ nonisolated struct GenerationEngine3QualityValidationStrategist: GenerationEngin
             return .rejected(error)
         }
 
-        if let compactError = validateCompactAuthority(
-            compactAuthority,
-            paintabilityEvaluation: paintabilityEvaluation,
-            refinedGeometry: refinedGeometry,
-            validationContext: decisionCollection.context,
-            against: run
+        if let compactError = GenerationEngine3StudioStageLog.publicationSubstage(
+            "semantic.qualityValidationStrategy.validateCompactAuthority",
+            {
+                validateCompactAuthority(
+                    compactAuthority,
+                    paintabilityEvaluation: paintabilityEvaluation,
+                    refinedGeometry: refinedGeometry,
+                    validationContext: decisionCollection.context,
+                    against: run
+                )
+            }
         ) {
             try recordRejection(
                 compactError,
@@ -189,7 +199,11 @@ nonisolated struct GenerationEngine3QualityValidationStrategist: GenerationEngin
 
         let proposals: [GenerationEngine3QualityValidationStrategyDecisionProposal]
         do {
-            proposals = try policy.proposals(from: compactAuthority)
+            proposals = try GenerationEngine3StudioStageLog.publicationSubstage(
+                "semantic.qualityValidationStrategy.proposals"
+            ) {
+                try policy.proposals(from: compactAuthority)
+            }
         } catch {
             let contractError = (error as? GenerationEngine3ContractError) ?? GenerationEngine3ContractError(
                 domain: .qualityValidation,
@@ -250,14 +264,39 @@ nonisolated struct GenerationEngine3QualityValidationStrategist: GenerationEngin
 
         // Ownership / CAM preservation: Quality Validation Strategy must not mutate
         // model identity, lifecycle, facets, provenance, or upstream authorities.
-        guard run.canonicalArtwork.identity == identityBefore,
-              run.lifecycleStage == lifecycleBefore,
-              run.canonicalArtwork.facets == facetsBefore,
-              run.provenance == provenanceBefore,
-              paintabilityEvaluation == paintabilityBefore,
-              refinedGeometry == refinedGeometryBefore,
-              regionModel == regionModelBefore,
-              artworkRepresentation == artworkRepresentationBefore
+        let identityUnchanged = GenerationEngine3StudioStageLog.publicationSubstage(
+            "semantic.qualityValidationStrategy.equality.camIdentity"
+        ) {
+            run.canonicalArtwork.identity == identityBefore
+                && run.lifecycleStage == lifecycleBefore
+                && run.canonicalArtwork.facets == facetsBefore
+                && run.provenance == provenanceBefore
+        }
+        let paintabilityUnchanged = GenerationEngine3StudioStageLog.publicationSubstage(
+            "semantic.qualityValidationStrategy.equality.paintabilityEvaluation"
+        ) {
+            paintabilityEvaluation == paintabilityBefore
+        }
+        let refinedGeometryUnchanged = GenerationEngine3StudioStageLog.publicationSubstage(
+            "semantic.qualityValidationStrategy.equality.refinedGeometry"
+        ) {
+            refinedGeometry == refinedGeometryBefore
+        }
+        let regionModelUnchanged = GenerationEngine3StudioStageLog.publicationSubstage(
+            "semantic.qualityValidationStrategy.equality.regionModel"
+        ) {
+            regionModel == regionModelBefore
+        }
+        let artworkRepresentationUnchanged = GenerationEngine3StudioStageLog.publicationSubstage(
+            "semantic.qualityValidationStrategy.equality.artworkRepresentation"
+        ) {
+            artworkRepresentation == artworkRepresentationBefore
+        }
+        guard identityUnchanged,
+              paintabilityUnchanged,
+              refinedGeometryUnchanged,
+              regionModelUnchanged,
+              artworkRepresentationUnchanged
         else {
             let error = GenerationEngine3ContractError(
                 domain: .qualityValidation,
@@ -365,9 +404,7 @@ nonisolated struct GenerationEngine3QualityValidationStrategist: GenerationEngin
                 strategy.lineageAnchor.identityKey,
               pass == strategy.sourcePassIdentity,
               authority.integrityDecisionIdentifierSet.contains(anchorIdentifier),
-              let anchorDecision = paintabilityEvaluation.orderedDecisions.first(where: {
-                  $0.identifier == anchorIdentifier
-              }),
+              let anchorDecision = paintabilityEvaluation.decision(for: anchorIdentifier),
               GenerationEngine3PaintabilityEvaluationGroupKind.classifying(anchorDecision) != nil,
               anchorDecision.context == sourceContext,
               anchorDecision.ordinal == strategy.lineageAnchor.ordinal,
@@ -380,9 +417,8 @@ nonisolated struct GenerationEngine3QualityValidationStrategist: GenerationEngin
             )
         }
         for identifier in authority.integrityDecisionIdentifierSet.orderedDecisionIdentifiers {
-            guard let decision = paintabilityEvaluation.orderedDecisions.first(where: {
-                $0.identifier == identifier
-            }), GenerationEngine3PaintabilityEvaluationGroupKind.classifying(decision) != nil
+            guard let decision = paintabilityEvaluation.decision(for: identifier),
+                  GenerationEngine3PaintabilityEvaluationGroupKind.classifying(decision) != nil
             else {
                 return GenerationEngine3ContractError(
                     domain: .qualityValidation,

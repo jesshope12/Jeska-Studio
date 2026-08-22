@@ -88,13 +88,26 @@ nonisolated struct GenerationEngine3PaintabilityEvaluationAssembler: GenerationE
             return .rejected(error)
         }
 
-        if let eligibilityError = policy.evaluateEligibility(
-            strategy: strategy,
-            primary: primary,
-            secondary: secondary,
-            refinedGeometry: refinedGeometry,
-            collection: decisionCollection,
-            against: run
+        #if DEBUG
+        GenerationEngine3PaintabilityCollectionProbe.reset()
+        GenerationEngine3StudioStageLog.publicationNote(
+            "semantic.paintabilityEvaluationAssembly.cardinality",
+            "strategy=\(strategy.count) primary=\(primary.count) secondary=\(secondary.count) collection=\(decisionCollection.count) refinedGeometry=\(refinedGeometry.decisionCount)"
+        )
+        #endif
+
+        if let eligibilityError = try paintabilityStage(
+            "eligibility",
+            {
+                policy.evaluateEligibility(
+                    strategy: strategy,
+                    primary: primary,
+                    secondary: secondary,
+                    refinedGeometry: refinedGeometry,
+                    collection: decisionCollection,
+                    against: run
+                )
+            }
         ) {
             try recordRejection(
                 eligibilityError,
@@ -118,12 +131,14 @@ nonisolated struct GenerationEngine3PaintabilityEvaluationAssembler: GenerationE
         let evaluation: GenerationEngine3PaintabilityEvaluation
         let lineageGroups: [GenerationEngine3PaintabilityEvaluationAssemblyLineageGroup]
         do {
-            let organised = try policy.organise(
-                strategy: strategy,
-                primary: primary,
-                secondary: secondary,
-                collection: decisionCollection
-            )
+            let organised = try paintabilityStage("organise") {
+                try policy.organise(
+                    strategy: strategy,
+                    primary: primary,
+                    secondary: secondary,
+                    collection: decisionCollection
+                )
+            }
             evaluation = organised.evaluation
             lineageGroups = organised.lineageGroups
         } catch {
@@ -143,15 +158,33 @@ nonisolated struct GenerationEngine3PaintabilityEvaluationAssembler: GenerationE
 
         // Ownership / non-mutation: Assembly must not mutate model identity,
         // lifecycle, facets, provenance, Refined Geometry, or upstream evaluation outputs.
-        guard run.canonicalArtwork.identity == identityBefore,
-              run.lifecycleStage == lifecycleBefore,
-              run.canonicalArtwork.facets == facetsBefore,
-              run.provenance == provenanceBefore,
-              refinedGeometry == refinedGeometryBefore,
-              strategy == strategyBefore,
-              primary == primaryBefore,
-              secondary == secondaryBefore,
-              decisionCollection == collectionBefore
+        let identityUnchanged = paintabilityStage("equality.camIdentity") {
+            run.canonicalArtwork.identity == identityBefore
+                && run.lifecycleStage == lifecycleBefore
+                && run.canonicalArtwork.facets == facetsBefore
+                && run.provenance == provenanceBefore
+        }
+        let refinedGeometryUnchanged = paintabilityStage("equality.refinedGeometry") {
+            refinedGeometry == refinedGeometryBefore
+        }
+        let strategyUnchanged = paintabilityStage("equality.strategy") {
+            strategy == strategyBefore
+        }
+        let primaryUnchanged = paintabilityStage("equality.primary") {
+            primary == primaryBefore
+        }
+        let secondaryUnchanged = paintabilityStage("equality.secondary") {
+            secondary == secondaryBefore
+        }
+        let collectionUnchanged = paintabilityStage("equality.decisionCollection") {
+            decisionCollection == collectionBefore
+        }
+        guard identityUnchanged,
+              refinedGeometryUnchanged,
+              strategyUnchanged,
+              primaryUnchanged,
+              secondaryUnchanged,
+              collectionUnchanged
         else {
             let error = GenerationEngine3ContractError(
                 domain: .paintabilityEvaluation,
@@ -179,30 +212,49 @@ nonisolated struct GenerationEngine3PaintabilityEvaluationAssembler: GenerationE
             lineageGroups: lineageGroups
         )
 
-        let diagnostic = try diagnostics.record(
-            using: recorder,
-            detail: "Paintability Evaluation assembled: \(assembly.decisionCount) decisions in \(assembly.groupCount) lineage groups.",
-            severity: .info,
-            category: .contract,
-            metadata: GenerationEngine3DiagnosticMetadata(entries: [
-                "decisionCount": String(assembly.decisionCount),
-                "groupCount": String(assembly.groupCount),
-                "kinds": assembly.kinds.map(\.rawValue).joined(separator: ","),
-                "evaluationConfidence": assembly.evaluationConfidence.rawValue,
-                "evaluationState": assembly.evaluationState.rawValue,
-                "strategyDecisionCount": String(strategy.count),
-                "primaryDecisionCount": String(primary.count),
-                "secondaryDecisionCount": String(secondary.count),
-                "refinementConfidence": refinedGeometry.refinementConfidence.rawValue,
-                "refinementState": refinedGeometry.refinementState.rawValue,
-            ])
-        )
+        let diagnostic = try paintabilityStage("diagnostic") {
+            try diagnostics.record(
+                using: recorder,
+                detail: "Paintability Evaluation assembled: \(assembly.decisionCount) decisions in \(assembly.groupCount) lineage groups.",
+                severity: .info,
+                category: .contract,
+                metadata: GenerationEngine3DiagnosticMetadata(entries: [
+                    "decisionCount": String(assembly.decisionCount),
+                    "groupCount": String(assembly.groupCount),
+                    "kinds": assembly.kinds.map(\.rawValue).joined(separator: ","),
+                    "evaluationConfidence": assembly.evaluationConfidence.rawValue,
+                    "evaluationState": assembly.evaluationState.rawValue,
+                    "strategyDecisionCount": String(strategy.count),
+                    "primaryDecisionCount": String(primary.count),
+                    "secondaryDecisionCount": String(secondary.count),
+                    "refinementConfidence": refinedGeometry.refinementConfidence.rawValue,
+                    "refinementState": refinedGeometry.refinementState.rawValue,
+                ])
+            )
+        }
         try run.appendDiagnostic(diagnostic)
+
+        #if DEBUG
+        GenerationEngine3StudioStageLog.publicationNote(
+            "semantic.paintabilityEvaluationAssembly.collectionProbe",
+            GenerationEngine3PaintabilityCollectionProbe.snapshot()
+        )
+        #endif
 
         return .assembled(assembly)
     }
 
     // MARK: - Private
+
+    private static func paintabilityStage<T>(
+        _ name: String,
+        _ work: () throws -> T
+    ) rethrows -> T {
+        try GenerationEngine3StudioStageLog.publicationSubstage(
+            "semantic.paintabilityEvaluationAssembly.\(name)",
+            work
+        )
+    }
 
     private static func recordRejection(
         _ error: GenerationEngine3ContractError,

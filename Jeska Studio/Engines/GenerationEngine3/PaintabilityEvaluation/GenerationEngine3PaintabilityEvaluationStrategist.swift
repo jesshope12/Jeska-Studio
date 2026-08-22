@@ -86,9 +86,25 @@ nonisolated struct GenerationEngine3PaintabilityEvaluationStrategist: Generation
             return .rejected(eligibilityError)
         }
 
+        #if DEBUG
+        GenerationEngine3PaintabilityCollectionProbe.reset()
+        GenerationEngine3StudioStageLog.publicationNote(
+            "semantic.paintabilityEvaluationStrategy.cardinality",
+            "refinedGeometryDecisions=\(refinedGeometry.decisionCount) groups=\(refinedGeometry.groups.count)"
+        )
+        #endif
+
         let proposals: [GenerationEngine3PaintabilityEvaluationStrategyDecisionProposal]
         do {
-            proposals = try policy.proposals(from: refinedGeometry)
+            proposals = try GenerationEngine3StudioStageLog.publicationSubstage(
+                "semantic.paintabilityEvaluationStrategy.proposals"
+            ) {
+                try policy.proposals(from: refinedGeometry)
+            }
+            GenerationEngine3StudioStageLog.publicationNote(
+                "semantic.paintabilityEvaluationStrategy.proposalCount",
+                "count=\(proposals.count)"
+            )
         } catch {
             let contractError = (error as? GenerationEngine3ContractError) ?? GenerationEngine3ContractError(
                 domain: .paintabilityEvaluation,
@@ -115,19 +131,23 @@ nonisolated struct GenerationEngine3PaintabilityEvaluationStrategist: Generation
         var strategyDecisions: [GenerationEngine3PaintabilityEvaluationStrategyDecision] = []
 
         do {
-            for proposal in proposals {
-                let frameworkDecision = try workingCollection.record(
-                    identifier: proposal.identifier,
-                    category: proposal.category,
-                    confidence: proposal.confidence,
-                    descriptor: proposal.descriptor,
-                    sourceGeometryRefinementDecisionIdentifier: proposal.sourceGeometryRefinementDecisionIdentifier
-                )
-                let strategyDecision = try GenerationEngine3PaintabilityEvaluationStrategyDecision(
-                    kind: proposal.kind,
-                    decision: frameworkDecision
-                )
-                strategyDecisions.append(strategyDecision)
+            try GenerationEngine3StudioStageLog.publicationSubstage(
+                "semantic.paintabilityEvaluationStrategy.recordDecisions"
+            ) {
+                for proposal in proposals {
+                    let frameworkDecision = try workingCollection.record(
+                        identifier: proposal.identifier,
+                        category: proposal.category,
+                        confidence: proposal.confidence,
+                        descriptor: proposal.descriptor,
+                        sourceGeometryRefinementDecisionIdentifier: proposal.sourceGeometryRefinementDecisionIdentifier
+                    )
+                    let strategyDecision = try GenerationEngine3PaintabilityEvaluationStrategyDecision(
+                        kind: proposal.kind,
+                        decision: frameworkDecision
+                    )
+                    strategyDecisions.append(strategyDecision)
+                }
             }
         } catch {
             let contractError = (error as? GenerationEngine3ContractError) ?? GenerationEngine3ContractError(
@@ -147,11 +167,20 @@ nonisolated struct GenerationEngine3PaintabilityEvaluationStrategist: Generation
         // Ownership / CAM preservation: Paintability Evaluation Strategy must not mutate
         // model identity, lifecycle, facets, or provenance. Paintability Evaluation
         // Assembly consolidates completed evaluation; facet writes remain later.
-        guard run.canonicalArtwork.identity == identityBefore,
-              run.lifecycleStage == lifecycleBefore,
-              run.canonicalArtwork.facets == facetsBefore,
-              run.provenance == provenanceBefore,
-              refinedGeometry == refinedGeometryBefore
+        let identityUnchanged = GenerationEngine3StudioStageLog.publicationSubstage(
+            "semantic.paintabilityEvaluationStrategy.equality.camIdentity"
+        ) {
+            run.canonicalArtwork.identity == identityBefore
+                && run.lifecycleStage == lifecycleBefore
+                && run.canonicalArtwork.facets == facetsBefore
+                && run.provenance == provenanceBefore
+        }
+        let refinedGeometryUnchanged = GenerationEngine3StudioStageLog.publicationSubstage(
+            "semantic.paintabilityEvaluationStrategy.equality.refinedGeometry"
+        ) {
+            refinedGeometry == refinedGeometryBefore
+        }
+        guard identityUnchanged, refinedGeometryUnchanged
         else {
             let error = GenerationEngine3ContractError(
                 domain: .paintabilityEvaluation,
@@ -194,6 +223,13 @@ nonisolated struct GenerationEngine3PaintabilityEvaluationStrategist: Generation
             ])
         )
         try run.appendDiagnostic(diagnostic)
+
+        #if DEBUG
+        GenerationEngine3StudioStageLog.publicationNote(
+            "semantic.paintabilityEvaluationStrategy.collectionProbe",
+            GenerationEngine3PaintabilityCollectionProbe.snapshot()
+        )
+        #endif
 
         return .strategised(strategy)
     }

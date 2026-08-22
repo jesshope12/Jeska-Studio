@@ -49,16 +49,20 @@ nonisolated struct GenerationEngine3PaintabilityEvaluation: Sendable, Hashable, 
         evaluationState: GenerationEngine3PaintabilityEvaluationState
     ) throws {
         var collection = GenerationEngine3PaintabilityEvaluationDecisionCollection(context: context)
-        for group in groups {
-            for decision in group.decisions {
-                guard decision.context == context else {
-                    throw GenerationEngine3ContractError(
-                        domain: .paintabilityEvaluation,
-                        kind: .ownershipViolation,
-                        detail: "Paintability Evaluation context does not match Paintability Evaluation Decision context in group \(group.kind.rawValue)."
-                    )
+        try GenerationEngine3StudioStageLog.publicationSubstage(
+            "semantic.paintabilityEvaluationAssembly.evaluationInit.groupAppend"
+        ) {
+            for group in groups {
+                for decision in group.decisions {
+                    guard decision.context == context else {
+                        throw GenerationEngine3ContractError(
+                            domain: .paintabilityEvaluation,
+                            kind: .ownershipViolation,
+                            detail: "Paintability Evaluation context does not match Paintability Evaluation Decision context in group \(group.kind.rawValue)."
+                        )
+                    }
+                    try collection.append(decision)
                 }
-                try collection.append(decision)
             }
         }
 
@@ -91,15 +95,23 @@ nonisolated struct GenerationEngine3PaintabilityEvaluation: Sendable, Hashable, 
             )
         }
 
-        let allClassifiable = decisions.ordered.allSatisfy {
-            GenerationEngine3PaintabilityEvaluationGroupKind.classifying($0) != nil
+        let allClassifiable = GenerationEngine3StudioStageLog.publicationSubstage(
+            "semantic.paintabilityEvaluationAssembly.evaluationInit.classify"
+        ) {
+            decisions.ordered.allSatisfy {
+                GenerationEngine3PaintabilityEvaluationGroupKind.classifying($0) != nil
+            }
         }
 
         if allClassifiable, !decisions.isEmpty {
-            let groups = try Self.organise(
-                decisions: decisions.ordered,
-                includedGroups: GenerationEngine3PaintabilityEvaluationGroupKind.paintabilityEvaluationDomainGroups
-            )
+            let groups = try GenerationEngine3StudioStageLog.publicationSubstage(
+                "semantic.paintabilityEvaluationAssembly.evaluationInit.organiseGroups"
+            ) {
+                try Self.organise(
+                    decisions: decisions.ordered,
+                    includedGroups: GenerationEngine3PaintabilityEvaluationGroupKind.paintabilityEvaluationDomainGroups
+                )
+            }
             try self.init(
                 context: context,
                 groups: groups,
@@ -173,6 +185,16 @@ nonisolated struct GenerationEngine3PaintabilityEvaluation: Sendable, Hashable, 
             return decisions.ordered
         }
         return groups.flatMap(\.decisions)
+    }
+
+    /// Returns the decision with the given identifier, if present.
+    ///
+    /// Uses the collection identifier index. Identifiers are unique, so this
+    /// matches `orderedDecisions.first(where: { $0.identifier == identifier })`.
+    func decision(
+        for identifier: GenerationEngine3PaintabilityEvaluationDecisionIdentifier
+    ) -> GenerationEngine3PaintabilityEvaluationDecision? {
+        decisions.decision(for: identifier)
     }
 
     /// Whether this Paintability Evaluation preserves lineage to the given Geometry Refinement pass.

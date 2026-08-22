@@ -37,31 +37,37 @@ extension GenerationEngine3PublicationExportAdmissionPolicy {
         physical: GenerationEngine3PhysicalPublicationRequest,
         requiringNonEmptyPublication: Bool = true
     ) -> GenerationEngine3PublicationExportAdmissionResult {
-        let semantic = admit(
-            assembly: assembly,
-            requiringNonEmptyPublication: requiringNonEmptyPublication
-        )
+        let semantic = GenerationEngine3StudioStageLog.publicationSubstage(
+            "semanticReadinessAdmission"
+        ) {
+            admit(
+                assembly: assembly,
+                requiringNonEmptyPublication: requiringNonEmptyPublication
+            )
+        }
         guard case .admitted = semantic else {
             return semantic
         }
-        return admit(
-            publication: assembly.publication,
-            physical: physical,
-            expecting: GenerationEngine3PublicationExportIdentityExpectation(
-                artworkIdentity: assembly.publication.context.artworkIdentity,
-                runIdentity: assembly.publication.context.runIdentity,
-                sourceIdentity: assembly.publication.context.sourceIdentity,
-                configurationIdentity: assembly.publication.context.configurationIdentity,
-                authoringPassIdentity: assembly.publication.context.authoringPassIdentity,
-                constructionPassIdentity: assembly.publication.context.constructionPassIdentity,
-                refinementPassIdentity: assembly.publication.context.refinementPassIdentity,
-                evaluationPassIdentity: assembly.publication.context.evaluationPassIdentity,
-                validationPassIdentity: assembly.publication.context.validationPassIdentity,
-                planningPassIdentity: assembly.publication.context.planningPassIdentity,
-                publicationPassIdentity: assembly.publication.context.publicationPassIdentity
-            ),
-            requiringNonEmptyPublication: requiringNonEmptyPublication
-        )
+        return GenerationEngine3StudioStageLog.publicationSubstage("physicalAdmission") {
+            admit(
+                publication: assembly.publication,
+                physical: physical,
+                expecting: GenerationEngine3PublicationExportIdentityExpectation(
+                    artworkIdentity: assembly.publication.context.artworkIdentity,
+                    runIdentity: assembly.publication.context.runIdentity,
+                    sourceIdentity: assembly.publication.context.sourceIdentity,
+                    configurationIdentity: assembly.publication.context.configurationIdentity,
+                    authoringPassIdentity: assembly.publication.context.authoringPassIdentity,
+                    constructionPassIdentity: assembly.publication.context.constructionPassIdentity,
+                    refinementPassIdentity: assembly.publication.context.refinementPassIdentity,
+                    evaluationPassIdentity: assembly.publication.context.evaluationPassIdentity,
+                    validationPassIdentity: assembly.publication.context.validationPassIdentity,
+                    planningPassIdentity: assembly.publication.context.planningPassIdentity,
+                    publicationPassIdentity: assembly.publication.context.publicationPassIdentity
+                ),
+                requiringNonEmptyPublication: requiringNonEmptyPublication
+            )
+        }
     }
 
     /// Admits a Publication product with a physical artwork binding.
@@ -71,11 +77,15 @@ extension GenerationEngine3PublicationExportAdmissionPolicy {
         expecting identities: GenerationEngine3PublicationExportIdentityExpectation? = nil,
         requiringNonEmptyPublication: Bool = true
     ) -> GenerationEngine3PublicationExportAdmissionResult {
-        let semantic = admit(
-            publication: publication,
-            expecting: identities,
-            requiringNonEmptyPublication: requiringNonEmptyPublication
-        )
+        let semantic = GenerationEngine3StudioStageLog.publicationSubstage(
+            "semanticReadinessAdmission.publicationProduct"
+        ) {
+            admit(
+                publication: publication,
+                expecting: identities,
+                requiringNonEmptyPublication: requiringNonEmptyPublication
+            )
+        }
         guard case let .admitted(semanticContract) = semantic else {
             return semantic
         }
@@ -87,15 +97,19 @@ extension GenerationEngine3PublicationExportAdmissionPolicy {
             return .rejected(failure)
         }
 
-        let payload = GenerationEngine3PhysicalPublicationPayload(
-            decodedSource: physical.decodedSource!,
-            physicalPalette: physical.physicalPalette!,
-            physicalRegions: physical.physicalRegions!,
-            physicalGeometries: physical.physicalGeometries!,
-            physicalAnnotations: physical.physicalAnnotations!,
-            physicalQuality: physical.physicalQuality!,
-            publicationPassIdentity: physical.publicationPassIdentity!
-        )
+        let payload = GenerationEngine3StudioStageLog.publicationSubstage(
+            "physicalPayloadAssembly"
+        ) {
+            GenerationEngine3PhysicalPublicationPayload(
+                decodedSource: physical.decodedSource!,
+                physicalPalette: physical.physicalPalette!,
+                physicalRegions: physical.physicalRegions!,
+                physicalGeometries: physical.physicalGeometries!,
+                physicalAnnotations: physical.physicalAnnotations!,
+                physicalQuality: physical.physicalQuality!,
+                publicationPassIdentity: physical.publicationPassIdentity!
+            )
+        }
         let contract = GenerationEngine3PublicationExportContract(
             source: semanticContract.source,
             requiredProjectionComponents: semanticContract.requiredProjectionComponents,
@@ -149,14 +163,19 @@ extension GenerationEngine3PublicationExportAdmissionPolicy {
             return unknown
         }
 
-        if let mismatch = identityMismatch(
-            publication: publication,
-            decodedSource: decodedSource,
-            palette: palette,
-            regions: regions,
-            geometries: geometries,
-            annotations: annotations,
-            quality: quality
+        if let mismatch = GenerationEngine3StudioStageLog.publicationSubstage(
+            "identityLineageValidation.identities",
+            {
+                identityMismatch(
+                    publication: publication,
+                    decodedSource: decodedSource,
+                    palette: palette,
+                    regions: regions,
+                    geometries: geometries,
+                    annotations: annotations,
+                    quality: quality
+                )
+            }
         ) {
             return mismatch
         }
@@ -168,49 +187,73 @@ extension GenerationEngine3PublicationExportAdmissionPolicy {
             )
         }
 
-        if let lineage = qualityBindingFailure(
-            decodedSource: decodedSource,
-            palette: palette,
-            regions: regions,
-            geometries: geometries,
-            annotations: annotations,
-            quality: quality
+        if let lineage = GenerationEngine3StudioStageLog.publicationSubstage(
+            "identityLineageValidation",
+            {
+                qualityBindingFailure(
+                    decodedSource: decodedSource,
+                    palette: palette,
+                    regions: regions,
+                    geometries: geometries,
+                    annotations: annotations,
+                    quality: quality
+                )
+            }
         ) {
             return lineage
         }
 
-        if let dimensions = dimensionMismatch(
-            decodedSource: decodedSource,
-            palette: palette,
-            regions: regions,
-            geometries: geometries,
-            annotations: annotations,
-            quality: quality
+        if let dimensions = GenerationEngine3StudioStageLog.publicationSubstage(
+            "dimensionValidation",
+            {
+                dimensionMismatch(
+                    decodedSource: decodedSource,
+                    palette: palette,
+                    regions: regions,
+                    geometries: geometries,
+                    annotations: annotations,
+                    quality: quality
+                )
+            }
         ) {
             return dimensions
         }
 
-        if let cardinality = cardinalityFailure(
-            palette: palette,
-            regions: regions,
-            geometries: geometries,
-            annotations: annotations
+        if let cardinality = GenerationEngine3StudioStageLog.publicationSubstage(
+            "sortingMaterialisation.cardinality",
+            {
+                cardinalityFailure(
+                    palette: palette,
+                    regions: regions,
+                    geometries: geometries,
+                    annotations: annotations
+                )
+            }
         ) {
             return cardinality
         }
 
-        let recomputed = GenerationEngine3PhysicalQualityValidator.validate(
-            decodedSource: decodedSource,
-            physicalPalette: palette,
-            physicalRegions: regions,
-            physicalGeometries: geometries,
-            physicalAnnotations: annotations,
-            runIdentity: quality.runIdentity,
-            configurationIdentity: quality.configurationIdentity,
-            passIdentity: quality.passIdentity,
-            qualityPolicy: quality.policy
-        )
-        if recomputed != quality {
+        let recomputed = GenerationEngine3StudioStageLog.publicationSubstage(
+            "physicalQualityRevalidation"
+        ) {
+            GenerationEngine3PhysicalQualityValidator.validate(
+                decodedSource: decodedSource,
+                physicalPalette: palette,
+                physicalRegions: regions,
+                physicalGeometries: geometries,
+                physicalAnnotations: annotations,
+                runIdentity: quality.runIdentity,
+                configurationIdentity: quality.configurationIdentity,
+                passIdentity: quality.passIdentity,
+                qualityPolicy: quality.policy
+            )
+        }
+        let qualityMatches = GenerationEngine3StudioStageLog.publicationSubstage(
+            "physicalQualityEquality"
+        ) {
+            recomputed == quality
+        }
+        if !qualityMatches {
             return GenerationEngine3ContractError.physicalPublicationFailure(
                 .qualityLineageMismatch,
                 detail: "Physical quality result does not bind to the exact physical authorities being published."

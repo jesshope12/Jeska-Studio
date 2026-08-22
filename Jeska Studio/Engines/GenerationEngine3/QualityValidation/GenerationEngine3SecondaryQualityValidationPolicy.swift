@@ -879,7 +879,7 @@ nonisolated struct GenerationEngine3SecondaryQualityValidationPolicy: Sendable, 
         guard let evaluationID = strategyDecision.sourcePaintabilityEvaluationDecisionIdentifier else {
             return nil
         }
-        return paintabilityEvaluation.orderedDecisions.first { $0.identifier == evaluationID }
+        return paintabilityEvaluation.decision(for: evaluationID)
     }
 
     private func evaluationDecision(
@@ -889,7 +889,7 @@ nonisolated struct GenerationEngine3SecondaryQualityValidationPolicy: Sendable, 
         guard let evaluationID = primaryDecision.sourcePaintabilityEvaluationDecisionIdentifier else {
             return nil
         }
-        return paintabilityEvaluation.orderedDecisions.first { $0.identifier == evaluationID }
+        return paintabilityEvaluation.decision(for: evaluationID)
     }
 
     /// Deterministic Primary Quality Validation lineage anchor for a Strategy Decision.
