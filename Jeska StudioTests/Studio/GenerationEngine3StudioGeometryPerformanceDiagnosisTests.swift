@@ -171,6 +171,91 @@ final class GenerationEngine3StudioGeometryPerformanceDiagnosisTests: XCTestCase
         #endif
     }
 
+    /// Read-only determinism check for real-artwork Physical Region and
+    /// Geometry materialization. Independently materializes the same source
+    /// file under identical run and configuration identities twice — a fresh
+    /// decode and a fresh materialization each time, nothing cached or
+    /// reused between the two — and asserts full structural equality on the
+    /// resulting collections. Reuses the same fixture discovery and skip
+    /// condition as `testRealArtworkGeometryDiagnosisIfPresent`. Does not
+    /// change Engine 3 behaviour, algorithms, thresholds, or validation.
+    func testRealArtworkRegionAndGeometryAreDeterministicIfPresent() throws {
+        let candidates = [
+            ProcessInfo.processInfo.environment["S10G_ARTWORK_PATH"],
+            ProcessInfo.processInfo.environment["S10E_ARTWORK_PATH"],
+            "/tmp/jeska-s10e/real-artwork.png",
+            NSHomeDirectory()
+                + "/Library/Containers/com.jeska.Jeska-Studio/Data/Library/Application Support/Jeska Studio/Artworks/D3ACC018-0D13-4A73-BC03-99D8FC87784D.artwork/assets/original.png",
+            NSHomeDirectory()
+                + "/Library/Application Support/Jeska Studio/Artworks/D3ACC018-0D13-4A73-BC03-99D8FC87784D.artwork/assets/original.png",
+        ]
+        let path = candidates.compactMap { $0 }.first {
+            FileManager.default.fileExists(atPath: $0)
+        } ?? ""
+        try XCTSkipUnless(
+            FileManager.default.fileExists(atPath: path),
+            "Real Studio artwork PNG is not present on this machine."
+        )
+
+        let fileURL = URL(fileURLWithPath: path)
+        let runIdentity = GenerationEngine3RunIdentity("run-s10g-determinism-real")
+        let configurationIdentity = GenerationEngine3ConfigurationIdentity("config-s10g-determinism-real")
+
+        func materializeOnce() throws -> (
+            validatedRegions: GenerationEngine3ValidatedPhysicalRegions,
+            geometries: GenerationEngine3PhysicalGeometries
+        ) {
+            let decoded = try GenerationEngine3PhysicalRasterTestSupport.makeAuthority(
+                fileURL: fileURL,
+                sourceIdentityToken: "s10g-determinism-real"
+            )
+            let palette = try GenerationEngine3PhysicalPaletteMaterializer.materialize(
+                from: decoded,
+                runIdentity: runIdentity,
+                configurationIdentity: configurationIdentity,
+                passIdentity: GenerationEngine3PhysicalPalettePassIdentity("pass-s10g-determinism-real-palette")
+            )
+            let validatedRegions = try GenerationEngine3PhysicalRegionMaterializer.materialize(
+                from: decoded,
+                physicalPalette: palette,
+                runIdentity: runIdentity,
+                configurationIdentity: configurationIdentity,
+                passIdentity: GenerationEngine3PhysicalRegionPassIdentity("pass-s10g-determinism-real-region")
+            )
+            let geometries = try GenerationEngine3PhysicalGeometryMaterializer.materialize(
+                from: validatedRegions,
+                decodedSource: decoded,
+                physicalPalette: palette,
+                runIdentity: runIdentity,
+                configurationIdentity: configurationIdentity,
+                passIdentity: GenerationEngine3PhysicalGeometryPassIdentity("pass-s10g-determinism-real-geometry")
+            )
+            return (validatedRegions, geometries)
+        }
+
+        let first = try materializeOnce()
+        let second = try materializeOnce()
+
+        XCTAssertEqual(first.validatedRegions.regions.regionCount, second.validatedRegions.regions.regionCount)
+        XCTAssertEqual(first.geometries.geometryCount, second.geometries.geometryCount)
+
+        // Full structural equality, not a checksum: both collection types are
+        // already Hashable/Equatable, so this compares every stored field
+        // (identity, label, colour identity, paint number, pixel count,
+        // bounds, centroid, spans, lineage for regions; contours and vertices
+        // for geometries) rather than a hashed subset of them.
+        XCTAssertEqual(
+            first.validatedRegions,
+            second.validatedRegions,
+            "Physical region materialization must be deterministic for identical source, run, and configuration identities."
+        )
+        XCTAssertEqual(
+            first.geometries,
+            second.geometries,
+            "Physical geometry materialization must be deterministic for identical source, run, and configuration identities."
+        )
+    }
+
     // MARK: - Helpers
 
     private struct MeasuredCase {
