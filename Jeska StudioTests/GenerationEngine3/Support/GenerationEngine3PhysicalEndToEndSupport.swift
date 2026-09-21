@@ -169,7 +169,7 @@ enum GenerationEngine3PhysicalEndToEndSupport {
             runIdentity: identities.run,
             configurationIdentity: identities.configuration,
             passIdentity: identities.region
-        )
+        ).regions
     }
 
     static func materializeGeometry(
@@ -238,19 +238,24 @@ enum GenerationEngine3PhysicalEndToEndSupport {
         timings.paletteNanoseconds = DispatchTime.now().uptimeNanoseconds - paletteStart
 
         let regionStart = DispatchTime.now().uptimeNanoseconds
-        let regions = try materializeRegions(
+        let validatedRegions = try GenerationEngine3PhysicalRegionMaterializer.materialize(
             from: decodedSource,
-            palette: palette,
-            identities: identities
+            physicalPalette: palette,
+            runIdentity: identities.run,
+            configurationIdentity: identities.configuration,
+            passIdentity: identities.region
         )
+        let regions = validatedRegions.regions
         timings.regionsNanoseconds = DispatchTime.now().uptimeNanoseconds - regionStart
 
         let geometryStart = DispatchTime.now().uptimeNanoseconds
-        let geometries = try materializeGeometry(
-            from: regions,
+        let geometries = try GenerationEngine3PhysicalGeometryMaterializer.materialize(
+            from: validatedRegions,
             decodedSource: decodedSource,
-            palette: palette,
-            identities: identities
+            physicalPalette: palette,
+            runIdentity: identities.run,
+            configurationIdentity: identities.configuration,
+            passIdentity: identities.geometry
         )
         timings.geometryNanoseconds = DispatchTime.now().uptimeNanoseconds - geometryStart
 

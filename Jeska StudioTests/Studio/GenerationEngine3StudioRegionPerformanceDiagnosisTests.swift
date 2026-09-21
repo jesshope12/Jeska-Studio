@@ -179,18 +179,18 @@ final class GenerationEngine3StudioRegionPerformanceDiagnosisTests: XCTestCase {
         let milliseconds = Int(((CFAbsoluteTimeGetCurrent() - started) * 1000).rounded())
         #if DEBUG
         let snapshot = GenerationEngine3PhysicalRegionProbe.snapshot()
-        fputs("[S1.0E] \(name) regionsMs=\(milliseconds) paletteSize=\(palette.colourCount) regionCount=\(regions.regionCount)\n", stderr)
+        fputs("[S1.0E] \(name) regionsMs=\(milliseconds) paletteSize=\(palette.colourCount) regionCount=\(regions.regions.regionCount)\n", stderr)
         fputs("\(snapshot)\n", stderr)
         fflush(stderr)
         return MeasuredCase(
             paletteSize: palette.colourCount,
-            regionCount: regions.regionCount,
+            regionCount: regions.regions.regionCount,
             paletteLookupSeconds: GenerationEngine3PhysicalRegionProbe.lastPaletteLookupSeconds
         )
         #else
         return MeasuredCase(
             paletteSize: palette.colourCount,
-            regionCount: regions.regionCount,
+            regionCount: regions.regions.regionCount,
             paletteLookupSeconds: CFAbsoluteTimeGetCurrent() - started
         )
         #endif

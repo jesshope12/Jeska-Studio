@@ -59,7 +59,13 @@ nonisolated struct GenerationEngine3PhysicalGeometryRequest: Sendable {
 /// 7. Rotate each ring so the lexicographically smallest vertex `(y, x)` is
 ///    first. Order outers then holes, each by vertex sequence.
 /// 8. Exact crack vertices are kept. No simplification is applied.
-/// 9. Validate and materialise immutable geometry bound to each region.
+/// 9. Bind each geometry to its region and derive bounds from vertices.
+/// 10. Authoritative collection validate() enforces closed rings, winding,
+///     canonical starts, self-intersection, hole association, identity,
+///     and lineage. Construction does not repeat contour validation.
+/// 11. Region membership is not re-validated when the caller supplies a
+///     `GenerationEngine3ValidatedPhysicalRegions` produced by region
+///     materialization. Unvalidated collections still fail closed.
 ///
 /// This is derived geometry. It is not Region Design, not semantic Geometry
 /// Refinement, and not Engine 1 / export / preview contours.
@@ -87,7 +93,37 @@ nonisolated enum GenerationEngine3PhysicalGeometryMaterializer {
     }
 
     static func materialize(
+        from physicalRegions: GenerationEngine3ValidatedPhysicalRegions,
+        decodedSource: GenerationEngine3DecodedSourceAuthority? = nil,
+        physicalPalette: GenerationEngine3PhysicalPalette? = nil,
+        runIdentity: GenerationEngine3RunIdentity,
+        configurationIdentity: GenerationEngine3ConfigurationIdentity,
+        passIdentity: GenerationEngine3PhysicalGeometryPassIdentity,
+        geometryPolicy: GenerationEngine3PhysicalGeometryPolicy = .physicalGeometryV1
+    ) throws -> GenerationEngine3PhysicalGeometries {
+        try materialize(
+            request: GenerationEngine3PhysicalGeometryRequest(
+                physicalRegions: physicalRegions.regions,
+                decodedSource: decodedSource,
+                physicalPalette: physicalPalette,
+                runIdentity: runIdentity,
+                configurationIdentity: configurationIdentity,
+                passIdentity: passIdentity,
+                geometryPolicy: geometryPolicy
+            ),
+            regionMembership: physicalRegions
+        )
+    }
+
+    static func materialize(
         request: GenerationEngine3PhysicalGeometryRequest
+    ) throws -> GenerationEngine3PhysicalGeometries {
+        try materialize(request: request, regionMembership: nil)
+    }
+
+    private static func materialize(
+        request: GenerationEngine3PhysicalGeometryRequest,
+        regionMembership: GenerationEngine3ValidatedPhysicalRegions?
     ) throws -> GenerationEngine3PhysicalGeometries {
         let policy = try requirePolicy(request.geometryPolicy)
         guard let regions = request.physicalRegions else {
@@ -117,25 +153,51 @@ nonisolated enum GenerationEngine3PhysicalGeometryMaterializer {
             )
         }
 
-        try validateBinding(
-            regions: regions,
-            decodedSource: request.decodedSource,
-            physicalPalette: request.physicalPalette,
-            runIdentity: runIdentity,
-            configurationIdentity: configurationIdentity
+        #if DEBUG
+        GenerationEngine3PhysicalGeometryProbe.reset()
+        GenerationEngine3PhysicalGeometryProbe.recordInput(
+            width: regions.lineage.width,
+            height: regions.lineage.height,
+            pixelCount: regions.lineage.pixelCount,
+            regionCount: regions.regionCount,
+            paletteSize: request.physicalPalette?.colourCount ?? 0
         )
+        GenerationEngine3StudioStageLog.geometryNote(
+            GenerationEngine3PhysicalGeometryProbe.inputSnapshot()
+        )
+        #endif
 
-        do {
-            try GenerationEngine3PhysicalRegionMaterializer.validate(
-                regions,
-                palette: request.physicalPalette
-            )
-        } catch {
-            throw GenerationEngine3ContractError.physicalGeometryFailure(
-                .invalidMembership,
-                detail: "Physical geometry materialization requires valid physical region membership."
+        try GenerationEngine3StudioStageLog.geometrySubstage("validateBinding") {
+            try validateBinding(
+                regions: regions,
+                decodedSource: request.decodedSource,
+                physicalPalette: request.physicalPalette,
+                runIdentity: runIdentity,
+                configurationIdentity: configurationIdentity
             )
         }
+
+        try GenerationEngine3StudioStageLog.geometrySubstage("validateRegions") {
+            guard regionMembership == nil else { return }
+            do {
+                try GenerationEngine3PhysicalRegionMaterializer.validate(
+                    regions,
+                    palette: request.physicalPalette
+                )
+            } catch {
+                throw GenerationEngine3ContractError.physicalGeometryFailure(
+                    .invalidMembership,
+                    detail: "Physical geometry materialization requires valid physical region membership."
+                )
+            }
+        }
+        #if DEBUG
+        if regionMembership != nil {
+            GenerationEngine3StudioStageLog.geometryNote(
+                "validateRegions skipped | membership already validated by Physical Region Materialization"
+            )
+        }
+        #endif
 
         let lineage = GenerationEngine3PhysicalGeometryLineage(
             sourceIdentity: regions.lineage.sourceIdentity,
@@ -152,18 +214,39 @@ nonisolated enum GenerationEngine3PhysicalGeometryMaterializer {
             encodedByteCount: regions.lineage.encodedByteCount
         )
 
-        let edgesByLabel = try collectExposedEdges(from: regions)
-        var geometries: [GenerationEngine3PhysicalGeometry] = []
-        geometries.reserveCapacity(regions.regionCount)
+        let edgesByLabel = try GenerationEngine3StudioStageLog.geometrySubstage(
+            "collectExposedEdges"
+        ) {
+            try collectExposedEdges(from: regions)
+        }
+        #if DEBUG
+        GenerationEngine3PhysicalGeometryProbe.recordEdgeBuckets(
+            bucketCount: edgesByLabel.count,
+            totalEdges: edgesByLabel.reduce(0) { $0 + $1.count },
+            maxEdges: edgesByLabel.map(\.count).max() ?? 0,
+            emptyBuckets: edgesByLabel.dropFirst().filter(\.isEmpty).count
+        )
+        GenerationEngine3StudioStageLog.geometryNote(
+            GenerationEngine3PhysicalGeometryProbe.edgeSnapshot()
+        )
+        #endif
 
-        for region in regions.regions {
-            let geometry = try materializeGeometry(
-                for: region,
-                edges: edgesByLabel[Int(region.label)],
-                policy: policy,
-                lineage: lineage
-            )
-            geometries.append(geometry)
+        let geometries = try GenerationEngine3StudioStageLog.geometrySubstage(
+            "materializePerRegion"
+        ) {
+            var geometries: [GenerationEngine3PhysicalGeometry] = []
+            geometries.reserveCapacity(regions.regionCount)
+
+            for region in regions.regions {
+                let geometry = try materializeGeometry(
+                    for: region,
+                    edges: edgesByLabel[Int(region.label)],
+                    policy: policy,
+                    lineage: lineage
+                )
+                geometries.append(geometry)
+            }
+            return geometries
         }
 
         let result = GenerationEngine3PhysicalGeometries(
@@ -174,7 +257,14 @@ nonisolated enum GenerationEngine3PhysicalGeometryMaterializer {
             lineage: lineage,
             geometries: geometries
         )
-        try validate(result, regions: regions)
+        try GenerationEngine3StudioStageLog.geometrySubstage("validateGeometries") {
+            try validate(result, regions: regions)
+        }
+        #if DEBUG
+        GenerationEngine3StudioStageLog.geometryNote(
+            GenerationEngine3PhysicalGeometryProbe.snapshot()
+        )
+        #endif
         return result
     }
 
@@ -421,10 +511,19 @@ nonisolated enum GenerationEngine3PhysicalGeometryMaterializer {
         let width = regions.labelMap.width
         let height = regions.labelMap.height
         let regionCount = regions.regionCount
+        #if DEBUG
+        let allocateStarted = CFAbsoluteTimeGetCurrent()
+        #endif
         var edgesByLabel = Array(
             repeating: [DirectedCrack](),
             count: regionCount + 1
         )
+        #if DEBUG
+        GenerationEngine3PhysicalGeometryProbe.addAllocateEdgeBucketsSeconds(
+            CFAbsoluteTimeGetCurrent() - allocateStarted
+        )
+        let scanStarted = CFAbsoluteTimeGetCurrent()
+        #endif
 
         for y in 0..<height {
             for x in 0..<width {
@@ -458,6 +557,11 @@ nonisolated enum GenerationEngine3PhysicalGeometryMaterializer {
                 }
             }
         }
+        #if DEBUG
+        GenerationEngine3PhysicalGeometryProbe.addScanExposedEdgesSeconds(
+            CFAbsoluteTimeGetCurrent() - scanStarted
+        )
+        #endif
         return edgesByLabel
     }
 
@@ -492,13 +596,23 @@ nonisolated enum GenerationEngine3PhysicalGeometryMaterializer {
             )
         }
 
+        #if DEBUG
+        let traceStarted = CFAbsoluteTimeGetCurrent()
+        #endif
         let contours = try traceContours(edges: edges)
-        let ordered = try orderContours(contours)
-        try validateContours(
-            ordered,
-            width: lineage.width,
-            height: lineage.height
+        #if DEBUG
+        GenerationEngine3PhysicalGeometryProbe.addTraceSeconds(
+            CFAbsoluteTimeGetCurrent() - traceStarted
         )
+        let orderStarted = CFAbsoluteTimeGetCurrent()
+        #endif
+        let ordered = try orderContours(contours)
+        #if DEBUG
+        GenerationEngine3PhysicalGeometryProbe.addOrderSeconds(
+            CFAbsoluteTimeGetCurrent() - orderStarted
+        )
+        let boundsStarted = CFAbsoluteTimeGetCurrent()
+        #endif
 
         let bounds = try geometryBounds(
             contours: ordered,
@@ -506,6 +620,18 @@ nonisolated enum GenerationEngine3PhysicalGeometryMaterializer {
             width: lineage.width,
             height: lineage.height
         )
+        #if DEBUG
+        GenerationEngine3PhysicalGeometryProbe.addBoundsSeconds(
+            CFAbsoluteTimeGetCurrent() - boundsStarted
+        )
+        GenerationEngine3PhysicalGeometryProbe.recordRegionGeometry(
+            pixelCount: region.pixelCount,
+            edgeCount: edges.count,
+            contourCount: ordered.count,
+            vertexCount: ordered.reduce(0) { $0 + $1.vertices.count },
+            holeCount: ordered.filter { $0.kind == .hole }.count
+        )
+        #endif
 
         return GenerationEngine3PhysicalGeometry(
             identity: GenerationEngine3PhysicalGeometryIdentity(
@@ -526,15 +652,32 @@ nonisolated enum GenerationEngine3PhysicalGeometryMaterializer {
     private static func traceContours(
         edges: [DirectedCrack]
     ) throws -> [TracedRing] {
+        #if DEBUG
+        let outgoingStarted = CFAbsoluteTimeGetCurrent()
+        #endif
         var outgoing: [GenerationEngine3PhysicalGeometryVertex: [GenerationEngine3PhysicalGeometryVertex]] = [:]
         outgoing.reserveCapacity(edges.count)
         for edge in edges {
             outgoing[edge.start, default: []].append(edge.end)
         }
+        #if DEBUG
+        GenerationEngine3PhysicalGeometryProbe.addOutgoingSeconds(
+            CFAbsoluteTimeGetCurrent() - outgoingStarted
+        )
+        #endif
 
         var used: Set<DirectedCrack> = []
         used.reserveCapacity(edges.count)
+        #if DEBUG
+        let sortStarted = CFAbsoluteTimeGetCurrent()
+        #endif
         let startOrder = edges.sorted()
+        #if DEBUG
+        GenerationEngine3PhysicalGeometryProbe.addEdgeSortSeconds(
+            CFAbsoluteTimeGetCurrent() - sortStarted
+        )
+        let walkStarted = CFAbsoluteTimeGetCurrent()
+        #endif
         var rings: [TracedRing] = []
 
         for startEdge in startOrder {
@@ -547,6 +690,11 @@ nonisolated enum GenerationEngine3PhysicalGeometryMaterializer {
             )
             rings.append(ring)
         }
+        #if DEBUG
+        GenerationEngine3PhysicalGeometryProbe.addWalkSeconds(
+            CFAbsoluteTimeGetCurrent() - walkStarted
+        )
+        #endif
 
         guard used.count == edges.count else {
             throw GenerationEngine3ContractError.physicalGeometryFailure(
@@ -654,6 +802,14 @@ nonisolated enum GenerationEngine3PhysicalGeometryMaterializer {
     private static func rotateToCanonicalStart(
         _ vertices: [GenerationEngine3PhysicalGeometryVertex]
     ) throws -> [GenerationEngine3PhysicalGeometryVertex] {
+        #if DEBUG
+        let started = CFAbsoluteTimeGetCurrent()
+        defer {
+            GenerationEngine3PhysicalGeometryProbe.addRotateSeconds(
+                CFAbsoluteTimeGetCurrent() - started
+            )
+        }
+        #endif
         guard let minimum = vertices.min() else {
             throw GenerationEngine3ContractError.physicalGeometryFailure(
                 .missingBoundary,
@@ -732,7 +888,15 @@ nonisolated enum GenerationEngine3PhysicalGeometryMaterializer {
                 detail: "Physical geometry has no contours."
             )
         }
+        #if DEBUG
+        let collectionValidateStarted = CFAbsoluteTimeGetCurrent()
+        #endif
         try validateContours(geometry.contours, width: width, height: height)
+        #if DEBUG
+        GenerationEngine3PhysicalGeometryProbe.addCollectionValidateSeconds(
+            CFAbsoluteTimeGetCurrent() - collectionValidateStarted
+        )
+        #endif
         for vertex in geometry.contours.flatMap(\.vertices) {
             guard geometry.bounds.contains(vertex) else {
                 throw GenerationEngine3ContractError.physicalGeometryFailure(
@@ -767,7 +931,15 @@ nonisolated enum GenerationEngine3PhysicalGeometryMaterializer {
                 expectedKind = .hole
             }
 
+            #if DEBUG
+            let closedRingStarted = CFAbsoluteTimeGetCurrent()
+            #endif
             try validateClosedRing(contour.vertices, width: width, height: height)
+            #if DEBUG
+            GenerationEngine3PhysicalGeometryProbe.addClosedRingSeconds(
+                CFAbsoluteTimeGetCurrent() - closedRingStarted
+            )
+            #endif
             let twiceArea = try signedTwiceArea(contour.vertices)
             switch contour.kind {
             case .outer:
@@ -822,9 +994,17 @@ nonisolated enum GenerationEngine3PhysicalGeometryMaterializer {
         }
 
         for point in holeInteriorPoints {
+            #if DEBUG
+            let holeStarted = CFAbsoluteTimeGetCurrent()
+            #endif
             let contained = outerRings.contains { ring in
                 pointInRing(point.0, point.1, vertices: ring)
             }
+            #if DEBUG
+            GenerationEngine3PhysicalGeometryProbe.addHoleAssociationSeconds(
+                CFAbsoluteTimeGetCurrent() - holeStarted
+            )
+            #endif
             guard contained else {
                 throw GenerationEngine3ContractError.physicalGeometryFailure(
                     .contradictoryTopology,
@@ -935,6 +1115,14 @@ nonisolated enum GenerationEngine3PhysicalGeometryMaterializer {
     private static func rejectSelfIntersection(
         _ vertices: [GenerationEngine3PhysicalGeometryVertex]
     ) throws {
+        #if DEBUG
+        let started = CFAbsoluteTimeGetCurrent()
+        defer {
+            GenerationEngine3PhysicalGeometryProbe.addSelfIntersectionSeconds(
+                CFAbsoluteTimeGetCurrent() - started
+            )
+        }
+        #endif
         let count = vertices.count
         for i in 0..<count {
             let a1 = vertices[i]
@@ -957,6 +1145,14 @@ nonisolated enum GenerationEngine3PhysicalGeometryMaterializer {
     private static func rejectCrossContourIntersection(
         _ contours: [GenerationEngine3PhysicalGeometryContour]
     ) throws {
+        #if DEBUG
+        let started = CFAbsoluteTimeGetCurrent()
+        defer {
+            GenerationEngine3PhysicalGeometryProbe.addCrossContourSeconds(
+                CFAbsoluteTimeGetCurrent() - started
+            )
+        }
+        #endif
         for i in 0..<contours.count {
             for j in (i + 1)..<contours.count {
                 let left = contours[i].vertices
@@ -1244,3 +1440,277 @@ nonisolated private enum Cardinal: Int {
         }
     }
 }
+
+#if DEBUG
+/// DEBUG-only Physical Geometry Materialization accounting.
+/// Does not change production geometry behaviour.
+nonisolated enum GenerationEngine3PhysicalGeometryProbe {
+    private static let lock = NSLock()
+    private static var width = 0
+    private static var height = 0
+    private static var pixelCount = 0
+    private static var regionCount = 0
+    private static var paletteSize = 0
+    private static var bucketCount = 0
+    private static var totalEdges = 0
+    private static var maxEdges = 0
+    private static var emptyBuckets = 0
+    private static var singletonPixelRegions = 0
+    private static var totalContours = 0
+    private static var totalVertices = 0
+    private static var totalHoles = 0
+    private static var maxVertices = 0
+    private static var recordedRegions = 0
+    private static var allocateEdgeBucketsSeconds: CFAbsoluteTime = 0
+    private static var scanExposedEdgesSeconds: CFAbsoluteTime = 0
+    private static var traceSeconds: CFAbsoluteTime = 0
+    private static var outgoingSeconds: CFAbsoluteTime = 0
+    private static var edgeSortSeconds: CFAbsoluteTime = 0
+    private static var walkSeconds: CFAbsoluteTime = 0
+    private static var orderSeconds: CFAbsoluteTime = 0
+    private static var constructionValidateSeconds: CFAbsoluteTime = 0
+    private static var collectionValidateSeconds: CFAbsoluteTime = 0
+    private static var boundsSeconds: CFAbsoluteTime = 0
+    private static var selfIntersectionSeconds: CFAbsoluteTime = 0
+    private static var crossContourSeconds: CFAbsoluteTime = 0
+    private static var rotateSeconds: CFAbsoluteTime = 0
+    private static var closedRingSeconds: CFAbsoluteTime = 0
+    private static var holeAssociationSeconds: CFAbsoluteTime = 0
+
+    static func reset() {
+        lock.lock()
+        width = 0
+        height = 0
+        pixelCount = 0
+        regionCount = 0
+        paletteSize = 0
+        bucketCount = 0
+        totalEdges = 0
+        maxEdges = 0
+        emptyBuckets = 0
+        singletonPixelRegions = 0
+        totalContours = 0
+        totalVertices = 0
+        totalHoles = 0
+        maxVertices = 0
+        recordedRegions = 0
+        allocateEdgeBucketsSeconds = 0
+        scanExposedEdgesSeconds = 0
+        traceSeconds = 0
+        outgoingSeconds = 0
+        edgeSortSeconds = 0
+        walkSeconds = 0
+        orderSeconds = 0
+        constructionValidateSeconds = 0
+        collectionValidateSeconds = 0
+        boundsSeconds = 0
+        selfIntersectionSeconds = 0
+        crossContourSeconds = 0
+        rotateSeconds = 0
+        closedRingSeconds = 0
+        holeAssociationSeconds = 0
+        lock.unlock()
+    }
+
+    static func recordInput(
+        width: Int,
+        height: Int,
+        pixelCount: Int,
+        regionCount: Int,
+        paletteSize: Int
+    ) {
+        lock.lock()
+        self.width = width
+        self.height = height
+        self.pixelCount = pixelCount
+        self.regionCount = regionCount
+        self.paletteSize = paletteSize
+        lock.unlock()
+    }
+
+    static func recordEdgeBuckets(
+        bucketCount: Int,
+        totalEdges: Int,
+        maxEdges: Int,
+        emptyBuckets: Int
+    ) {
+        lock.lock()
+        self.bucketCount = bucketCount
+        self.totalEdges = totalEdges
+        self.maxEdges = maxEdges
+        self.emptyBuckets = emptyBuckets
+        lock.unlock()
+    }
+
+    static func recordRegionGeometry(
+        pixelCount: UInt64,
+        edgeCount: Int,
+        contourCount: Int,
+        vertexCount: Int,
+        holeCount: Int
+    ) {
+        recordedRegions += 1
+        if pixelCount == 1 { singletonPixelRegions += 1 }
+        totalContours += contourCount
+        totalVertices += vertexCount
+        totalHoles += holeCount
+        maxVertices = max(maxVertices, vertexCount)
+        _ = edgeCount
+    }
+
+    // Single-threaded materialization. Hot-path adds are unlocked so lock
+    // overhead does not dominate 1M-region diagnosis timings.
+    static func addAllocateEdgeBucketsSeconds(_ seconds: CFAbsoluteTime) {
+        allocateEdgeBucketsSeconds += seconds
+    }
+    static func addScanExposedEdgesSeconds(_ seconds: CFAbsoluteTime) {
+        scanExposedEdgesSeconds += seconds
+    }
+    static func addTraceSeconds(_ seconds: CFAbsoluteTime) {
+        traceSeconds += seconds
+    }
+    static func addOutgoingSeconds(_ seconds: CFAbsoluteTime) {
+        outgoingSeconds += seconds
+    }
+    static func addEdgeSortSeconds(_ seconds: CFAbsoluteTime) {
+        edgeSortSeconds += seconds
+    }
+    static func addWalkSeconds(_ seconds: CFAbsoluteTime) {
+        walkSeconds += seconds
+    }
+    static func addOrderSeconds(_ seconds: CFAbsoluteTime) {
+        orderSeconds += seconds
+    }
+    static func addConstructionValidateSeconds(_ seconds: CFAbsoluteTime) {
+        constructionValidateSeconds += seconds
+    }
+    static func addCollectionValidateSeconds(_ seconds: CFAbsoluteTime) {
+        collectionValidateSeconds += seconds
+    }
+    static func addBoundsSeconds(_ seconds: CFAbsoluteTime) {
+        boundsSeconds += seconds
+    }
+    static func addSelfIntersectionSeconds(_ seconds: CFAbsoluteTime) {
+        selfIntersectionSeconds += seconds
+    }
+    static func addCrossContourSeconds(_ seconds: CFAbsoluteTime) {
+        crossContourSeconds += seconds
+    }
+    static func addRotateSeconds(_ seconds: CFAbsoluteTime) {
+        rotateSeconds += seconds
+    }
+    static func addClosedRingSeconds(_ seconds: CFAbsoluteTime) {
+        closedRingSeconds += seconds
+    }
+    static func addHoleAssociationSeconds(_ seconds: CFAbsoluteTime) {
+        holeAssociationSeconds += seconds
+    }
+
+    static func inputSnapshot() -> String {
+        lock.lock()
+        let text = "input | width=\(width) height=\(height) pixels=\(pixelCount) regions=\(regionCount) paletteSize=\(paletteSize)"
+        lock.unlock()
+        return text
+    }
+
+    static func edgeSnapshot() -> String {
+        lock.lock()
+        let text = [
+            "edges | buckets=\(bucketCount)",
+            "totalEdges=\(totalEdges)",
+            "maxEdges=\(maxEdges)",
+            "emptyBuckets=\(emptyBuckets)",
+            "allocate=\(formatMilliseconds(allocateEdgeBucketsSeconds))",
+            "scan=\(formatMilliseconds(scanExposedEdgesSeconds))",
+        ].joined(separator: " ")
+        lock.unlock()
+        return text
+    }
+
+    static func snapshot() -> String {
+        lock.lock()
+        let text = [
+            inputSnapshotUnlocked(),
+            edgeSnapshotUnlocked(),
+            [
+                "perRegion | recorded=\(recordedRegions)",
+                "singletons=\(singletonPixelRegions)",
+                "contours=\(totalContours)",
+                "vertices=\(totalVertices)",
+                "holes=\(totalHoles)",
+                "maxVertices=\(maxVertices)",
+                "trace=\(formatMilliseconds(traceSeconds))",
+                "outgoing=\(formatMilliseconds(outgoingSeconds))",
+                "edgeSort=\(formatMilliseconds(edgeSortSeconds))",
+                "walk=\(formatMilliseconds(walkSeconds))",
+                "order=\(formatMilliseconds(orderSeconds))",
+                "constructionValidate=\(formatMilliseconds(constructionValidateSeconds))",
+                "bounds=\(formatMilliseconds(boundsSeconds))",
+            ].joined(separator: " "),
+            [
+                "validate | collectionValidate=\(formatMilliseconds(collectionValidateSeconds))",
+                "selfIntersection=\(formatMilliseconds(selfIntersectionSeconds))",
+                "crossContour=\(formatMilliseconds(crossContourSeconds))",
+                "rotate=\(formatMilliseconds(rotateSeconds))",
+                "closedRing=\(formatMilliseconds(closedRingSeconds))",
+                "holeAssociation=\(formatMilliseconds(holeAssociationSeconds))",
+            ].joined(separator: " "),
+        ].joined(separator: " ; ")
+        lock.unlock()
+        return text
+    }
+
+    static var lastWidth: Int { locked { width } }
+    static var lastHeight: Int { locked { height } }
+    static var lastPixelCount: Int { locked { pixelCount } }
+    static var lastRegionCount: Int { locked { regionCount } }
+    static var lastPaletteSize: Int { locked { paletteSize } }
+    static var lastTotalEdges: Int { locked { totalEdges } }
+    static var lastTotalVertices: Int { locked { totalVertices } }
+    static var lastTotalContours: Int { locked { totalContours } }
+    static var lastSingletonPixelRegions: Int { locked { singletonPixelRegions } }
+    static var lastMaxVertices: Int { locked { maxVertices } }
+    static var lastTotalHoles: Int { locked { totalHoles } }
+    static var lastAllocateEdgeBucketsSeconds: CFAbsoluteTime { locked { allocateEdgeBucketsSeconds } }
+    static var lastScanExposedEdgesSeconds: CFAbsoluteTime { locked { scanExposedEdgesSeconds } }
+    static var lastTraceSeconds: CFAbsoluteTime { locked { traceSeconds } }
+    static var lastOutgoingSeconds: CFAbsoluteTime { locked { outgoingSeconds } }
+    static var lastEdgeSortSeconds: CFAbsoluteTime { locked { edgeSortSeconds } }
+    static var lastWalkSeconds: CFAbsoluteTime { locked { walkSeconds } }
+    static var lastOrderSeconds: CFAbsoluteTime { locked { orderSeconds } }
+    static var lastConstructionValidateSeconds: CFAbsoluteTime { locked { constructionValidateSeconds } }
+    static var lastCollectionValidateSeconds: CFAbsoluteTime { locked { collectionValidateSeconds } }
+    static var lastBoundsSeconds: CFAbsoluteTime { locked { boundsSeconds } }
+    static var lastSelfIntersectionSeconds: CFAbsoluteTime { locked { selfIntersectionSeconds } }
+    static var lastCrossContourSeconds: CFAbsoluteTime { locked { crossContourSeconds } }
+    static var lastRotateSeconds: CFAbsoluteTime { locked { rotateSeconds } }
+    static var lastClosedRingSeconds: CFAbsoluteTime { locked { closedRingSeconds } }
+    static var lastHoleAssociationSeconds: CFAbsoluteTime { locked { holeAssociationSeconds } }
+
+    private static func inputSnapshotUnlocked() -> String {
+        "input | width=\(width) height=\(height) pixels=\(pixelCount) regions=\(regionCount) paletteSize=\(paletteSize)"
+    }
+
+    private static func edgeSnapshotUnlocked() -> String {
+        [
+            "edges | buckets=\(bucketCount)",
+            "totalEdges=\(totalEdges)",
+            "maxEdges=\(maxEdges)",
+            "emptyBuckets=\(emptyBuckets)",
+            "allocate=\(formatMilliseconds(allocateEdgeBucketsSeconds))",
+            "scan=\(formatMilliseconds(scanExposedEdgesSeconds))",
+        ].joined(separator: " ")
+    }
+
+    private static func locked<T>(_ body: () -> T) -> T {
+        lock.lock()
+        defer { lock.unlock() }
+        return body()
+    }
+
+    private static func formatMilliseconds(_ seconds: CFAbsoluteTime) -> String {
+        String(format: "%.0fms", seconds * 1000)
+    }
+}
+#endif
+

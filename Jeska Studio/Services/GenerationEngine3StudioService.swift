@@ -127,7 +127,7 @@ nonisolated struct GenerationEngine3StudioService: GenerationEngine3StudioGenera
         GenerationEngine3StudioStageLog.regionNote(
             "input | width=\(decodedSource.raster.width) height=\(decodedSource.raster.height) pixels=\(decodedSource.raster.pixelCount) paletteSize=\(palette.colourCount)"
         )
-        let regions = try GenerationEngine3StudioStageLog.stage("regions") {
+        let validatedRegions = try GenerationEngine3StudioStageLog.stage("regions") {
             try GenerationEngine3PhysicalRegionMaterializer.materialize(
                 from: decodedSource,
                 physicalPalette: palette,
@@ -136,9 +136,10 @@ nonisolated struct GenerationEngine3StudioService: GenerationEngine3StudioGenera
                 passIdentity: identities.regionPass
             )
         }
+        let regions = validatedRegions.regions
         let geometries = try GenerationEngine3StudioStageLog.stage("geometry") {
             try GenerationEngine3PhysicalGeometryMaterializer.materialize(
-                from: regions,
+                from: validatedRegions,
                 decodedSource: decodedSource,
                 physicalPalette: palette,
                 runIdentity: identities.run,
@@ -557,6 +558,33 @@ nonisolated enum GenerationEngine3StudioStageLog {
     static func regionNote(_ detail: String) {
         #if DEBUG
         emit("NOTE regions.\(detail)")
+        #endif
+    }
+
+    /// DEBUG-only Physical Geometry Materialization substage timing.
+    /// Does not change Engine 3 behaviour.
+    static func geometrySubstage<T>(_ name: String, _ work: () throws -> T) rethrows -> T {
+        #if DEBUG
+        let started = CFAbsoluteTimeGetCurrent()
+        emit("BEGIN geometry.\(name)")
+        do {
+            let value = try work()
+            emit("END geometry.\(name) | \(formatMilliseconds(since: started))")
+            return value
+        } catch {
+            emit("FAIL geometry.\(name) | \(formatMilliseconds(since: started)) | \(error)")
+            throw error
+        }
+        #else
+        return try work()
+        #endif
+    }
+
+    /// DEBUG-only Physical Geometry cardinality / probe note.
+    /// Does not change Engine 3 behaviour.
+    static func geometryNote(_ detail: String) {
+        #if DEBUG
+        emit("NOTE geometry.\(detail)")
         #endif
     }
 

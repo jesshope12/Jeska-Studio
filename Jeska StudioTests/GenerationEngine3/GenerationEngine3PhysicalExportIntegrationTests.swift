@@ -634,15 +634,16 @@ final class GenerationEngine3PhysicalExportIntegrationTests: XCTestCase {
             configurationIdentity: configurationIdentity,
             passIdentity: GenerationEngine3PhysicalPalettePassIdentity("pass-physical-palette-for-export")
         )
-        let regions = try GenerationEngine3PhysicalRegionMaterializer.materialize(
+        let validatedRegions = try GenerationEngine3PhysicalRegionMaterializer.materialize(
             from: authority,
             physicalPalette: palette,
             runIdentity: runIdentity,
             configurationIdentity: configurationIdentity,
             passIdentity: GenerationEngine3PhysicalRegionPassIdentity("pass-physical-region-for-export")
         )
+        let regions = validatedRegions.regions
         let geometries = try GenerationEngine3PhysicalGeometryMaterializer.materialize(
-            from: regions,
+            from: validatedRegions,
             decodedSource: authority,
             physicalPalette: palette,
             runIdentity: runIdentity,

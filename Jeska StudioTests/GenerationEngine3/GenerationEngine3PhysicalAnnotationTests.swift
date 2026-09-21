@@ -757,7 +757,7 @@ final class GenerationEngine3PhysicalAnnotationTests: XCTestCase {
                 "pass-physical-region-for-annotation"
             )
         )
-        return (regions, authority, palette)
+        return (regions.regions, authority, palette)
     }
 
     private func makeAuthority(

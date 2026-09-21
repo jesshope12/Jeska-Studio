@@ -640,7 +640,7 @@ final class GenerationEngine3PhysicalRegionTests: XCTestCase {
             configurationIdentity: configurationIdentity,
             passIdentity: passIdentity
         )
-        return (regions, palette)
+        return (regions.regions, palette)
     }
 
     private func makePalette(

@@ -66,7 +66,7 @@ nonisolated enum GenerationEngine3PhysicalRegionMaterializer {
         configurationIdentity: GenerationEngine3ConfigurationIdentity,
         passIdentity: GenerationEngine3PhysicalRegionPassIdentity,
         regionPolicy: GenerationEngine3PhysicalRegionPolicy = .physicalRegionsV1
-    ) throws -> GenerationEngine3PhysicalRegions {
+    ) throws -> GenerationEngine3ValidatedPhysicalRegions {
         try materialize(
             request: GenerationEngine3PhysicalRegionRequest(
                 decodedSource: decodedSource,
@@ -81,7 +81,7 @@ nonisolated enum GenerationEngine3PhysicalRegionMaterializer {
 
     static func materialize(
         request: GenerationEngine3PhysicalRegionRequest
-    ) throws -> GenerationEngine3PhysicalRegions {
+    ) throws -> GenerationEngine3ValidatedPhysicalRegions {
         let policy = try requirePolicy(request.regionPolicy)
         guard let decodedSource = request.decodedSource else {
             throw GenerationEngine3ContractError.physicalRegionFailure(
@@ -212,7 +212,7 @@ nonisolated enum GenerationEngine3PhysicalRegionMaterializer {
             GenerationEngine3PhysicalRegionProbe.validationSnapshot()
         )
         #endif
-        return result
+        return GenerationEngine3ValidatedPhysicalRegions(afterValidation: result)
     }
 
     /// Invariant check for a physical region collection.
@@ -1216,4 +1216,28 @@ nonisolated enum GenerationEngine3PhysicalRegionProbe {
     }
 }
 #endif
+
+/// Physical region collection that has already passed membership validation.
+///
+/// Produced only by a successful `PhysicalRegionMaterializer.materialize`
+/// pass, or by the throwing initializer that runs `validate`. Geometry
+/// materialization accepts this type without repeating membership
+/// validation. Unvalidated `PhysicalRegions` still fail closed through the
+/// public geometry API.
+nonisolated struct GenerationEngine3ValidatedPhysicalRegions: Sendable, Hashable {
+    let regions: GenerationEngine3PhysicalRegions
+
+    /// Fail-closed wrap of an externally supplied collection.
+    init(
+        _ regions: GenerationEngine3PhysicalRegions,
+        palette: GenerationEngine3PhysicalPalette? = nil
+    ) throws {
+        try GenerationEngine3PhysicalRegionMaterializer.validate(regions, palette: palette)
+        self.regions = regions
+    }
+
+    fileprivate init(afterValidation regions: GenerationEngine3PhysicalRegions) {
+        self.regions = regions
+    }
+}
 

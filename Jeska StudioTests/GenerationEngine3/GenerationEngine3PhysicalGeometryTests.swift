@@ -691,7 +691,7 @@ final class GenerationEngine3PhysicalGeometryTests: XCTestCase {
             configurationIdentity: configurationIdentity,
             passIdentity: GenerationEngine3PhysicalRegionPassIdentity("pass-physical-region-for-geometry")
         )
-        return (regions, authority, palette)
+        return (regions.regions, authority, palette)
     }
 
     private func makePalette(

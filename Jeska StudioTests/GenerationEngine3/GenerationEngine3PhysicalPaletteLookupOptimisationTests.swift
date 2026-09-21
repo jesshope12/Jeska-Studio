@@ -143,7 +143,7 @@ final class GenerationEngine3PhysicalPaletteLookupOptimisationTests: XCTestCase 
             configurationIdentity: GenerationEngine3ConfigurationIdentity("config-s10f-\(token)"),
             passIdentity: GenerationEngine3PhysicalRegionPassIdentity("pass-s10f-region-\(token)")
         )
-        return Materialized(palette: palette, regions: regions)
+        return Materialized(palette: palette, regions: regions.regions)
     }
 
     private func measureCase(
