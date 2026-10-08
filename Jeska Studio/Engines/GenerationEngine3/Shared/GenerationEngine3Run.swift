@@ -117,6 +117,25 @@ nonisolated struct GenerationEngine3Run: GenerationEngine3Context, Sendable, Has
         try canonicalArtwork.transitionFacetPresence(slot, to: presence, by: domain)
     }
 
+    /// Writes Palette Design strategy decisions onto the owned model.
+    ///
+    /// Artwork Planning only. Requires each decision’s configuration identity
+    /// to match this run. Does not populate physical palette, regions, or geometry.
+    mutating func writePaletteDesignStrategy(
+        _ decisions: [GenerationEngine3PlanningDecision]
+    ) throws {
+        for decision in decisions {
+            guard decision.context.configurationIdentity == configuration.identity else {
+                throw GenerationEngine3ContractError(
+                    domain: .artworkPlanning,
+                    kind: .ownershipViolation,
+                    detail: "Palette Design strategy configuration identity does not match Generation Run configuration."
+                )
+            }
+        }
+        try canonicalArtwork.writePaletteDesignStrategy(decisions, by: .artworkPlanning)
+    }
+
     /// Records a subsystem progress contribution.
     mutating func recordProgress(_ progress: GenerationEngine3ProgressSnapshot) {
         progressReports.append(progress)

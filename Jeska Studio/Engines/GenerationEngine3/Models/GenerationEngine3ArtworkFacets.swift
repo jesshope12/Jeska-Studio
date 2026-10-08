@@ -75,14 +75,112 @@ nonisolated struct GenerationEngine3ArtworkPlanFacet: Sendable, Hashable, Codabl
 ///
 /// Strategy authored by Artwork Planning; realisation by Region Construction.
 /// Primary ownership marker remains Artwork Planning for this state container.
+///
+/// The strategy stage is `presence == .provisional` together with Planning
+/// Decisions of category `.palette`. Those decisions are colour-economy,
+/// harmony, and numbering posture. They are not a physical palette, not
+/// paint colours, and not realised region–colour assignments.
 nonisolated struct GenerationEngine3PaletteDesignFacet: Sendable, Hashable, Codable {
     static let slot: GenerationEngine3FacetSlot = .paletteDesign
     static let owningDomain: GenerationEngine3Domain = .artworkPlanning
 
     var presence: GenerationEngine3FacetPresence
 
-    init(presence: GenerationEngine3FacetPresence = .absent) {
+    /// Plan-level Palette Strategy decisions.
+    ///
+    /// Empty until Artwork Planning records the strategy stage. Every stored
+    /// decision is category `.palette`. Region Construction realisation is a
+    /// later write and is not stored here.
+    private(set) var strategyDecisions: [GenerationEngine3PlanningDecision]
+
+    init(
+        presence: GenerationEngine3FacetPresence = .absent,
+        strategyDecisions: [GenerationEngine3PlanningDecision] = []
+    ) {
         self.presence = presence
+        self.strategyDecisions = strategyDecisions
+    }
+
+    /// Whether Artwork Planning has written Palette Strategy and realisation
+    /// has not replaced it.
+    var isStrategyStage: Bool {
+        presence == .provisional
+            && !strategyDecisions.isEmpty
+            && strategyDecisions.allSatisfy { $0.category == .palette }
+    }
+
+    /// Strategy-stage facet for already-validated `.palette` Planning Decisions.
+    ///
+    /// Fail-closed when the decisions are empty, mixed-category, missing
+    /// Artistic Intent lineage, or do not share one planning context.
+    static func strategyStage(
+        decisions: [GenerationEngine3PlanningDecision]
+    ) throws -> GenerationEngine3PaletteDesignFacet {
+        guard !decisions.isEmpty else {
+            throw GenerationEngine3ContractError(
+                domain: .artworkPlanning,
+                kind: .contractUnmet,
+                detail: "Palette Design strategy stage requires at least one palette strategy decision."
+            )
+        }
+
+        let context = decisions[0].context
+        var seen: Set<GenerationEngine3PlanningDecisionIdentifier> = []
+        for decision in decisions {
+            guard decision.category == .palette else {
+                throw GenerationEngine3ContractError(
+                    domain: .artworkPlanning,
+                    kind: .contractUnmet,
+                    detail: "Palette Design strategy stage requires Planning Decision category palette; found \(decision.category.rawValue)."
+                )
+            }
+            guard decision.sourceFindingIdentifier != nil else {
+                throw GenerationEngine3ContractError(
+                    domain: .artworkPlanning,
+                    kind: .contractUnmet,
+                    detail: "Palette Design strategy stage requires Artistic Intent lineage via sourceFindingIdentifier."
+                )
+            }
+            guard decision.context == context else {
+                throw GenerationEngine3ContractError(
+                    domain: .artworkPlanning,
+                    kind: .ownershipViolation,
+                    detail: "Palette Design strategy decisions must share one Planning Decision context."
+                )
+            }
+            guard seen.insert(decision.identifier).inserted else {
+                throw GenerationEngine3ContractError(
+                    domain: .artworkPlanning,
+                    kind: .contractUnmet,
+                    detail: "Palette Design strategy stage requires unique Planning Decision identifiers."
+                )
+            }
+        }
+
+        return GenerationEngine3PaletteDesignFacet(
+            presence: .provisional,
+            strategyDecisions: decisions
+        )
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case presence
+        case strategyDecisions
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        presence = try container.decode(GenerationEngine3FacetPresence.self, forKey: .presence)
+        strategyDecisions = try container.decodeIfPresent(
+            [GenerationEngine3PlanningDecision].self,
+            forKey: .strategyDecisions
+        ) ?? []
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(presence, forKey: .presence)
+        try container.encode(strategyDecisions, forKey: .strategyDecisions)
     }
 }
 

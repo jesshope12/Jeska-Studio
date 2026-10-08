@@ -148,7 +148,9 @@ nonisolated struct GenerationEngine3RasterMeasurementHarness: Sendable {
     }
 }
 
-private final class PhysicalFootprintSampler: @unchecked Sendable {
+/// Process `phys_footprint` sampler used by the E3.64 measurement harness.
+/// Peak delta is process footprint, not object storage or package size.
+nonisolated final class PhysicalFootprintSampler: @unchecked Sendable {
     private let lock = NSLock()
     private let group = DispatchGroup()
     private var shouldStop = false

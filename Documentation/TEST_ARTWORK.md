@@ -82,6 +82,7 @@ Recommended local path (not committed):
 - [`PROJECT_RULES.md`](PROJECT_RULES.md) — Development rules
 - [`Benchmark Artwork/README.md`](../Jeska%20Studio/Benchmark%20Artwork/README.md) — Committed benchmark suite (placeholders + manifest)
 - [`ENGINE3_PHYSICAL_PRODUCTION_VALIDATION.md`](ENGINE3_PHYSICAL_PRODUCTION_VALIDATION.md) — E3.73 production-artwork validation status
+- [`S1_1_REAL_ARTWORK_DIAGNOSTIC_CORPUS.md`](S1_1_REAL_ARTWORK_DIAGNOSTIC_CORPUS.md) — separate nine-image diagnostic corpus; does not replace the registry above
 
 ---
 

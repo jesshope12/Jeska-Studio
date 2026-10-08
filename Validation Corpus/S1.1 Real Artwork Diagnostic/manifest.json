@@ -1,0 +1,120 @@
+{
+  "corpus": "s1.1-real-artwork-diagnostic",
+  "milestone": "S1.1",
+  "kind": "real-artwork-diagnostic-validation",
+  "version": "1",
+  "note": "Diagnostic validation corpus of nine supplied real images. Distinct from the seven-artwork registry in Documentation/TEST_ARTWORK.md. Does not replace that registry and does not change Generation Engine 3.",
+  "entries": [
+    {
+      "ordinal": "01",
+      "identifier": "s1.1.01.classic-car",
+      "displayName": "Classic Car",
+      "filename": "01-classic-car.jpg",
+      "purpose": "simple + complex mixed regions",
+      "intendedCharacteristic": "simple and complex mixed regions",
+      "sha256": "462fc23171a5e07bee470658844084264ae631f794f799eae336e49ab8411b20",
+      "container": "jpeg",
+      "sourcePixelWidth": 1024,
+      "sourcePixelHeight": 853
+    },
+    {
+      "ordinal": "02",
+      "identifier": "s1.1.02.fur-organic-boundaries",
+      "displayName": "Golden Retriever",
+      "milestoneBriefName": "Golden Retriever",
+      "observedSubject": "red fox",
+      "subjectNote": "The S1.1 brief named this slot Golden Retriever. The supplied image is a red fox. The file is unchanged. The intended characteristic remains fur and organic boundaries.",
+      "filename": "02-fur-organic-boundaries.jpg",
+      "purpose": "fur and organic boundaries",
+      "intendedCharacteristic": "fur and organic boundaries",
+      "sha256": "43ae29c1a183dd65130d06d97bad81cd852654642b66b66d931c881bb3b1a580",
+      "container": "jpeg",
+      "sourcePixelWidth": 1024,
+      "sourcePixelHeight": 682
+    },
+    {
+      "ordinal": "03",
+      "identifier": "s1.1.03.portrait",
+      "displayName": "Portrait",
+      "filename": "03-portrait.jpg",
+      "purpose": "gradients, skin tones, facial features and subtle colour transitions",
+      "intendedCharacteristic": "gradients, skin tones, facial features and subtle colour transitions",
+      "sha256": "3febcff37e1643bc8c2696c4de5eecd9b094ac4e4dd9765a5a055679a81826c4",
+      "container": "jpeg",
+      "sourcePixelWidth": 1024,
+      "sourcePixelHeight": 853
+    },
+    {
+      "ordinal": "04",
+      "identifier": "s1.1.04.flower-bouquet",
+      "displayName": "Flower Bouquet",
+      "filename": "04-flower-bouquet.jpg",
+      "purpose": "dense touching organic regions, similar colours and small regions",
+      "intendedCharacteristic": "dense touching organic regions, similar colours and small regions",
+      "sha256": "c261b1a4aff5269871dd49963e6dc741dc2baf70f6572fc728f7283949809e4c",
+      "container": "jpeg",
+      "sourcePixelWidth": 1024,
+      "sourcePixelHeight": 853
+    },
+    {
+      "ordinal": "05",
+      "identifier": "s1.1.05.alpine-lake",
+      "displayName": "Alpine Lake",
+      "filename": "05-alpine-lake.jpg",
+      "purpose": "large continuous regions, gradients, reflections and multi-scale detail",
+      "intendedCharacteristic": "large continuous regions, gradients, reflections and multi-scale detail",
+      "sha256": "d46697d0d413d1f07c8b9c0d8f045128868618a9396107fb46b217df14cea393",
+      "container": "jpeg",
+      "sourcePixelWidth": 1024,
+      "sourcePixelHeight": 682
+    },
+    {
+      "ordinal": "06",
+      "identifier": "s1.1.06.mediterranean-architecture",
+      "displayName": "Mediterranean Architecture",
+      "filename": "06-mediterranean-architecture.jpg",
+      "purpose": "hard edges, repeated structures, windows, doors, arches and geometry",
+      "intendedCharacteristic": "hard edges, repeated structures, windows, doors, arches and geometry",
+      "sha256": "a14aeeb9285f733ba18276da752605e17b21c6ee38994be109b840e638ede3de",
+      "container": "jpeg",
+      "sourcePixelWidth": 1024,
+      "sourcePixelHeight": 853
+    },
+    {
+      "ordinal": "07",
+      "identifier": "s1.1.07.misty-village",
+      "displayName": "Misty Village",
+      "filename": "07-misty-village.jpg",
+      "purpose": "low contrast, atmospheric separation and subtle tonal differences",
+      "intendedCharacteristic": "low contrast, atmospheric separation and subtle tonal differences",
+      "sha256": "7bed7b4c9f04b9c0df167fbabcf631447e138b268b29154c4be5def1a5f3a039",
+      "container": "jpeg",
+      "sourcePixelWidth": 1024,
+      "sourcePixelHeight": 853
+    },
+    {
+      "ordinal": "08",
+      "identifier": "s1.1.08.blue-tit",
+      "displayName": "Blue Tit",
+      "filename": "08-blue-tit.jpg",
+      "purpose": "fine detail, tiny regions, feathers, branches and small enclosed features",
+      "intendedCharacteristic": "fine detail, tiny regions, feathers, branches and small enclosed features",
+      "sha256": "f891e2236f7a7517815f6787f2afd39e6133bc698e7dd834efd5db7d18286d70",
+      "container": "jpeg",
+      "sourcePixelWidth": 1024,
+      "sourcePixelHeight": 853
+    },
+    {
+      "ordinal": "09",
+      "identifier": "s1.1.09.coastal-village-with-cat",
+      "displayName": "Coastal Village with Cat",
+      "filename": "09-coastal-village-with-cat.jpg",
+      "purpose": "mixed-complexity scene combining architecture, vegetation, animal, foreground and background",
+      "intendedCharacteristic": "mixed-complexity scene combining architecture, vegetation, animal, foreground and background",
+      "sha256": "21da58a89879019eb5a199f95cf0101e8c3bda7baefaf293c17aad7108ceb8e7",
+      "container": "jpeg",
+      "sourcePixelWidth": 1024,
+      "sourcePixelHeight": 853
+    }
+  ]
+}

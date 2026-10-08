@@ -53,18 +53,40 @@ nonisolated struct GenerationEngine3StudioService: GenerationEngine3StudioGenera
         artworkIdentifier: String,
         artworkTitle: String
     ) throws -> GenerationEngine3StudioGenerationResult {
+        try generate(
+            sourceURL: sourceURL,
+            artworkIdentifier: artworkIdentifier,
+            artworkTitle: artworkTitle,
+            observation: nil
+        )
+    }
+
+    /// Same production path as `generate`. `observation` records stage facts
+    /// and does not change admission, materialisation, validation, or export.
+    func generate(
+        sourceURL: URL,
+        artworkIdentifier: String,
+        artworkTitle: String,
+        observation: GenerationEngine3StudioPipelineObservation?
+    ) throws -> GenerationEngine3StudioGenerationResult {
         GenerationEngine3StudioStageLog.start()
 
-        let admitted = try GenerationEngine3StudioStageLog.stage("source admission") {
+        let admitted = try runStage("source admission", observation: observation) {
             let sourceReference = try GenerationEngine3SourceReference(localFileURL: sourceURL)
             let descriptor = GenerationEngine3SourceDescriptor(sourceReference: sourceReference)
             let identities = StudioIdentities.make(
                 artworkIdentifier: artworkIdentifier,
                 sourceIdentity: descriptor.derivedSourceIdentity
             )
-            let developmentSafetyGuard = try StudioDevelopmentSafetyGuard.make(
+            let sourceGuard = try StudioDevelopmentSafetyGuard.make(
                 from: sourceReference
             )
+            observation?.recordSource(
+                width: sourceGuard.sourcePixelWidth,
+                height: sourceGuard.sourcePixelHeight,
+                encodedByteCount: sourceGuard.encodedByteCount
+            )
+            let developmentSafetyGuard = sourceGuard.envelope
 
             var physicalRun = identities.makeSourcedRun()
             var diagnostics = GenerationEngine3DiagnosticCollector(
@@ -103,7 +125,7 @@ nonisolated struct GenerationEngine3StudioService: GenerationEngine3StudioGenera
         let developmentSafetyGuard = admitted.3
         let admittedRecord = admitted.4
 
-        let decoded = try GenerationEngine3StudioStageLog.stage("raster") {
+        let decoded = try runStage("raster", observation: observation) {
             let provider = try GenerationEngine3RasterSourceProvider(admittedRecord: admittedRecord)
             let decodedSource = try GenerationEngine3DecodedSourceFactory.makeAuthority(
                 admittedRecord: admittedRecord,
@@ -111,34 +133,39 @@ nonisolated struct GenerationEngine3StudioService: GenerationEngine3StudioGenera
                 sourceReference: sourceReference,
                 resourceEnvelope: developmentSafetyGuard
             )
+            observation?.recordRaster(decodedSource)
             return (provider, decodedSource)
         }
         let provider = decoded.0
         let decodedSource = decoded.1
 
-        let palette = try GenerationEngine3StudioStageLog.stage("palette") {
-            try GenerationEngine3PhysicalPaletteMaterializer.materialize(
+        let palette = try runStage("palette", observation: observation) {
+            let palette = try GenerationEngine3PhysicalPaletteMaterializer.materialize(
                 from: decodedSource,
                 runIdentity: identities.run,
                 configurationIdentity: identities.configuration,
                 passIdentity: identities.palettePass
             )
+            observation?.recordPalette(palette)
+            return palette
         }
         GenerationEngine3StudioStageLog.regionNote(
             "input | width=\(decodedSource.raster.width) height=\(decodedSource.raster.height) pixels=\(decodedSource.raster.pixelCount) paletteSize=\(palette.colourCount)"
         )
-        let validatedRegions = try GenerationEngine3StudioStageLog.stage("regions") {
-            try GenerationEngine3PhysicalRegionMaterializer.materialize(
+        let validatedRegions = try runStage("regions", observation: observation) {
+            let validatedRegions = try GenerationEngine3PhysicalRegionMaterializer.materialize(
                 from: decodedSource,
                 physicalPalette: palette,
                 runIdentity: identities.run,
                 configurationIdentity: identities.configuration,
                 passIdentity: identities.regionPass
             )
+            observation?.recordRegions(validatedRegions.regions)
+            return validatedRegions
         }
         let regions = validatedRegions.regions
-        let geometries = try GenerationEngine3StudioStageLog.stage("geometry") {
-            try GenerationEngine3PhysicalGeometryMaterializer.materialize(
+        let geometries = try runStage("geometry", observation: observation) {
+            let geometries = try GenerationEngine3PhysicalGeometryMaterializer.materialize(
                 from: validatedRegions,
                 decodedSource: decodedSource,
                 physicalPalette: palette,
@@ -146,9 +173,11 @@ nonisolated struct GenerationEngine3StudioService: GenerationEngine3StudioGenera
                 configurationIdentity: identities.configuration,
                 passIdentity: identities.geometryPass
             )
+            observation?.recordGeometry(geometries, regionCount: regions.regionCount)
+            return geometries
         }
-        let annotations = try GenerationEngine3StudioStageLog.stage("annotations") {
-            try GenerationEngine3PhysicalAnnotationMaterializer.materialize(
+        let annotations = try runStage("annotations", observation: observation) {
+            let annotations = try GenerationEngine3PhysicalAnnotationMaterializer.materialize(
                 from: regions,
                 physicalGeometries: geometries,
                 decodedSource: decodedSource,
@@ -157,8 +186,10 @@ nonisolated struct GenerationEngine3StudioService: GenerationEngine3StudioGenera
                 configurationIdentity: identities.configuration,
                 passIdentity: identities.annotationPass
             )
+            observation?.recordAnnotations(annotations, regionCount: regions.regionCount)
+            return annotations
         }
-        let quality = try GenerationEngine3StudioStageLog.stage("quality") {
+        let quality = try runStage("quality", observation: observation) {
             let quality = GenerationEngine3PhysicalQualityValidator.validate(
                 decodedSource: decodedSource,
                 physicalPalette: palette,
@@ -169,6 +200,7 @@ nonisolated struct GenerationEngine3StudioService: GenerationEngine3StudioGenera
                 configurationIdentity: identities.configuration,
                 passIdentity: identities.qualityPass
             )
+            observation?.recordQuality(quality)
             guard quality.outcome == .valid else {
                 throw GenerationEngine3ContractError.physicalQualityFailure(
                     .invalidPhysicalArtwork,
@@ -178,7 +210,7 @@ nonisolated struct GenerationEngine3StudioService: GenerationEngine3StudioGenera
             return quality
         }
 
-        let composition = try GenerationEngine3StudioStageLog.stage("publication") {
+        let composition = try runStage("publication", observation: observation) {
             let physicalPublication = GenerationEngine3PhysicalPublicationRequest(
                 decodedSource: decodedSource,
                 physicalPalette: palette,
@@ -191,16 +223,18 @@ nonisolated struct GenerationEngine3StudioService: GenerationEngine3StudioGenera
 
             // Composer performs its own Import admission and requires a sourced run
             // VALUE. Identities are shared; this is not a second unrelated run.
-            return try GenerationEngine3RuntimeComposer.compose(
+            let composition = try GenerationEngine3RuntimeComposer.compose(
                 descriptor: descriptor,
                 provider: provider,
                 run: identities.makeSourcedRun(),
                 passIdentities: identities.passIdentities,
                 physicalPublication: physicalPublication
             )
+            observation?.recordPublication(composition.publicationExportContract)
+            return composition
         }
 
-        let assembled = try GenerationEngine3StudioStageLog.stage("export") {
+        let assembled = try runStage("export", observation: observation) {
             let preview = try GenerationEngine3StudioPreviewRenderer.render(
                 palette: palette,
                 regions: regions,
@@ -216,6 +250,7 @@ nonisolated struct GenerationEngine3StudioService: GenerationEngine3StudioGenera
                 presentation: presentation
             )
             let runtimeAssets = try GenerationEngine3ArtworkRuntimeMapper.map(assembled.contents)
+            observation?.recordExportAssembly(assembled.contents)
             return (preview, assembled, runtimeAssets)
         }
         let preview = assembled.0
@@ -230,6 +265,23 @@ nonisolated struct GenerationEngine3StudioService: GenerationEngine3StudioGenera
             physicalRegionCount: regions.regionCount,
             publicationExportContract: composition.publicationExportContract
         )
+    }
+
+    private func runStage<T>(
+        _ name: String,
+        observation: GenerationEngine3StudioPipelineObservation?,
+        _ body: () throws -> T
+    ) throws -> T {
+        let started = DispatchTime.now().uptimeNanoseconds
+        do {
+            let value = try GenerationEngine3StudioStageLog.stage(name, body)
+            observation?.addNanoseconds(name, DispatchTime.now().uptimeNanoseconds &- started)
+            return value
+        } catch {
+            observation?.addNanoseconds(name, DispatchTime.now().uptimeNanoseconds &- started)
+            observation?.recordFailure(stage: name, error: error)
+            throw error
+        }
     }
 }
 
@@ -334,10 +386,17 @@ private struct StudioIdentities: Sendable {
 /// not a product limit, not production validation, and not a copy of the
 /// Engine 3 test-only `developmentEnvelope()`. Bounds are derived from the
 /// actual imported source using the same URL/ImageIO keys Engine 3 uses.
-private enum StudioDevelopmentSafetyGuard {
+private nonisolated struct StudioDevelopmentSourceGuard {
+    let envelope: GenerationEngine3RasterResourceEnvelope
+    let sourcePixelWidth: Int
+    let sourcePixelHeight: Int
+    let encodedByteCount: Int
+}
+
+private nonisolated enum StudioDevelopmentSafetyGuard {
     static func make(
         from sourceReference: GenerationEngine3SourceReference
-    ) throws -> GenerationEngine3RasterResourceEnvelope {
+    ) throws -> StudioDevelopmentSourceGuard {
         let encodedByteCount = try encodedByteCount(at: sourceReference.url)
         let dimensions = try imageIODimensions(at: sourceReference.url)
         let pixelCount = try checkedProduct(
@@ -381,13 +440,19 @@ private enum StudioDevelopmentSafetyGuard {
             detail: "Working-byte estimate overflowed while constructing the development safety guard."
         )
 
-        return try GenerationEngine3RasterResourceEnvelope(
+        let envelope = try GenerationEngine3RasterResourceEnvelope(
             maximumEncodedBytes: encodedByteCount,
             maximumWidth: dimensions.width,
             maximumHeight: dimensions.height,
             maximumPixelCount: pixelCount,
             maximumCanonicalRasterBytes: canonicalRasterBytes,
             maximumWorkingBytes: maximumWorkingBytes
+        )
+        return StudioDevelopmentSourceGuard(
+            envelope: envelope,
+            sourcePixelWidth: dimensions.width,
+            sourcePixelHeight: dimensions.height,
+            encodedByteCount: encodedByteCount
         )
     }
 

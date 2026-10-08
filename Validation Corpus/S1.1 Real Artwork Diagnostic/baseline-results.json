@@ -1,0 +1,603 @@
+{
+  "corpus" : "s1.1-real-artwork-diagnostic",
+  "images" : [
+    {
+      "deterministicEquivalence" : true,
+      "differences" : [
+
+      ],
+      "displayName" : "Classic Car",
+      "identifier" : "s1.1.01.classic-car",
+      "ordinal" : "01",
+      "purpose" : "simple + complex mixed regions",
+      "runs" : [
+        {
+          "exportWriteResult" : "not reached",
+          "packageSHA256" : {
+
+          },
+          "peakPhysicalFootprintDeltaBytes" : 32768,
+          "record" : {
+            "encodedByteCount" : 333768,
+            "exportAssemblyResult" : "not reached",
+            "failureDetail" : "Embedded ICC payload is not registered by ge3.physical-raster.v1.",
+            "failureStage" : "raster",
+            "publicationResult" : "not reached",
+            "qualityDiagnostics" : [
+
+            ],
+            "qualityFailureTallies" : [
+
+            ],
+            "sourcePixelHeight" : 853,
+            "sourcePixelWidth" : 1024
+          },
+          "stageNanoseconds" : {
+            "raster" : 9341833,
+            "source admission" : 8474542
+          },
+          "wallNanoseconds" : 80674000
+        },
+        {
+          "exportWriteResult" : "not reached",
+          "packageSHA256" : {
+
+          },
+          "peakPhysicalFootprintDeltaBytes" : 0,
+          "record" : {
+            "encodedByteCount" : 333768,
+            "exportAssemblyResult" : "not reached",
+            "failureDetail" : "Embedded ICC payload is not registered by ge3.physical-raster.v1.",
+            "failureStage" : "raster",
+            "publicationResult" : "not reached",
+            "qualityDiagnostics" : [
+
+            ],
+            "qualityFailureTallies" : [
+
+            ],
+            "sourcePixelHeight" : 853,
+            "sourcePixelWidth" : 1024
+          },
+          "stageNanoseconds" : {
+            "raster" : 755792,
+            "source admission" : 1412500
+          },
+          "wallNanoseconds" : 52807291
+        }
+      ]
+    },
+    {
+      "deterministicEquivalence" : true,
+      "differences" : [
+
+      ],
+      "displayName" : "Golden Retriever",
+      "identifier" : "s1.1.02.fur-organic-boundaries",
+      "observedSubject" : "red fox",
+      "ordinal" : "02",
+      "purpose" : "fur and organic boundaries",
+      "runs" : [
+        {
+          "exportWriteResult" : "not reached",
+          "packageSHA256" : {
+
+          },
+          "peakPhysicalFootprintDeltaBytes" : 0,
+          "record" : {
+            "encodedByteCount" : 150922,
+            "exportAssemblyResult" : "not reached",
+            "failureDetail" : "Embedded ICC payload is not registered by ge3.physical-raster.v1.",
+            "failureStage" : "raster",
+            "publicationResult" : "not reached",
+            "qualityDiagnostics" : [
+
+            ],
+            "qualityFailureTallies" : [
+
+            ],
+            "sourcePixelHeight" : 682,
+            "sourcePixelWidth" : 1024
+          },
+          "stageNanoseconds" : {
+            "raster" : 1131458,
+            "source admission" : 1593000
+          },
+          "wallNanoseconds" : 59051500
+        },
+        {
+          "exportWriteResult" : "not reached",
+          "packageSHA256" : {
+
+          },
+          "peakPhysicalFootprintDeltaBytes" : 0,
+          "record" : {
+            "encodedByteCount" : 150922,
+            "exportAssemblyResult" : "not reached",
+            "failureDetail" : "Embedded ICC payload is not registered by ge3.physical-raster.v1.",
+            "failureStage" : "raster",
+            "publicationResult" : "not reached",
+            "qualityDiagnostics" : [
+
+            ],
+            "qualityFailureTallies" : [
+
+            ],
+            "sourcePixelHeight" : 682,
+            "sourcePixelWidth" : 1024
+          },
+          "stageNanoseconds" : {
+            "raster" : 898916,
+            "source admission" : 1559250
+          },
+          "wallNanoseconds" : 59209417
+        }
+      ]
+    },
+    {
+      "deterministicEquivalence" : true,
+      "differences" : [
+
+      ],
+      "displayName" : "Portrait",
+      "identifier" : "s1.1.03.portrait",
+      "ordinal" : "03",
+      "purpose" : "gradients, skin tones, facial features and subtle colour transitions",
+      "runs" : [
+        {
+          "exportWriteResult" : "not reached",
+          "packageSHA256" : {
+
+          },
+          "peakPhysicalFootprintDeltaBytes" : 0,
+          "record" : {
+            "encodedByteCount" : 186061,
+            "exportAssemblyResult" : "not reached",
+            "failureDetail" : "Embedded ICC payload is not registered by ge3.physical-raster.v1.",
+            "failureStage" : "raster",
+            "publicationResult" : "not reached",
+            "qualityDiagnostics" : [
+
+            ],
+            "qualityFailureTallies" : [
+
+            ],
+            "sourcePixelHeight" : 853,
+            "sourcePixelWidth" : 1024
+          },
+          "stageNanoseconds" : {
+            "raster" : 1060583,
+            "source admission" : 1530042
+          },
+          "wallNanoseconds" : 31702666
+        },
+        {
+          "exportWriteResult" : "not reached",
+          "packageSHA256" : {
+
+          },
+          "peakPhysicalFootprintDeltaBytes" : 0,
+          "record" : {
+            "encodedByteCount" : 186061,
+            "exportAssemblyResult" : "not reached",
+            "failureDetail" : "Embedded ICC payload is not registered by ge3.physical-raster.v1.",
+            "failureStage" : "raster",
+            "publicationResult" : "not reached",
+            "qualityDiagnostics" : [
+
+            ],
+            "qualityFailureTallies" : [
+
+            ],
+            "sourcePixelHeight" : 853,
+            "sourcePixelWidth" : 1024
+          },
+          "stageNanoseconds" : {
+            "raster" : 762750,
+            "source admission" : 1528709
+          },
+          "wallNanoseconds" : 65003500
+        }
+      ]
+    },
+    {
+      "deterministicEquivalence" : true,
+      "differences" : [
+
+      ],
+      "displayName" : "Flower Bouquet",
+      "identifier" : "s1.1.04.flower-bouquet",
+      "ordinal" : "04",
+      "purpose" : "dense touching organic regions, similar colours and small regions",
+      "runs" : [
+        {
+          "exportWriteResult" : "not reached",
+          "packageSHA256" : {
+
+          },
+          "peakPhysicalFootprintDeltaBytes" : 0,
+          "record" : {
+            "encodedByteCount" : 284795,
+            "exportAssemblyResult" : "not reached",
+            "failureDetail" : "Embedded ICC payload is not registered by ge3.physical-raster.v1.",
+            "failureStage" : "raster",
+            "publicationResult" : "not reached",
+            "qualityDiagnostics" : [
+
+            ],
+            "qualityFailureTallies" : [
+
+            ],
+            "sourcePixelHeight" : 853,
+            "sourcePixelWidth" : 1024
+          },
+          "stageNanoseconds" : {
+            "raster" : 1076375,
+            "source admission" : 1564834
+          },
+          "wallNanoseconds" : 41508750
+        },
+        {
+          "exportWriteResult" : "not reached",
+          "packageSHA256" : {
+
+          },
+          "peakPhysicalFootprintDeltaBytes" : 0,
+          "record" : {
+            "encodedByteCount" : 284795,
+            "exportAssemblyResult" : "not reached",
+            "failureDetail" : "Embedded ICC payload is not registered by ge3.physical-raster.v1.",
+            "failureStage" : "raster",
+            "publicationResult" : "not reached",
+            "qualityDiagnostics" : [
+
+            ],
+            "qualityFailureTallies" : [
+
+            ],
+            "sourcePixelHeight" : 853,
+            "sourcePixelWidth" : 1024
+          },
+          "stageNanoseconds" : {
+            "raster" : 428250,
+            "source admission" : 1597208
+          },
+          "wallNanoseconds" : 59787750
+        }
+      ]
+    },
+    {
+      "deterministicEquivalence" : true,
+      "differences" : [
+
+      ],
+      "displayName" : "Alpine Lake",
+      "identifier" : "s1.1.05.alpine-lake",
+      "ordinal" : "05",
+      "purpose" : "large continuous regions, gradients, reflections and multi-scale detail",
+      "runs" : [
+        {
+          "exportWriteResult" : "not reached",
+          "packageSHA256" : {
+
+          },
+          "peakPhysicalFootprintDeltaBytes" : 0,
+          "record" : {
+            "encodedByteCount" : 296548,
+            "exportAssemblyResult" : "not reached",
+            "failureDetail" : "Embedded ICC payload is not registered by ge3.physical-raster.v1.",
+            "failureStage" : "raster",
+            "publicationResult" : "not reached",
+            "qualityDiagnostics" : [
+
+            ],
+            "qualityFailureTallies" : [
+
+            ],
+            "sourcePixelHeight" : 682,
+            "sourcePixelWidth" : 1024
+          },
+          "stageNanoseconds" : {
+            "raster" : 1057292,
+            "source admission" : 1612625
+          },
+          "wallNanoseconds" : 63855792
+        },
+        {
+          "exportWriteResult" : "not reached",
+          "packageSHA256" : {
+
+          },
+          "peakPhysicalFootprintDeltaBytes" : 0,
+          "record" : {
+            "encodedByteCount" : 296548,
+            "exportAssemblyResult" : "not reached",
+            "failureDetail" : "Embedded ICC payload is not registered by ge3.physical-raster.v1.",
+            "failureStage" : "raster",
+            "publicationResult" : "not reached",
+            "qualityDiagnostics" : [
+
+            ],
+            "qualityFailureTallies" : [
+
+            ],
+            "sourcePixelHeight" : 682,
+            "sourcePixelWidth" : 1024
+          },
+          "stageNanoseconds" : {
+            "raster" : 728042,
+            "source admission" : 1618916
+          },
+          "wallNanoseconds" : 38086750
+        }
+      ]
+    },
+    {
+      "deterministicEquivalence" : true,
+      "differences" : [
+
+      ],
+      "displayName" : "Mediterranean Architecture",
+      "identifier" : "s1.1.06.mediterranean-architecture",
+      "ordinal" : "06",
+      "purpose" : "hard edges, repeated structures, windows, doors, arches and geometry",
+      "runs" : [
+        {
+          "exportWriteResult" : "not reached",
+          "packageSHA256" : {
+
+          },
+          "peakPhysicalFootprintDeltaBytes" : 0,
+          "record" : {
+            "encodedByteCount" : 291166,
+            "exportAssemblyResult" : "not reached",
+            "failureDetail" : "Embedded ICC payload is not registered by ge3.physical-raster.v1.",
+            "failureStage" : "raster",
+            "publicationResult" : "not reached",
+            "qualityDiagnostics" : [
+
+            ],
+            "qualityFailureTallies" : [
+
+            ],
+            "sourcePixelHeight" : 853,
+            "sourcePixelWidth" : 1024
+          },
+          "stageNanoseconds" : {
+            "raster" : 758375,
+            "source admission" : 1547625
+          },
+          "wallNanoseconds" : 28355541
+        },
+        {
+          "exportWriteResult" : "not reached",
+          "packageSHA256" : {
+
+          },
+          "peakPhysicalFootprintDeltaBytes" : 0,
+          "record" : {
+            "encodedByteCount" : 291166,
+            "exportAssemblyResult" : "not reached",
+            "failureDetail" : "Embedded ICC payload is not registered by ge3.physical-raster.v1.",
+            "failureStage" : "raster",
+            "publicationResult" : "not reached",
+            "qualityDiagnostics" : [
+
+            ],
+            "qualityFailureTallies" : [
+
+            ],
+            "sourcePixelHeight" : 853,
+            "sourcePixelWidth" : 1024
+          },
+          "stageNanoseconds" : {
+            "raster" : 280541,
+            "source admission" : 619792
+          },
+          "wallNanoseconds" : 53089167
+        }
+      ]
+    },
+    {
+      "deterministicEquivalence" : true,
+      "differences" : [
+
+      ],
+      "displayName" : "Misty Village",
+      "identifier" : "s1.1.07.misty-village",
+      "ordinal" : "07",
+      "purpose" : "low contrast, atmospheric separation and subtle tonal differences",
+      "runs" : [
+        {
+          "exportWriteResult" : "not reached",
+          "packageSHA256" : {
+
+          },
+          "peakPhysicalFootprintDeltaBytes" : 0,
+          "record" : {
+            "encodedByteCount" : 241456,
+            "exportAssemblyResult" : "not reached",
+            "failureDetail" : "Embedded ICC payload is not registered by ge3.physical-raster.v1.",
+            "failureStage" : "raster",
+            "publicationResult" : "not reached",
+            "qualityDiagnostics" : [
+
+            ],
+            "qualityFailureTallies" : [
+
+            ],
+            "sourcePixelHeight" : 853,
+            "sourcePixelWidth" : 1024
+          },
+          "stageNanoseconds" : {
+            "raster" : 558709,
+            "source admission" : 700542
+          },
+          "wallNanoseconds" : 46367708
+        },
+        {
+          "exportWriteResult" : "not reached",
+          "packageSHA256" : {
+
+          },
+          "peakPhysicalFootprintDeltaBytes" : 0,
+          "record" : {
+            "encodedByteCount" : 241456,
+            "exportAssemblyResult" : "not reached",
+            "failureDetail" : "Embedded ICC payload is not registered by ge3.physical-raster.v1.",
+            "failureStage" : "raster",
+            "publicationResult" : "not reached",
+            "qualityDiagnostics" : [
+
+            ],
+            "qualityFailureTallies" : [
+
+            ],
+            "sourcePixelHeight" : 853,
+            "sourcePixelWidth" : 1024
+          },
+          "stageNanoseconds" : {
+            "raster" : 663375,
+            "source admission" : 1437167
+          },
+          "wallNanoseconds" : 41156333
+        }
+      ]
+    },
+    {
+      "deterministicEquivalence" : true,
+      "differences" : [
+
+      ],
+      "displayName" : "Blue Tit",
+      "identifier" : "s1.1.08.blue-tit",
+      "ordinal" : "08",
+      "purpose" : "fine detail, tiny regions, feathers, branches and small enclosed features",
+      "runs" : [
+        {
+          "exportWriteResult" : "not reached",
+          "packageSHA256" : {
+
+          },
+          "peakPhysicalFootprintDeltaBytes" : 0,
+          "record" : {
+            "encodedByteCount" : 215296,
+            "exportAssemblyResult" : "not reached",
+            "failureDetail" : "Embedded ICC payload is not registered by ge3.physical-raster.v1.",
+            "failureStage" : "raster",
+            "publicationResult" : "not reached",
+            "qualityDiagnostics" : [
+
+            ],
+            "qualityFailureTallies" : [
+
+            ],
+            "sourcePixelHeight" : 853,
+            "sourcePixelWidth" : 1024
+          },
+          "stageNanoseconds" : {
+            "raster" : 533792,
+            "source admission" : 653875
+          },
+          "wallNanoseconds" : 64446375
+        },
+        {
+          "exportWriteResult" : "not reached",
+          "packageSHA256" : {
+
+          },
+          "peakPhysicalFootprintDeltaBytes" : 0,
+          "record" : {
+            "encodedByteCount" : 215296,
+            "exportAssemblyResult" : "not reached",
+            "failureDetail" : "Embedded ICC payload is not registered by ge3.physical-raster.v1.",
+            "failureStage" : "raster",
+            "publicationResult" : "not reached",
+            "qualityDiagnostics" : [
+
+            ],
+            "qualityFailureTallies" : [
+
+            ],
+            "sourcePixelHeight" : 853,
+            "sourcePixelWidth" : 1024
+          },
+          "stageNanoseconds" : {
+            "raster" : 689375,
+            "source admission" : 1679958
+          },
+          "wallNanoseconds" : 47564958
+        }
+      ]
+    },
+    {
+      "deterministicEquivalence" : true,
+      "differences" : [
+
+      ],
+      "displayName" : "Coastal Village with Cat",
+      "identifier" : "s1.1.09.coastal-village-with-cat",
+      "ordinal" : "09",
+      "purpose" : "mixed-complexity scene combining architecture, vegetation, animal, foreground and background",
+      "runs" : [
+        {
+          "exportWriteResult" : "not reached",
+          "packageSHA256" : {
+
+          },
+          "peakPhysicalFootprintDeltaBytes" : 0,
+          "record" : {
+            "encodedByteCount" : 362412,
+            "exportAssemblyResult" : "not reached",
+            "failureDetail" : "Embedded ICC payload is not registered by ge3.physical-raster.v1.",
+            "failureStage" : "raster",
+            "publicationResult" : "not reached",
+            "qualityDiagnostics" : [
+
+            ],
+            "qualityFailureTallies" : [
+
+            ],
+            "sourcePixelHeight" : 853,
+            "sourcePixelWidth" : 1024
+          },
+          "stageNanoseconds" : {
+            "raster" : 1325833,
+            "source admission" : 1947042
+          },
+          "wallNanoseconds" : 59603791
+        },
+        {
+          "exportWriteResult" : "not reached",
+          "packageSHA256" : {
+
+          },
+          "peakPhysicalFootprintDeltaBytes" : 0,
+          "record" : {
+            "encodedByteCount" : 362412,
+            "exportAssemblyResult" : "not reached",
+            "failureDetail" : "Embedded ICC payload is not registered by ge3.physical-raster.v1.",
+            "failureStage" : "raster",
+            "publicationResult" : "not reached",
+            "qualityDiagnostics" : [
+
+            ],
+            "qualityFailureTallies" : [
+
+            ],
+            "sourcePixelHeight" : 853,
+            "sourcePixelWidth" : 1024
+          },
+          "stageNanoseconds" : {
+            "raster" : 737958,
+            "source admission" : 1501292
+          },
+          "wallNanoseconds" : 63127916
+        }
+      ]
+    }
+  ],
+  "milestone" : "S1.1",
+  "productionPath" : "GenerationEngine3StudioService E3.64–E3.71",
+  "validationCriteriaChanged" : false
+}

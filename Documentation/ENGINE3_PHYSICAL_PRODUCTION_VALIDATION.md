@@ -284,3 +284,4 @@ Safe existing synthetic validation (`GenerationEngine3PhysicalEndToEndIntegratio
 - `Documentation/ENGINE3_PHYSICAL_EXPORT.md` — physical export projection
 - `Documentation/ENGINE3_PHYSICAL_PUBLICATION.md` — physical Publication admission
 - `Documentation/KNOWN_LIMITATIONS.md` — quality issues observed on real illustrations; none added here because no real artwork was run
+- `Documentation/S1_1_REAL_ARTWORK_DIAGNOSTIC_CORPUS.md` — separate S1.1 nine-image diagnostic corpus. It does not replace this seven-artwork registry and does not close E3.73.

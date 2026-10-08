@@ -58,6 +58,9 @@ nonisolated struct GenerationEngine3CanonicalArtworkModel: Sendable, Hashable, C
     /// Artwork Plan facet (owned by Artwork Planning).
     var artworkPlan: GenerationEngine3ArtworkPlanFacet { facets.artworkPlan }
 
+    /// Palette Design facet (strategy owned by Artwork Planning).
+    var paletteDesign: GenerationEngine3PaletteDesignFacet { facets.paletteDesign }
+
     /// Region Design facet / Region Model host (owned by Region Construction).
     var region: GenerationEngine3RegionFacet { facets.region }
 
@@ -140,6 +143,54 @@ nonisolated struct GenerationEngine3CanonicalArtworkModel: Sendable, Hashable, C
                 detail: "Facet presence transition must not alter lifecycle stage."
             )
         }
+    }
+
+    // MARK: - Palette Design strategy
+
+    /// Writes the Palette Design strategy stage from `.palette` Planning Decisions.
+    ///
+    /// Artwork Planning only. Sets presence to `.provisional` and stores the
+    /// decisions on the existing Palette Design facet. Does not realise
+    /// region–colour assignments, write other facets, or change lifecycle.
+    mutating func writePaletteDesignStrategy(
+        _ decisions: [GenerationEngine3PlanningDecision],
+        by domain: GenerationEngine3Domain
+    ) throws {
+        try GenerationEngine3FacetOwnershipPolicy.validateWrite(slot: .paletteDesign, by: domain)
+
+        let from = facetPresence(for: .paletteDesign)
+        guard from == .absent || from == .provisional || from == .invalidatedByReentry else {
+            throw GenerationEngine3ContractError(
+                domain: domain,
+                kind: .illegalMutation,
+                detail: "Palette Design strategy stage cannot replace a realised Palette Design facet."
+            )
+        }
+        try GenerationEngine3FacetPresenceTransitionPolicy.validate(from: from, to: .provisional)
+
+        let proposed = try GenerationEngine3PaletteDesignFacet.strategyStage(decisions: decisions)
+        for decision in proposed.strategyDecisions {
+            guard decision.context.runIdentity == identity.runIdentity,
+                  decision.context.artworkIdentity == identity.artworkIdentity
+            else {
+                throw GenerationEngine3ContractError(
+                    domain: domain,
+                    kind: .ownershipViolation,
+                    detail: "Palette Design strategy lineage does not match Canonical Artwork Model identity."
+                )
+            }
+            guard let sourceIdentity = identity.sourceIdentity,
+                  decision.context.sourceIdentity == sourceIdentity
+            else {
+                throw GenerationEngine3ContractError(
+                    domain: domain,
+                    kind: .missingRequiredFacet,
+                    detail: "Palette Design strategy stage requires admitted Source Identity."
+                )
+            }
+        }
+
+        facets.paletteDesign = proposed
     }
 
     // MARK: - Source binding
