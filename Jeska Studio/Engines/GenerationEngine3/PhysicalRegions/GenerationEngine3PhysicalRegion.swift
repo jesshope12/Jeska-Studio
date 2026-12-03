@@ -250,6 +250,26 @@ nonisolated struct GenerationEngine3PhysicalRegions: Sendable, Hashable {
         regions.first { $0.identity == identity }
     }
 
+    /// Every region of `colourIdentity`, including disconnected components.
+    ///
+    /// Order is `GenerationEngine3PhysicalRegionIdentity`, not collection order.
+    /// A region whose colour field and region-identity colour disagree is
+    /// rejected. It is not omitted from the result. Does not copy spans or the
+    /// label map into another store, and does not modify this collection.
+    func regions(
+        matching colourIdentity: GenerationEngine3PhysicalColourIdentity
+    ) throws -> [GenerationEngine3PhysicalRegion] {
+        for region in regions where region.colourIdentity != region.identity.colourIdentity {
+            throw GenerationEngine3ContractError.physicalRegionFailure(
+                .unsatisfiableConstraints,
+                detail: "Physical region colour field does not match its region identity."
+            )
+        }
+        return regions
+            .filter { $0.colourIdentity == colourIdentity }
+            .sorted { $0.identity < $1.identity }
+    }
+
     func region(x: Int, y: Int) throws -> GenerationEngine3PhysicalRegion? {
         try self.region(label: labelMap.label(x: x, y: y))
     }

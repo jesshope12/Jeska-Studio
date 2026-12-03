@@ -193,6 +193,185 @@ nonisolated struct GenerationEngine3CanonicalArtworkModel: Sendable, Hashable, C
         facets.paletteDesign = proposed
     }
 
+    // MARK: - Physical colour citation index
+
+    /// Writes a palette-validated physical colour citation index onto Scene Understanding.
+    ///
+    /// Scene Understanding only. `configurationIdentity` is the publication
+    /// context supplied by the owning run. It is checked here and is not copied
+    /// onto the model. Preserves observational presence and does not write
+    /// Palette Design. Fail-closed when citation records are already stored.
+    mutating func writePhysicalColourCitationIndex(
+        _ index: GenerationEngine3PhysicalColourCitationIndex,
+        configurationIdentity: GenerationEngine3ConfigurationIdentity,
+        by domain: GenerationEngine3Domain
+    ) throws {
+        try GenerationEngine3FacetOwnershipPolicy.validateWrite(slot: .sceneUnderstanding, by: domain)
+        guard domain == .sceneUnderstanding else {
+            throw GenerationEngine3ContractError(
+                domain: domain,
+                kind: .ownershipViolation,
+                detail: "Physical colour citation index is owned by Scene Understanding."
+            )
+        }
+        guard facets.sceneUnderstanding.citations.isEmpty else {
+            throw GenerationEngine3ContractError(
+                domain: .sceneUnderstanding,
+                kind: .contractUnmet,
+                detail: "Physical colour citation index is already published."
+            )
+        }
+        guard let sourceIdentity = identity.sourceIdentity else {
+            throw GenerationEngine3ContractError(
+                domain: .sceneUnderstanding,
+                kind: .missingRequiredFacet,
+                detail: "Physical colour citation index requires admitted Source Identity."
+            )
+        }
+
+        for citation in index.citations {
+            guard citation.configurationIdentity == configurationIdentity else {
+                throw GenerationEngine3ContractError(
+                    domain: .sceneUnderstanding,
+                    kind: .ownershipViolation,
+                    detail: "Physical colour citation configuration identity does not match the publication configuration context."
+                )
+            }
+            guard citation.runIdentity == identity.runIdentity else {
+                throw GenerationEngine3ContractError(
+                    domain: .sceneUnderstanding,
+                    kind: .ownershipViolation,
+                    detail: "Physical colour citation run identity does not match Canonical Artwork Model identity."
+                )
+            }
+            guard citation.sourceIdentity == sourceIdentity else {
+                throw GenerationEngine3ContractError(
+                    domain: .sceneUnderstanding,
+                    kind: .ownershipViolation,
+                    detail: "Physical colour citation source identity does not match Canonical Artwork Model identity."
+                )
+            }
+        }
+
+        let published = GenerationEngine3SceneUnderstandingFacet(
+            presence: facets.sceneUnderstanding.presence,
+            citations: index.citations,
+            publishedFromPaletteValidatedIndex: true
+        )
+        guard published.isCitationIndex else {
+            throw GenerationEngine3ContractError(
+                domain: .sceneUnderstanding,
+                kind: .contractUnmet,
+                detail: "Physical colour citation index failed validation and was not published."
+            )
+        }
+        facets.sceneUnderstanding = published
+    }
+
+    /// Promotes restored citation records after they match a fresh builder index.
+    ///
+    /// Scene Understanding only. The records already stored on the facet are the
+    /// saved citations. `restoredCitations` must be those records. The builder
+    /// rechecks the rematerialised palette and regions. Exact equality is
+    /// required. This does not sort, fill, deduplicate, or replace the saved
+    /// records, and it does not set the in-memory validation mark unless every
+    /// check succeeds. An already validated facet is refused.
+    mutating func revalidatePhysicalColourCitations(
+        _ restoredCitations: [GenerationEngine3PhysicalColourCitation],
+        palette: GenerationEngine3PhysicalPalette,
+        regions: GenerationEngine3PhysicalRegions,
+        configurationIdentity: GenerationEngine3ConfigurationIdentity,
+        by domain: GenerationEngine3Domain
+    ) throws {
+        try GenerationEngine3FacetOwnershipPolicy.validateWrite(slot: .sceneUnderstanding, by: domain)
+        guard domain == .sceneUnderstanding else {
+            throw GenerationEngine3ContractError(
+                domain: .sceneUnderstanding,
+                kind: .ownershipViolation,
+                detail: "Physical colour citation revalidation is owned by Scene Understanding."
+            )
+        }
+        guard !facets.sceneUnderstanding.isCitationIndex else {
+            throw GenerationEngine3ContractError(
+                domain: .sceneUnderstanding,
+                kind: .contractUnmet,
+                detail: "Physical colour citation index is already validated and cannot be replaced."
+            )
+        }
+        guard !facets.sceneUnderstanding.citations.isEmpty else {
+            throw GenerationEngine3ContractError(
+                domain: .sceneUnderstanding,
+                kind: .contractUnmet,
+                detail: "Physical colour citation revalidation requires restored citation records."
+            )
+        }
+        guard restoredCitations == facets.sceneUnderstanding.citations else {
+            throw GenerationEngine3ContractError(
+                domain: .sceneUnderstanding,
+                kind: .contractUnmet,
+                detail: "Physical colour citation revalidation does not replace restored citation records."
+            )
+        }
+        guard let sourceIdentity = identity.sourceIdentity else {
+            throw GenerationEngine3ContractError(
+                domain: .sceneUnderstanding,
+                kind: .missingRequiredFacet,
+                detail: "Physical colour citation revalidation requires admitted Source Identity."
+            )
+        }
+
+        let rebuilt = try GenerationEngine3PhysicalColourCitationBuilder.build(
+            palette: palette,
+            regions: regions
+        )
+        guard restoredCitations == rebuilt.citations else {
+            throw GenerationEngine3ContractError(
+                domain: .sceneUnderstanding,
+                kind: .contractUnmet,
+                detail: "Restored physical colour citations do not match the physical evidence."
+            )
+        }
+        for citation in restoredCitations {
+            guard citation.configurationIdentity == configurationIdentity else {
+                throw GenerationEngine3ContractError(
+                    domain: .sceneUnderstanding,
+                    kind: .ownershipViolation,
+                    detail: "Physical colour citation configuration identity does not match the publication configuration context."
+                )
+            }
+            guard citation.runIdentity == identity.runIdentity else {
+                throw GenerationEngine3ContractError(
+                    domain: .sceneUnderstanding,
+                    kind: .ownershipViolation,
+                    detail: "Physical colour citation run identity does not match Canonical Artwork Model identity."
+                )
+            }
+            guard citation.sourceIdentity == sourceIdentity else {
+                throw GenerationEngine3ContractError(
+                    domain: .sceneUnderstanding,
+                    kind: .ownershipViolation,
+                    detail: "Physical colour citation source identity does not match Canonical Artwork Model identity."
+                )
+            }
+        }
+
+        let promoted = GenerationEngine3SceneUnderstandingFacet(
+            presence: facets.sceneUnderstanding.presence,
+            citations: facets.sceneUnderstanding.citations,
+            publishedFromPaletteValidatedIndex: true
+        )
+        guard promoted.isCitationIndex,
+              promoted.citations == restoredCitations
+        else {
+            throw GenerationEngine3ContractError(
+                domain: .sceneUnderstanding,
+                kind: .contractUnmet,
+                detail: "Physical colour citation revalidation failed and was not promoted."
+            )
+        }
+        facets.sceneUnderstanding = promoted
+    }
+
     // MARK: - Source binding
 
     /// Binds admitted Source Identity into model identity and provenance linkage.

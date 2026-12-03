@@ -30,14 +30,98 @@ nonisolated struct GenerationEngine3SourceIdentityFacet: Sendable, Hashable, Cod
 // MARK: - Scene Understanding
 
 /// Scene Understanding facet — observational evidence surface.
+///
+/// Citation records may be stored here because Scene Understanding owns this
+/// facet. `presence` remains the observational stage. Stored records are not
+/// a palette-coverage proof. That proof is `GenerationEngine3PhysicalColourCitationIndex`,
+/// which is created only against a physical palette and is not serialized.
 nonisolated struct GenerationEngine3SceneUnderstandingFacet: Sendable, Hashable, Codable {
     static let slot: GenerationEngine3FacetSlot = .sceneUnderstanding
     static let owningDomain: GenerationEngine3Domain = .sceneUnderstanding
 
     var presence: GenerationEngine3FacetPresence
 
-    init(presence: GenerationEngine3FacetPresence = .absent) {
+    /// Structural physical colour citation records. Empty until a pass is stored.
+    ///
+    /// One record per cited colour when published from a palette-validated index.
+    /// Decoding restores these records and does not restore palette coverage.
+    /// No roles, observations, or copied region geometry.
+    private(set) var citations: [GenerationEngine3PhysicalColourCitation]
+
+    /// In-memory mark that `citations` were published from a palette-validated index.
+    ///
+    /// Not serialized. A decoded facet keeps its records and leaves this false,
+    /// so restored data cannot masquerade as coverage proven against a palette.
+    private let publishedFromPaletteValidatedIndex: Bool
+
+    init(
+        presence: GenerationEngine3FacetPresence = .absent,
+        citations: [GenerationEngine3PhysicalColourCitation] = [],
+        publishedFromPaletteValidatedIndex: Bool = false
+    ) {
         self.presence = presence
+        self.citations = citations
+        self.publishedFromPaletteValidatedIndex = publishedFromPaletteValidatedIndex
+    }
+
+    /// Whether this in-memory value was published from a palette-validated index.
+    ///
+    /// Independent of observational `presence`. False for a decoded facet, even
+    /// when structural citation records are present. False when no citation pass
+    /// has been published.
+    var isCitationIndex: Bool {
+        publishedFromPaletteValidatedIndex
+            && !citations.isEmpty
+            && Self.citationsAreStructurallyConsistent(citations)
+    }
+
+    /// Structural order and shared lineage. Empty is consistent and proves nothing.
+    ///
+    /// This does not consult a physical palette and is not coverage.
+    private static func citationsAreStructurallyConsistent(
+        _ citations: [GenerationEngine3PhysicalColourCitation]
+    ) -> Bool {
+        guard !citations.isEmpty else { return true }
+        let identities = citations.map(\.colourIdentity)
+        guard identities == identities.sorted() else { return false }
+        guard Set(identities).count == identities.count else { return false }
+        let first = citations[0]
+        return citations.allSatisfy { citation in
+            citation.palettePassIdentity == first.palettePassIdentity
+                && citation.regionPassIdentity == first.regionPassIdentity
+                && citation.sourceIdentity == first.sourceIdentity
+                && citation.runIdentity == first.runIdentity
+                && citation.configurationIdentity == first.configurationIdentity
+        }
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case presence
+        case citations
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        presence = try container.decode(GenerationEngine3FacetPresence.self, forKey: .presence)
+        let decodedCitations = try container.decodeIfPresent(
+            [GenerationEngine3PhysicalColourCitation].self,
+            forKey: .citations
+        ) ?? []
+        guard Self.citationsAreStructurallyConsistent(decodedCitations) else {
+            throw DecodingError.dataCorruptedError(
+                forKey: .citations,
+                in: container,
+                debugDescription: "Physical colour citation records are not a deterministic structural list."
+            )
+        }
+        citations = decodedCitations
+        publishedFromPaletteValidatedIndex = false
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(presence, forKey: .presence)
+        try container.encode(citations, forKey: .citations)
     }
 }
 

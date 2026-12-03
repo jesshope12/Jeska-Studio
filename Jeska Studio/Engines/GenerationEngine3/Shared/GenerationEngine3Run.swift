@@ -136,6 +136,48 @@ nonisolated struct GenerationEngine3Run: GenerationEngine3Context, Sendable, Has
         try canonicalArtwork.writePaletteDesignStrategy(decisions, by: .artworkPlanning)
     }
 
+    /// Writes a physical colour citation index onto the owned model.
+    ///
+    /// Scene Understanding only. Does not change Palette Design, lifecycle, or
+    /// observational presence. Fail-closed when lineage does not match this run.
+    mutating func writePhysicalColourCitationIndex(
+        _ index: GenerationEngine3PhysicalColourCitationIndex
+    ) throws {
+        for citation in index.citations {
+            guard citation.configurationIdentity == configuration.identity else {
+                throw GenerationEngine3ContractError(
+                    domain: .sceneUnderstanding,
+                    kind: .ownershipViolation,
+                    detail: "Physical colour citation configuration identity does not match Generation Run configuration."
+                )
+            }
+        }
+        try canonicalArtwork.writePhysicalColourCitationIndex(
+            index,
+            configurationIdentity: configuration.identity,
+            by: .sceneUnderstanding
+        )
+    }
+
+    /// Revalidates restored citation records against rematerialised physical evidence.
+    ///
+    /// Scene Understanding only. Passes this run’s configuration identity.
+    /// Does not store configuration on the model. Fail-closed when the saved
+    /// records are not exactly the builder output.
+    mutating func revalidatePhysicalColourCitations(
+        _ restoredCitations: [GenerationEngine3PhysicalColourCitation],
+        palette: GenerationEngine3PhysicalPalette,
+        regions: GenerationEngine3PhysicalRegions
+    ) throws {
+        try canonicalArtwork.revalidatePhysicalColourCitations(
+            restoredCitations,
+            palette: palette,
+            regions: regions,
+            configurationIdentity: configuration.identity,
+            by: .sceneUnderstanding
+        )
+    }
+
     /// Records a subsystem progress contribution.
     mutating func recordProgress(_ progress: GenerationEngine3ProgressSnapshot) {
         progressReports.append(progress)
