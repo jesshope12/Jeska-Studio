@@ -2,7 +2,7 @@
 //  GenerationEngine3ColourAddressedEvidenceTests.swift
 //  Jeska StudioTests
 //
-//  E3.74K / E3.74L.1A/B — colour-addressed visual evidence contract.
+//  E3.74K / E3.74L.1A/B / E3.74L.2 — colour-addressed visual evidence contract.
 //  Synthetic physical palette and region fixtures only. No measurement feature.
 //
 
@@ -534,6 +534,209 @@ final class GenerationEngine3ColourAddressedEvidenceTests: XCTestCase {
         }
     }
 
+    func testConsistentPhysicalBasisProducesEmptyValidatedIndex() throws {
+        let fixture = try makeFixture()
+        let binding = fixture.palette.rasterBinding
+        let lineage = fixture.regions.lineage
+        XCTAssertEqual(binding.interpretationPolicy, lineage.rasterPolicy)
+        XCTAssertEqual(binding.decoderImplementationIdentity, lineage.decoderImplementationIdentity)
+        XCTAssertEqual(binding.sourceColourInterpretation, lineage.sourceColourInterpretation)
+        XCTAssertEqual(binding.encodedByteCount, lineage.encodedByteCount)
+        XCTAssertEqual(fixture.regions.labelMap.width, fixture.raster.width)
+        XCTAssertEqual(fixture.regions.labelMap.height, fixture.raster.height)
+        XCTAssertEqual(fixture.regions.labelMap.pixelCount, fixture.raster.pixelCount)
+        XCTAssertFalse(fixture.palette.colours.isEmpty)
+        XCTAssertFalse(fixture.regions.regions.isEmpty)
+        for colour in fixture.palette.colours {
+            XCTAssertEqual(colour.identity.palettePolicyIdentifier, fixture.palette.policy.identifier)
+        }
+        for region in fixture.regions.regions {
+            XCTAssertEqual(region.lineage, lineage)
+            XCTAssertEqual(region.identity.regionPolicyIdentifier, fixture.regions.policy.identifier)
+            XCTAssertEqual(
+                region.colourIdentity.palettePolicyIdentifier,
+                fixture.palette.policy.identifier
+            )
+            XCTAssertEqual(
+                region.identity.colourIdentity.palettePolicyIdentifier,
+                fixture.palette.policy.identifier
+            )
+            XCTAssertEqual(region.rasterWidth, lineage.width)
+            XCTAssertEqual(region.rasterHeight, lineage.height)
+        }
+        XCTAssertTrue(GenerationEngine3ColourAddressedFeatureRegistry.entries.isEmpty)
+
+        let rasterBefore = fixture.raster
+        let paletteBefore = fixture.palette
+        let regionsBefore = fixture.regions
+        let citationsBefore = fixture.citationIndex
+        let index = try build(fixture, records: [])
+
+        XCTAssertTrue(index.isEmpty)
+        XCTAssertEqual(index.count, 0)
+        XCTAssertEqual(index.records, [])
+        XCTAssertEqual(index.context, fixture.context)
+        XCTAssertEqual(fixture.raster, rasterBefore)
+        XCTAssertEqual(fixture.palette, paletteBefore)
+        XCTAssertEqual(fixture.regions, regionsBefore)
+        XCTAssertEqual(fixture.citationIndex, citationsBefore)
+    }
+
+    func testRasterInterpretationPolicyMismatchFailsClosed() throws {
+        let fixture = try makeFixture()
+        let binding = copy(
+            fixture.palette.rasterBinding,
+            interpretationPolicy: GenerationEngine3RasterInterpretationPolicy(
+                identifier: "ge3.physical-raster.other"
+            )
+        )
+        expectPhysicalBasisRejection(
+            fixture,
+            palette: copy(fixture.palette, rasterBinding: binding),
+            detail: "Colour-addressed evidence raster interpretation policy does not match across the physical passes."
+        )
+    }
+
+    func testDecoderIdentityMismatchFailsClosed() throws {
+        let fixture = try makeFixture()
+        let binding = copy(
+            fixture.palette.rasterBinding,
+            decoderImplementationIdentity: fixture.palette.rasterBinding.decoderImplementationIdentity + "-other"
+        )
+        expectPhysicalBasisRejection(
+            fixture,
+            palette: copy(fixture.palette, rasterBinding: binding),
+            detail: "Colour-addressed evidence decoder identity does not match across the physical passes."
+        )
+    }
+
+    func testSourceColourInterpretationMismatchFailsClosed() throws {
+        let fixture = try makeFixture()
+        let binding = copy(
+            fixture.palette.rasterBinding,
+            sourceColourInterpretation: .taggedSRGB(profileSHA256: "other-profile")
+        )
+        expectPhysicalBasisRejection(
+            fixture,
+            palette: copy(fixture.palette, rasterBinding: binding),
+            detail: "Colour-addressed evidence source colour interpretation does not match across the physical passes."
+        )
+    }
+
+    func testEncodedByteCountMismatchFailsClosed() throws {
+        let fixture = try makeFixture()
+        let binding = copy(
+            fixture.palette.rasterBinding,
+            encodedByteCount: fixture.palette.rasterBinding.encodedByteCount + 1
+        )
+        expectPhysicalBasisRejection(
+            fixture,
+            palette: copy(fixture.palette, rasterBinding: binding),
+            detail: "Colour-addressed evidence encoded byte count does not match across the physical passes."
+        )
+    }
+
+    func testIndividualRegionLineageMismatchFailsClosed() throws {
+        let fixture = try makeFixture()
+        let region = fixture.regions.regions[0]
+        let altered = copy(
+            region,
+            lineage: copy(region.lineage, encodedByteCount: region.lineage.encodedByteCount + 1)
+        )
+        expectPhysicalBasisRejection(
+            fixture,
+            regions: replacingRegion(in: fixture.regions, at: 0, with: altered),
+            detail: "Physical region lineage does not match the physical region collection."
+        )
+    }
+
+    func testRegionPolicyIdentifierMismatchFailsClosed() throws {
+        let fixture = try makeFixture()
+        let region = fixture.regions.regions[0]
+        let altered = copy(
+            region,
+            identity: GenerationEngine3PhysicalRegionIdentity(
+                regionPolicyIdentifier: "ge3.physical-regions.other",
+                colourIdentity: region.identity.colourIdentity,
+                seedPixelIndex: region.identity.seedPixelIndex
+            )
+        )
+        expectPhysicalBasisRejection(
+            fixture,
+            regions: replacingRegion(in: fixture.regions, at: 0, with: altered),
+            detail: "Physical region identity policy does not match the physical region collection."
+        )
+    }
+
+    func testPaletteColourPolicyIdentifierMismatchFailsClosed() throws {
+        let fixture = try makeFixture()
+        let colour = fixture.palette.colours[0]
+        var colours = fixture.palette.colours
+        colours[0] = GenerationEngine3PhysicalPaletteColour(
+            identity: GenerationEngine3PhysicalColourIdentity(
+                palettePolicyIdentifier: "ge3.physical-palette.other",
+                redBits: colour.identity.redBits,
+                greenBits: colour.identity.greenBits,
+                blueBits: colour.identity.blueBits
+            ),
+            paintNumber: colour.paintNumber,
+            rgb: colour.rgb,
+            sampleCount: colour.sampleCount
+        )
+        expectPhysicalBasisRejection(
+            fixture,
+            palette: copy(fixture.palette, colours: colours),
+            detail: "Physical palette colour identity does not carry the physical palette policy."
+        )
+    }
+
+    func testRegionColourPolicyIdentifierMismatchFailsClosed() throws {
+        let fixture = try makeFixture()
+        let region = fixture.regions.regions[0]
+        let altered = copy(
+            region,
+            colourIdentity: GenerationEngine3PhysicalColourIdentity(
+                palettePolicyIdentifier: "ge3.physical-palette.other",
+                redBits: region.colourIdentity.redBits,
+                greenBits: region.colourIdentity.greenBits,
+                blueBits: region.colourIdentity.blueBits
+            )
+        )
+        expectPhysicalBasisRejection(
+            fixture,
+            regions: replacingRegion(in: fixture.regions, at: 0, with: altered),
+            detail: "Physical region colour identity does not carry the physical palette policy."
+        )
+    }
+
+    func testRegionRasterDimensionMismatchFailsClosed() throws {
+        let fixture = try makeFixture()
+        let region = fixture.regions.regions[0]
+        let altered = copy(region, rasterWidth: region.rasterWidth + 1)
+        expectPhysicalBasisRejection(
+            fixture,
+            regions: replacingRegion(in: fixture.regions, at: 0, with: altered),
+            detail: "Physical region raster dimensions do not match the physical region collection."
+        )
+    }
+
+    func testLabelMapDimensionMismatchFailsClosed() throws {
+        let fixture = try makeFixture()
+        let labelMap = try GenerationEngine3PhysicalRegionLabelMap(
+            width: 1,
+            height: 1,
+            labels: [0]
+        )
+        XCTAssertNotEqual(labelMap.width, fixture.raster.width)
+        XCTAssertNotEqual(labelMap.height, fixture.raster.height)
+        XCTAssertNotEqual(labelMap.pixelCount, fixture.raster.pixelCount)
+        expectPhysicalBasisRejection(
+            fixture,
+            regions: copy(fixture.regions, labelMap: labelMap),
+            detail: "Physical region label map does not match the physical raster."
+        )
+    }
+
     // MARK: - Fixtures
 
     private struct Fixture {
@@ -719,6 +922,152 @@ final class GenerationEngine3ColourAddressedEvidenceTests: XCTestCase {
             passIdentity: GenerationEngine3PhysicalRegionPassIdentity("pass-region-addressed")
         )
         return (raster, validated.regions, palette)
+    }
+
+    private func expectPhysicalBasisRejection(
+        _ fixture: Fixture,
+        palette: GenerationEngine3PhysicalPalette? = nil,
+        regions: GenerationEngine3PhysicalRegions? = nil,
+        detail: String,
+        file: StaticString = #filePath,
+        line: UInt = #line
+    ) {
+        let suppliedPalette = palette ?? fixture.palette
+        let suppliedRegions = regions ?? fixture.regions
+        let originalPalette = fixture.palette
+        let originalRegions = fixture.regions
+        let paletteBefore = suppliedPalette
+        let regionsBefore = suppliedRegions
+        let rasterBefore = fixture.raster
+        let citationsBefore = fixture.citationIndex
+        let contextBefore = fixture.context
+        do {
+            _ = try build(fixture, palette: suppliedPalette, regions: suppliedRegions)
+            XCTFail(
+                "Validation produced an index for an inconsistent physical basis.",
+                file: file,
+                line: line
+            )
+        } catch {
+            let contract = error as? GenerationEngine3ContractError
+            XCTAssertEqual(contract?.domain, .visualAnalysis, file: file, line: line)
+            XCTAssertEqual(contract?.kind, .contractUnmet, file: file, line: line)
+            XCTAssertEqual(contract?.detail, detail, file: file, line: line)
+        }
+        XCTAssertEqual(suppliedPalette, paletteBefore, file: file, line: line)
+        XCTAssertEqual(suppliedRegions, regionsBefore, file: file, line: line)
+        XCTAssertEqual(fixture.palette, originalPalette, file: file, line: line)
+        XCTAssertEqual(fixture.regions, originalRegions, file: file, line: line)
+        XCTAssertEqual(fixture.raster, rasterBefore, file: file, line: line)
+        XCTAssertEqual(fixture.citationIndex, citationsBefore, file: file, line: line)
+        XCTAssertEqual(fixture.context, contextBefore, file: file, line: line)
+    }
+
+    private func copy(
+        _ binding: GenerationEngine3PhysicalPaletteRasterBinding,
+        interpretationPolicy: GenerationEngine3RasterInterpretationPolicy? = nil,
+        decoderImplementationIdentity: String? = nil,
+        sourceColourInterpretation: GenerationEngine3SourceColourInterpretation? = nil,
+        encodedByteCount: Int? = nil
+    ) -> GenerationEngine3PhysicalPaletteRasterBinding {
+        GenerationEngine3PhysicalPaletteRasterBinding(
+            sourceIdentity: binding.sourceIdentity,
+            interpretationPolicy: interpretationPolicy ?? binding.interpretationPolicy,
+            decoderImplementationIdentity: decoderImplementationIdentity ?? binding.decoderImplementationIdentity,
+            sourceColourInterpretation: sourceColourInterpretation ?? binding.sourceColourInterpretation,
+            width: binding.width,
+            height: binding.height,
+            pixelCount: binding.pixelCount,
+            encodedByteCount: encodedByteCount ?? binding.encodedByteCount
+        )
+    }
+
+    private func copy(
+        _ palette: GenerationEngine3PhysicalPalette,
+        rasterBinding: GenerationEngine3PhysicalPaletteRasterBinding? = nil,
+        colours: [GenerationEngine3PhysicalPaletteColour]? = nil
+    ) -> GenerationEngine3PhysicalPalette {
+        GenerationEngine3PhysicalPalette(
+            policy: palette.policy,
+            passIdentity: palette.passIdentity,
+            runIdentity: palette.runIdentity,
+            configurationIdentity: palette.configurationIdentity,
+            rasterBinding: rasterBinding ?? palette.rasterBinding,
+            colours: colours ?? palette.colours
+        )
+    }
+
+    private func copy(
+        _ lineage: GenerationEngine3PhysicalRegionLineage,
+        encodedByteCount: Int
+    ) -> GenerationEngine3PhysicalRegionLineage {
+        GenerationEngine3PhysicalRegionLineage(
+            sourceIdentity: lineage.sourceIdentity,
+            rasterPolicy: lineage.rasterPolicy,
+            palettePolicy: lineage.palettePolicy,
+            palettePassIdentity: lineage.palettePassIdentity,
+            decoderImplementationIdentity: lineage.decoderImplementationIdentity,
+            sourceColourInterpretation: lineage.sourceColourInterpretation,
+            width: lineage.width,
+            height: lineage.height,
+            pixelCount: lineage.pixelCount,
+            encodedByteCount: encodedByteCount
+        )
+    }
+
+    private func copy(
+        _ region: GenerationEngine3PhysicalRegion,
+        identity: GenerationEngine3PhysicalRegionIdentity? = nil,
+        colourIdentity: GenerationEngine3PhysicalColourIdentity? = nil,
+        rasterWidth: Int? = nil,
+        lineage: GenerationEngine3PhysicalRegionLineage? = nil
+    ) -> GenerationEngine3PhysicalRegion {
+        GenerationEngine3PhysicalRegion(
+            identity: identity ?? region.identity,
+            label: region.label,
+            colourIdentity: colourIdentity ?? region.colourIdentity,
+            paintNumber: region.paintNumber,
+            pixelCount: region.pixelCount,
+            bounds: region.bounds,
+            centroid: region.centroid,
+            spans: region.spans,
+            rasterWidth: rasterWidth ?? region.rasterWidth,
+            rasterHeight: region.rasterHeight,
+            lineage: lineage ?? region.lineage
+        )
+    }
+
+    private func copy(
+        _ regions: GenerationEngine3PhysicalRegions,
+        labelMap: GenerationEngine3PhysicalRegionLabelMap
+    ) -> GenerationEngine3PhysicalRegions {
+        GenerationEngine3PhysicalRegions(
+            policy: regions.policy,
+            passIdentity: regions.passIdentity,
+            runIdentity: regions.runIdentity,
+            configurationIdentity: regions.configurationIdentity,
+            lineage: regions.lineage,
+            regions: regions.regions,
+            labelMap: labelMap
+        )
+    }
+
+    private func replacingRegion(
+        in regions: GenerationEngine3PhysicalRegions,
+        at index: Int,
+        with region: GenerationEngine3PhysicalRegion
+    ) -> GenerationEngine3PhysicalRegions {
+        var records = regions.regions
+        records[index] = region
+        return GenerationEngine3PhysicalRegions(
+            policy: regions.policy,
+            passIdentity: regions.passIdentity,
+            runIdentity: regions.runIdentity,
+            configurationIdentity: regions.configurationIdentity,
+            lineage: regions.lineage,
+            regions: records,
+            labelMap: regions.labelMap
+        )
     }
 
     private func makeRun(

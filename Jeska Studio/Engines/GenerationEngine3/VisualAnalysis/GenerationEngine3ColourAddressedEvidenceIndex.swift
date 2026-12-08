@@ -204,9 +204,60 @@ nonisolated enum GenerationEngine3ColourAddressedEvidenceBuilder {
                 detail: "Colour-addressed evidence palette policy does not match the physical palette."
             )
         }
+        // Stored lineage and structure only. These comparisons do not walk
+        // pixels, recount samples, or verify source bytes.
+        guard palette.rasterBinding.interpretationPolicy == regions.lineage.rasterPolicy else {
+            throw GenerationEngine3ContractError(
+                domain: .visualAnalysis,
+                kind: .contractUnmet,
+                detail: "Colour-addressed evidence raster interpretation policy does not match across the physical passes."
+            )
+        }
+        guard palette.rasterBinding.decoderImplementationIdentity
+                == regions.lineage.decoderImplementationIdentity
+        else {
+            throw GenerationEngine3ContractError(
+                domain: .visualAnalysis,
+                kind: .contractUnmet,
+                detail: "Colour-addressed evidence decoder identity does not match across the physical passes."
+            )
+        }
+        guard palette.rasterBinding.sourceColourInterpretation
+                == regions.lineage.sourceColourInterpretation
+        else {
+            throw GenerationEngine3ContractError(
+                domain: .visualAnalysis,
+                kind: .contractUnmet,
+                detail: "Colour-addressed evidence source colour interpretation does not match across the physical passes."
+            )
+        }
+        guard palette.rasterBinding.encodedByteCount == regions.lineage.encodedByteCount else {
+            throw GenerationEngine3ContractError(
+                domain: .visualAnalysis,
+                kind: .contractUnmet,
+                detail: "Colour-addressed evidence encoded byte count does not match across the physical passes."
+            )
+        }
+        guard regions.labelMap.width == raster.width,
+              regions.labelMap.height == raster.height,
+              regions.labelMap.pixelCount == raster.pixelCount
+        else {
+            throw GenerationEngine3ContractError(
+                domain: .visualAnalysis,
+                kind: .contractUnmet,
+                detail: "Physical region label map does not match the physical raster."
+            )
+        }
 
         var paletteIdentities: Set<GenerationEngine3PhysicalColourIdentity> = []
         for colour in palette.colours {
+            guard colour.identity.palettePolicyIdentifier == palette.policy.identifier else {
+                throw GenerationEngine3ContractError(
+                    domain: .visualAnalysis,
+                    kind: .contractUnmet,
+                    detail: "Physical palette colour identity does not carry the physical palette policy."
+                )
+            }
             guard paletteIdentities.insert(colour.identity).inserted else {
                 throw GenerationEngine3ContractError(
                     domain: .visualAnalysis,
@@ -249,6 +300,22 @@ nonisolated enum GenerationEngine3ColourAddressedEvidenceBuilder {
                     detail: "Physical region pass contains a duplicate region identity."
                 )
             }
+            guard region.identity.regionPolicyIdentifier == regions.policy.identifier else {
+                throw GenerationEngine3ContractError(
+                    domain: .visualAnalysis,
+                    kind: .contractUnmet,
+                    detail: "Physical region identity policy does not match the physical region collection."
+                )
+            }
+            guard region.colourIdentity.palettePolicyIdentifier == palette.policy.identifier,
+                  region.identity.colourIdentity.palettePolicyIdentifier == palette.policy.identifier
+            else {
+                throw GenerationEngine3ContractError(
+                    domain: .visualAnalysis,
+                    kind: .contractUnmet,
+                    detail: "Physical region colour identity does not carry the physical palette policy."
+                )
+            }
             guard region.colourIdentity == region.identity.colourIdentity else {
                 throw GenerationEngine3ContractError(
                     domain: .visualAnalysis,
@@ -261,6 +328,22 @@ nonisolated enum GenerationEngine3ColourAddressedEvidenceBuilder {
                     domain: .visualAnalysis,
                     kind: .contractUnmet,
                     detail: "Physical region names a colour identity absent from the physical palette."
+                )
+            }
+            guard region.lineage == regions.lineage else {
+                throw GenerationEngine3ContractError(
+                    domain: .visualAnalysis,
+                    kind: .contractUnmet,
+                    detail: "Physical region lineage does not match the physical region collection."
+                )
+            }
+            guard region.rasterWidth == regions.lineage.width,
+                  region.rasterHeight == regions.lineage.height
+            else {
+                throw GenerationEngine3ContractError(
+                    domain: .visualAnalysis,
+                    kind: .contractUnmet,
+                    detail: "Physical region raster dimensions do not match the physical region collection."
                 )
             }
         }
