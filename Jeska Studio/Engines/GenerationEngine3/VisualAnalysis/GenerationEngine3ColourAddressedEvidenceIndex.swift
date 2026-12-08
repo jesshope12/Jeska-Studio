@@ -49,7 +49,7 @@ nonisolated struct GenerationEngine3ColourAddressedEvidenceIndex: Sendable, Hash
 
 /// Validates colour-addressed evidence against live physical evidence.
 ///
-/// The approved feature catalogue is empty. An empty record list is a valid
+/// The approved feature registry is empty. An empty record list is a valid
 /// index. Any feature request fails closed. This type does not sort, fill,
 /// or repair a record list into success, and it does not write a facet.
 nonisolated enum GenerationEngine3ColourAddressedEvidenceBuilder {
@@ -58,9 +58,11 @@ nonisolated enum GenerationEngine3ColourAddressedEvidenceBuilder {
 
     /// Approved measurement features.
     ///
-    /// Empty by contract. A future policy is added only by changing this set.
-    /// No feature name, unit, threshold, or formula is declared here.
-    static let approvedFeatures: Set<GenerationEngine3ColourAddressedEvidence.Feature> = []
+    /// Derived from `GenerationEngine3ColourAddressedFeatureRegistry.entries`.
+    /// Empty while that registry is empty. This is not a second admission list.
+    static var approvedFeatures: Set<GenerationEngine3ColourAddressedEvidence.Feature> {
+        GenerationEngine3ColourAddressedFeatureRegistry.approvedFeatures
+    }
 
     /// Validates `records` against the live raster, palette, regions, and citation index.
     ///
@@ -87,6 +89,7 @@ nonisolated enum GenerationEngine3ColourAddressedEvidenceBuilder {
         try validateRecords(
             records,
             context: context,
+            raster: raster,
             palette: palette,
             regions: regions,
             citationIndex: citationIndex
@@ -268,6 +271,7 @@ nonisolated enum GenerationEngine3ColourAddressedEvidenceBuilder {
     private static func validateRecords(
         _ records: [GenerationEngine3ColourAddressedEvidence],
         context: GenerationEngine3ColourAddressedEvidenceContext,
+        raster: GenerationEngine3PhysicalRaster,
         palette: GenerationEngine3PhysicalPalette,
         regions: GenerationEngine3PhysicalRegions,
         citationIndex: GenerationEngine3PhysicalColourCitationIndex
@@ -304,11 +308,69 @@ nonisolated enum GenerationEngine3ColourAddressedEvidenceBuilder {
             }
             previousKey = record.key
         }
-        for record in records where !approvedFeatures.contains(record.feature) {
+        for record in records {
+            guard let entry = GenerationEngine3ColourAddressedFeatureRegistry.entry(
+                for: record.feature
+            ) else {
+                throw GenerationEngine3ContractError(
+                    domain: .visualAnalysis,
+                    kind: .contractUnmet,
+                    detail: "Colour-addressed evidence feature is not in the approved measurement catalogue."
+                )
+            }
+            try admit(
+                record,
+                entry: entry,
+                raster: raster,
+                palette: palette,
+                regions: regions,
+                citationIndex: citationIndex
+            )
+        }
+    }
+
+    /// Checks scope, verified assessment, and recomputed value for one admitted entry.
+    ///
+    /// The registry is empty, so lookup fails before this runs. The verifier
+    /// does not receive the supplied canonical text. A mismatch is rejected
+    /// and the record is not rewritten.
+    private static func admit(
+        _ record: GenerationEngine3ColourAddressedEvidence,
+        entry: GenerationEngine3ColourAddressedFeatureRegistry.Entry,
+        raster: GenerationEngine3PhysicalRaster,
+        palette: GenerationEngine3PhysicalPalette,
+        regions: GenerationEngine3PhysicalRegions,
+        citationIndex: GenerationEngine3PhysicalColourCitationIndex
+    ) throws {
+        switch entry.certainty {
+        case .verified:
+            break
+        }
+        switch record.assessment {
+        case .verified:
+            break
+        }
+        guard entry.permits(record.scope) else {
             throw GenerationEngine3ContractError(
                 domain: .visualAnalysis,
                 kind: .contractUnmet,
-                detail: "Colour-addressed evidence feature is not in the approved measurement catalogue."
+                detail: "Colour-addressed evidence scope is not permitted for the approved measurement."
+            )
+        }
+        let recomputed = try entry.verifier.recompute(
+            scope: record.scope,
+            raster: raster,
+            palette: palette,
+            regions: regions,
+            citationIndex: citationIndex
+        )
+        guard recomputed.canonicalValue == record.canonicalValue,
+              recomputed.assessment == record.assessment
+        else {
+            throw GenerationEngine3ContractError(
+                domain: .visualAnalysis,
+                kind: .contractUnmet,
+                detail: "Colour-addressed evidence canonical value does not match the feature verifier."
             )
         }
     }

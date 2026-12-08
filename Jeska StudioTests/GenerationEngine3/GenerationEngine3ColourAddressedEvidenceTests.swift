@@ -2,8 +2,8 @@
 //  GenerationEngine3ColourAddressedEvidenceTests.swift
 //  Jeska StudioTests
 //
-//  E3.74K — colour-addressed visual evidence contract.
-//  Synthetic physical palette and region fixtures only. No measurement policy.
+//  E3.74K / E3.74L.1A/B — colour-addressed visual evidence contract.
+//  Synthetic physical palette and region fixtures only. No measurement feature.
 //
 
 import Foundation
@@ -12,6 +12,27 @@ import XCTest
 
 final class GenerationEngine3ColourAddressedEvidenceTests: XCTestCase {
     private typealias Support = GenerationEngine3PhysicalRasterTestSupport
+
+    func testEmptyRegistryDerivesAnEmptyApprovedFeatureSet() {
+        XCTAssertTrue(GenerationEngine3ColourAddressedFeatureRegistry.entries.isEmpty)
+        XCTAssertEqual(
+            GenerationEngine3ColourAddressedFeatureRegistry.approvedFeatures,
+            Set(GenerationEngine3ColourAddressedFeatureRegistry.entries.map(\.feature))
+        )
+        XCTAssertEqual(
+            GenerationEngine3ColourAddressedEvidenceBuilder.approvedFeatures,
+            GenerationEngine3ColourAddressedFeatureRegistry.approvedFeatures
+        )
+        XCTAssertTrue(GenerationEngine3ColourAddressedEvidenceBuilder.approvedFeatures.isEmpty)
+        XCTAssertEqual(
+            GenerationEngine3ColourAddressedFeatureRegistry.owningDomain,
+            .visualAnalysis
+        )
+        XCTAssertEqual(
+            GenerationEngine3VisualEvidenceConfidence.allCases.map(\.rawValue),
+            ["strong", "moderate", "weak", "ambiguous", "conflicting"]
+        )
+    }
 
     func testEmptyBuildIsValidatedAndDeterministic() throws {
         let fixture = try makeFixture()
@@ -282,13 +303,14 @@ final class GenerationEngine3ColourAddressedEvidenceTests: XCTestCase {
     func testCanonicalValueParticipatesInEqualityButNotIdentity() throws {
         let fixture = try makeFixture()
         let colour = fixture.palette.colours.map(\.identity).sorted()[0]
-        let one = try proposal(fixture, scope: .colour(colour), canonicalValue: "1", confidence: .strong)
-        let two = try proposal(fixture, scope: .colour(colour), canonicalValue: "2", confidence: .weak)
+        let one = try proposal(fixture, scope: .colour(colour), canonicalValue: "1")
+        let two = try proposal(fixture, scope: .colour(colour), canonicalValue: "2")
 
         XCTAssertEqual(one.key, two.key)
         XCTAssertNotEqual(one, two)
         XCTAssertEqual(one.canonicalValue, "1")
-        XCTAssertEqual(two.confidence, .weak)
+        XCTAssertEqual(one.assessment, .verified)
+        XCTAssertEqual(two.assessment, .verified)
     }
 
     func testRecordDoesNotCopyPhysicalPayload() throws {
@@ -306,6 +328,9 @@ final class GenerationEngine3ColourAddressedEvidenceTests: XCTestCase {
         XCTAssertFalse(text.contains("labelMap"))
         XCTAssertFalse(text.contains("bounds"))
         XCTAssertTrue(text.contains("canonicalValue"))
+        XCTAssertTrue(text.contains("\"assessment\""))
+        XCTAssertTrue(text.contains("\"verified\""))
+        XCTAssertFalse(text.contains("\"confidence\""))
         XCTAssertFalse(text.contains("subjectDistinction"))
     }
 
@@ -454,6 +479,61 @@ final class GenerationEngine3ColourAddressedEvidenceTests: XCTestCase {
         )
     }
 
+    func testMissingOrUnknownAssessmentFailsDecoding() throws {
+        let fixture = try makeFixture()
+        let colour = fixture.palette.colours.map(\.identity).sorted()[0]
+        let record = try proposal(fixture, scope: .colour(colour))
+        let encoded = try JSONEncoder().encode(record)
+        guard var object = try JSONSerialization.jsonObject(with: encoded) as? [String: Any] else {
+            XCTFail("Colour-addressed evidence did not encode as an object.")
+            return
+        }
+
+        object.removeValue(forKey: "assessment")
+        let missing = try JSONSerialization.data(withJSONObject: object)
+        XCTAssertThrowsError(
+            try JSONDecoder().decode(GenerationEngine3ColourAddressedEvidence.self, from: missing)
+        )
+
+        object["assessment"] = ["kind": "strong"]
+        let visualName = try JSONSerialization.data(withJSONObject: object)
+        XCTAssertThrowsError(
+            try JSONDecoder().decode(GenerationEngine3ColourAddressedEvidence.self, from: visualName)
+        )
+
+        object["assessment"] = ["kind": "visual"]
+        let visualCase = try JSONSerialization.data(withJSONObject: object)
+        XCTAssertThrowsError(
+            try JSONDecoder().decode(GenerationEngine3ColourAddressedEvidence.self, from: visualCase)
+        )
+
+        object.removeValue(forKey: "assessment")
+        object["confidence"] = "strong"
+        let legacy = try JSONSerialization.data(withJSONObject: object)
+        XCTAssertThrowsError(
+            try JSONDecoder().decode(GenerationEngine3ColourAddressedEvidence.self, from: legacy)
+        ) { error in
+            guard case DecodingError.dataCorrupted(let context) = error else {
+                XCTFail("Legacy confidence was not rejected as a corrupt assessment.")
+                return
+            }
+            XCTAssertTrue(context.debugDescription.contains("Legacy confidence"))
+        }
+
+        object["assessment"] = ["kind": "verified"]
+        object["confidence"] = "moderate"
+        let migrated = try JSONSerialization.data(withJSONObject: object)
+        XCTAssertThrowsError(
+            try JSONDecoder().decode(GenerationEngine3ColourAddressedEvidence.self, from: migrated)
+        ) { error in
+            guard case DecodingError.dataCorrupted(let context) = error else {
+                XCTFail("A legacy confidence key was accepted beside a verified assessment.")
+                return
+            }
+            XCTAssertTrue(context.debugDescription.contains("Legacy confidence"))
+        }
+    }
+
     // MARK: - Fixtures
 
     private struct Fixture {
@@ -537,7 +617,7 @@ final class GenerationEngine3ColourAddressedEvidenceTests: XCTestCase {
         measurementPolicyIdentifier: String = "ge3.colour-addressed.unapproved",
         featureIdentifier: String = "unapproved",
         canonicalValue: String = "value",
-        confidence: GenerationEngine3VisualEvidenceConfidence = .moderate
+        assessment: GenerationEngine3ColourAddressedMeasurementAssessment = .verified
     ) throws -> GenerationEngine3ColourAddressedEvidence {
         try GenerationEngine3ColourAddressedEvidence(
             analysisPassIdentity: fixture.context.analysisPassIdentity,
@@ -550,7 +630,7 @@ final class GenerationEngine3ColourAddressedEvidenceTests: XCTestCase {
             palettePassIdentity: fixture.context.palettePassIdentity,
             regionPassIdentity: fixture.context.regionPassIdentity,
             canonicalValue: canonicalValue,
-            confidence: confidence
+            assessment: assessment
         )
     }
 

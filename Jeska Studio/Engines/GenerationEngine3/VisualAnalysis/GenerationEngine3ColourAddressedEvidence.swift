@@ -27,7 +27,7 @@ nonisolated struct GenerationEngine3ColourAddressedEvidence: Sendable, Hashable,
         let featureIdentifier: String
     }
 
-    /// Identity of one measurement. The canonical value and confidence are not
+    /// Identity of one measurement. The canonical value and assessment are not
     /// part of this key, so they cannot drift from it or split one measurement
     /// into two identities.
     struct Key: Hashable, Sendable, Comparable {
@@ -87,12 +87,14 @@ nonisolated struct GenerationEngine3ColourAddressedEvidence: Sendable, Hashable,
     /// values for the same key are a duplicate, not two measurements.
     let canonicalValue: String
 
-    /// Confidence of this proposed measurement.
+    /// Verification class of this proposal.
     ///
-    /// Not coverage, not a default, and not an artistic judgement. This
-    /// milestone does not fabricate a confidence for an admitted record
-    /// because it admits none.
-    let confidence: GenerationEngine3VisualEvidenceConfidence
+    /// `.verified` names that class. It is not visual confidence, and it is
+    /// not catalogue admission. A structural record may store it before
+    /// validation. Only successful construction of
+    /// `GenerationEngine3ColourAddressedEvidenceIndex` establishes that the
+    /// registry admitted the record.
+    let assessment: GenerationEngine3ColourAddressedMeasurementAssessment
 
     /// Key derived from the identity fields.
     var key: Key {
@@ -128,7 +130,7 @@ nonisolated struct GenerationEngine3ColourAddressedEvidence: Sendable, Hashable,
         palettePassIdentity: GenerationEngine3PhysicalPalettePassIdentity,
         regionPassIdentity: GenerationEngine3PhysicalRegionPassIdentity,
         canonicalValue: String,
-        confidence: GenerationEngine3VisualEvidenceConfidence
+        assessment: GenerationEngine3ColourAddressedMeasurementAssessment
     ) throws {
         if measurementPolicyIdentifier.isEmpty {
             throw GenerationEngine3ContractError(
@@ -163,7 +165,7 @@ nonisolated struct GenerationEngine3ColourAddressedEvidence: Sendable, Hashable,
         self.palettePassIdentity = palettePassIdentity
         self.regionPassIdentity = regionPassIdentity
         self.canonicalValue = canonicalValue
-        self.confidence = confidence
+        self.assessment = assessment
     }
 
     /// Whether this proposal carries the collection’s shared lineage.
@@ -183,10 +185,7 @@ nonisolated struct GenerationEngine3ColourAddressedEvidence: Sendable, Hashable,
         if lhs.key != rhs.key {
             return lhs.key < rhs.key
         }
-        if lhs.canonicalValue != rhs.canonicalValue {
-            return lhs.canonicalValue < rhs.canonicalValue
-        }
-        return lhs.confidence.rawValue < rhs.confidence.rawValue
+        return lhs.canonicalValue < rhs.canonicalValue
     }
 
     private static func validateCanonicalScope(
@@ -233,6 +232,7 @@ nonisolated struct GenerationEngine3ColourAddressedEvidence: Sendable, Hashable,
         case palettePassIdentity
         case regionPassIdentity
         case canonicalValue
+        case assessment
         case confidence
     }
 
@@ -269,9 +269,16 @@ nonisolated struct GenerationEngine3ColourAddressedEvidence: Sendable, Hashable,
             forKey: .regionPassIdentity
         )
         let canonicalValue = try container.decode(String.self, forKey: .canonicalValue)
-        let confidence = try container.decode(
-            GenerationEngine3VisualEvidenceConfidence.self,
-            forKey: .confidence
+        if container.contains(.confidence) {
+            throw DecodingError.dataCorruptedError(
+                forKey: .confidence,
+                in: container,
+                debugDescription: "Colour-addressed evidence does not accept visual confidence. Legacy confidence is not a verified assessment."
+            )
+        }
+        let assessment = try container.decode(
+            GenerationEngine3ColourAddressedMeasurementAssessment.self,
+            forKey: .assessment
         )
         try self.init(
             analysisPassIdentity: analysisPassIdentity,
@@ -284,7 +291,7 @@ nonisolated struct GenerationEngine3ColourAddressedEvidence: Sendable, Hashable,
             palettePassIdentity: palettePassIdentity,
             regionPassIdentity: regionPassIdentity,
             canonicalValue: canonicalValue,
-            confidence: confidence
+            assessment: assessment
         )
     }
 
@@ -300,6 +307,6 @@ nonisolated struct GenerationEngine3ColourAddressedEvidence: Sendable, Hashable,
         try container.encode(palettePassIdentity, forKey: .palettePassIdentity)
         try container.encode(regionPassIdentity, forKey: .regionPassIdentity)
         try container.encode(canonicalValue, forKey: .canonicalValue)
-        try container.encode(confidence, forKey: .confidence)
+        try container.encode(assessment, forKey: .assessment)
     }
 }
