@@ -423,6 +423,15 @@ nonisolated enum GenerationEngine3RuntimeComposer {
             operation: "Spatial Interpretation"
         )
 
+        // Empty association beside the evidence index. The result is not
+        // part of Artistic Intent or the composition result.
+        _ = try GenerationEngine3ArtisticFindingEvidenceAssociationBuilder.build(
+            collection: try GenerationEngine3ArtisticFindingEvidenceAssociationCollection(),
+            findings: artisticFindings,
+            colourAddressedEvidence: colourAddressedEvidence,
+            run: run
+        )
+
         let intentResult = try publicationStage("semantic.artisticIntentAssembly") {
             try GenerationEngine3ArtisticIntentAssembler.assemble(
                 collection: artisticFindings,
