@@ -2,8 +2,9 @@
 //  GenerationEngine3ColourAddressedEvidenceTests.swift
 //  Jeska StudioTests
 //
-//  E3.74K / E3.74L.1A/B / E3.74L.2 / E3.74L.3 — colour-addressed visual evidence.
-//  Synthetic physical fixtures. One span-derived region pixel-count measurement.
+//  E3.74K / E3.74L.1A/B / E3.74L.2 / E3.74L.3 / E3.74L.4 — colour-addressed visual evidence.
+//  Synthetic physical fixtures. Span-derived region pixel count, bounding-box
+//  width, and bounding-box height.
 //
 
 import Foundation
@@ -13,17 +14,28 @@ import XCTest
 final class GenerationEngine3ColourAddressedEvidenceTests: XCTestCase {
     private typealias Support = GenerationEngine3PhysicalRasterTestSupport
 
-    func testRegistryAdmitsOnlyTheRegionPixelCountMeasurement() {
+    func testRegistryAdmitsRegionPixelCountAndBoundingBoxExtents() {
         let entries = GenerationEngine3ColourAddressedFeatureRegistry.entries
-        XCTAssertEqual(entries.count, 1)
-        let entry = entries[0]
-        XCTAssertEqual(entry.feature.featureIdentifier, "regionPixelCount")
+        XCTAssertEqual(entries.count, 3)
         XCTAssertEqual(
-            entry.feature.measurementPolicyIdentifier,
-            "ge3.colour-addressed.region-pixel-count.v1"
+            entries.map(\.feature.featureIdentifier),
+            ["regionPixelCount", "regionBoundingBoxWidth", "regionBoundingBoxHeight"]
         )
-        XCTAssertEqual(entry.permittedScopes, [.region])
-        XCTAssertEqual(entry.certainty, .verified)
+        XCTAssertEqual(
+            entries.map(\.feature.measurementPolicyIdentifier),
+            [
+                "ge3.colour-addressed.region-pixel-count.v1",
+                "ge3.colour-addressed.region-bounding-box-width.v1",
+                "ge3.colour-addressed.region-bounding-box-height.v1",
+            ]
+        )
+        XCTAssertFalse(
+            entries.contains { $0.feature.featureIdentifier == "regionBoundingBoxArea" }
+        )
+        for entry in entries {
+            XCTAssertEqual(entry.permittedScopes, [.region])
+            XCTAssertEqual(entry.certainty, .verified)
+        }
         XCTAssertEqual(
             GenerationEngine3ColourAddressedFeatureRegistry.approvedFeatures,
             Set(entries.map(\.feature))
@@ -766,7 +778,7 @@ final class GenerationEngine3ColourAddressedEvidenceTests: XCTestCase {
 
     func testEmptyEvidenceStillProducesEmptyIndex() throws {
         let fixture = try makeFixture()
-        XCTAssertEqual(GenerationEngine3ColourAddressedFeatureRegistry.entries.count, 1)
+        XCTAssertEqual(GenerationEngine3ColourAddressedFeatureRegistry.entries.count, 3)
         let index = try build(fixture, records: [])
 
         XCTAssertTrue(index.isEmpty)
@@ -1045,6 +1057,553 @@ final class GenerationEngine3ColourAddressedEvidenceTests: XCTestCase {
         )
     }
 
+    func testOnePixelRegionBoundingBoxIsOneByOne() throws {
+        let fixture = try makeFixture()
+        let region = try onePixelRegion(in: fixture)
+        XCTAssertEqual(region.bounds.minX, 1)
+        XCTAssertEqual(region.bounds.minY, 1)
+        XCTAssertEqual(region.bounds.maxX, 1)
+        XCTAssertEqual(region.bounds.maxY, 1)
+        XCTAssertEqual(spanDerivedCount(region), 1)
+        let records = try extentRecords(
+            fixture,
+            region: region,
+            width: "1",
+            height: "1",
+            pixelCount: "1"
+        )
+        let spansBefore = region.spans
+        let index = try build(fixture, records: records)
+
+        XCTAssertEqual(index.records, records)
+        XCTAssertEqual(records.map(\.canonicalValue), ["1", "1", "1"])
+        XCTAssertEqual(records.map(\.assessment), [.verified, .verified, .verified])
+        XCTAssertEqual(region.spans, spansBefore)
+        for record in records {
+            XCTAssertEqual(UInt64(record.canonicalValue).map(String.init), record.canonicalValue)
+        }
+    }
+
+    func testLShapedRegionBoundingBoxIsTwoByTwoWhilePixelCountIsThree() throws {
+        let fixture = try makeFixture()
+        let region = try lShapedRegion(in: fixture)
+        XCTAssertEqual(region.bounds.minX, 0)
+        XCTAssertEqual(region.bounds.minY, 0)
+        XCTAssertEqual(region.bounds.maxX, 1)
+        XCTAssertEqual(region.bounds.maxY, 1)
+        XCTAssertEqual(spanDerivedCount(region), 3)
+        let records = try extentRecords(
+            fixture,
+            region: region,
+            width: "2",
+            height: "2",
+            pixelCount: "3"
+        )
+        let spansBefore = region.spans
+        let index = try build(fixture, records: records)
+
+        XCTAssertEqual(index.records, records)
+        XCTAssertEqual(records.map(\.canonicalValue), ["2", "2", "3"])
+        XCTAssertNotEqual(records[0].canonicalValue, records[2].canonicalValue)
+        XCTAssertEqual(region.spans, spansBefore)
+    }
+
+    func testSolidRectangleBoundingBoxMatchesItsPixelExtent() throws {
+        let red = try GenerationEngine3PhysicalRGB(red: 1, green: 0, blue: 0)
+        let fixture = try makeFixture(pixels: [red, red, red, red], width: 2, height: 2)
+        XCTAssertEqual(fixture.regions.regions.count, 1)
+        let region = fixture.regions.regions[0]
+        XCTAssertEqual(region.bounds.minX, 0)
+        XCTAssertEqual(region.bounds.minY, 0)
+        XCTAssertEqual(region.bounds.maxX, 1)
+        XCTAssertEqual(region.bounds.maxY, 1)
+        XCTAssertEqual(spanDerivedCount(region), 4)
+        let records = try extentRecords(
+            fixture,
+            region: region,
+            width: "2",
+            height: "2",
+            pixelCount: "4"
+        )
+        let index = try build(fixture, records: records)
+
+        XCTAssertEqual(index.records, records)
+        XCTAssertEqual(records.map(\.canonicalValue), ["2", "2", "4"])
+        XCTAssertNotEqual(records[0].canonicalValue, records[2].canonicalValue)
+    }
+
+    func testAdjacentSpansProduceBoundingBoxWidthTwoAndHeightOne() throws {
+        let fixture = try makeFixture()
+        let region = try lShapedRegion(in: fixture)
+        XCTAssertGreaterThanOrEqual(region.rasterWidth, 2)
+        let spans = [
+            GenerationEngine3PhysicalRegionSpan(y: 0, xStart: 0, xEnd: 1),
+            GenerationEngine3PhysicalRegionSpan(y: 0, xStart: 1, xEnd: 2),
+        ]
+        XCTAssertEqual(spans[0].xEnd, spans[1].xStart)
+        let altered = copy(
+            region,
+            bounds: GenerationEngine3PhysicalRegionBounds(minX: 0, minY: 0, maxX: 1, maxY: 0),
+            spans: spans
+        )
+        let regions = replacingRegion(in: fixture.regions, at: 0, with: altered)
+        let records = try extentRecords(fixture, region: altered, width: "2", height: "1")
+        let index = try build(fixture, records: records, regions: regions)
+
+        XCTAssertEqual(index.records, records)
+        XCTAssertEqual(records.map(\.canonicalValue), ["1", "2"])
+        XCTAssertEqual(regions.regions[0].spans, spans)
+    }
+
+    func testPermutedSpansProduceTheSameBoundingBox() throws {
+        let fixture = try makeFixture()
+        let region = try lShapedRegion(in: fixture)
+        let forward = region.spans
+        let reversed = Array(forward.reversed())
+        XCTAssertGreaterThanOrEqual(forward.count, 2)
+        XCTAssertNotEqual(forward.map(\.y), reversed.map(\.y))
+        let altered = copy(region, spans: reversed)
+        let regions = replacingRegion(in: fixture.regions, at: 0, with: altered)
+        let records = try extentRecords(fixture, region: altered, width: "2", height: "2")
+        let index = try build(fixture, records: records, regions: regions)
+
+        XCTAssertEqual(index.records, records)
+        XCTAssertEqual(regions.regions[0].spans, reversed)
+        XCTAssertEqual(regions.regions[0].bounds, region.bounds)
+    }
+
+    func testBoundingBoxIgnoresStoredPixelCountAndCentroid() throws {
+        let fixture = try makeFixture()
+        let region = try lShapedRegion(in: fixture)
+        let centroid = GenerationEngine3PhysicalRegionCentroid(
+            sumX: region.centroid.sumX,
+            sumY: region.centroid.sumY,
+            pixelCount: region.centroid.pixelCount &+ 50
+        )
+        let altered = copy(region, pixelCount: region.pixelCount &+ 100, centroid: centroid)
+        XCTAssertNotEqual(String(altered.pixelCount), "2")
+        XCTAssertNotEqual(String(altered.centroid.pixelCount), "2")
+        let regions = replacingRegion(in: fixture.regions, at: 0, with: altered)
+        let records = try extentRecords(fixture, region: altered, width: "2", height: "2")
+        let index = try build(fixture, records: records, regions: regions)
+
+        XCTAssertEqual(index.records, records)
+        XCTAssertEqual(regions.regions[0].pixelCount, altered.pixelCount)
+        XCTAssertEqual(regions.regions[0].centroid, centroid)
+        XCTAssertEqual(regions.regions[0].spans, region.spans)
+
+        for side in [BoundingBoxSide.height, .width] {
+            for stale in [String(altered.pixelCount), String(altered.centroid.pixelCount)] {
+                try expectBoundingBoxRejection(
+                    fixture,
+                    regions: regions,
+                    side: side,
+                    canonicalValue: stale,
+                    detail: "Colour-addressed evidence canonical value does not match the feature verifier."
+                )
+            }
+        }
+    }
+
+    func testBoundingBoxRestoresAndRevalidates() throws {
+        let fixture = try makeFixture()
+        let region = try lShapedRegion(in: fixture)
+        let records = try extentRecords(
+            fixture,
+            region: region,
+            width: "2",
+            height: "2",
+            pixelCount: "3"
+        )
+        let index = try build(fixture, records: records)
+        let structural = try GenerationEngine3ColourAddressedEvidenceCollection(
+            context: fixture.context,
+            records: index.records
+        )
+        let decoded = try JSONDecoder().decode(
+            GenerationEngine3ColourAddressedEvidenceCollection.self,
+            from: JSONEncoder().encode(structural)
+        )
+        let revalidated = try revalidate(decoded, fixture: fixture)
+
+        XCTAssertEqual(revalidated, index)
+        XCTAssertEqual(revalidated.records.map(\.canonicalValue), ["2", "2", "3"])
+        XCTAssertEqual(decoded, structural)
+    }
+
+    func testChangedSpansFailBoundingBoxRevalidation() throws {
+        let fixture = try makeFixture()
+        let region = try lShapedRegion(in: fixture)
+        for side in [BoundingBoxSide.height, .width] {
+            let record = try boundingBoxRecord(
+                fixture,
+                region: region,
+                side: side,
+                canonicalValue: "2"
+            )
+            let structural = try GenerationEngine3ColourAddressedEvidenceCollection(
+                context: fixture.context,
+                records: [record]
+            )
+            let before = structural
+            let replacement = copy(
+                region,
+                bounds: GenerationEngine3PhysicalRegionBounds(minX: 0, minY: 0, maxX: 0, maxY: 0),
+                spans: [GenerationEngine3PhysicalRegionSpan(y: 0, xStart: 0, xEnd: 1)]
+            )
+            let regions = replacingRegion(in: fixture.regions, at: 0, with: replacement)
+            XCTAssertThrowsError(
+                try GenerationEngine3ColourAddressedEvidenceBuilder.revalidate(
+                    structural,
+                    raster: fixture.raster,
+                    palette: fixture.palette,
+                    regions: regions,
+                    citationIndex: fixture.citationIndex
+                )
+            ) { error in
+                let contract = error as? GenerationEngine3ContractError
+                XCTAssertEqual(contract?.kind, .contractUnmet)
+                XCTAssertEqual(
+                    contract?.detail,
+                    "Colour-addressed evidence canonical value does not match the feature verifier."
+                )
+            }
+            XCTAssertEqual(structural, before)
+            XCTAssertEqual(structural.records, [record])
+            XCTAssertEqual(fixture.regions.regions[0].spans, region.spans)
+        }
+    }
+
+    func testChangedBoundsFailBoundingBoxRevalidation() throws {
+        let fixture = try makeFixture()
+        let region = try lShapedRegion(in: fixture)
+        for side in [BoundingBoxSide.height, .width] {
+            let record = try boundingBoxRecord(
+                fixture,
+                region: region,
+                side: side,
+                canonicalValue: "2"
+            )
+            let structural = try GenerationEngine3ColourAddressedEvidenceCollection(
+                context: fixture.context,
+                records: [record]
+            )
+            let before = structural
+            let replacement = copy(
+                region,
+                bounds: GenerationEngine3PhysicalRegionBounds(
+                    minX: region.bounds.minX,
+                    minY: region.bounds.minY,
+                    maxX: region.bounds.maxX + 1,
+                    maxY: region.bounds.maxY
+                )
+            )
+            let regions = replacingRegion(in: fixture.regions, at: 0, with: replacement)
+            XCTAssertThrowsError(
+                try GenerationEngine3ColourAddressedEvidenceBuilder.revalidate(
+                    structural,
+                    raster: fixture.raster,
+                    palette: fixture.palette,
+                    regions: regions,
+                    citationIndex: fixture.citationIndex
+                )
+            ) { error in
+                let contract = error as? GenerationEngine3ContractError
+                XCTAssertEqual(contract?.kind, .contractUnmet)
+                XCTAssertEqual(
+                    contract?.detail,
+                    "Colour-addressed region bounding box disagrees with the stored region bounds."
+                )
+            }
+            XCTAssertEqual(structural, before)
+            XCTAssertEqual(region.bounds.maxX, 1)
+            XCTAssertEqual(fixture.regions.regions[0].bounds, region.bounds)
+        }
+    }
+
+    func testBoundingBoxRejectsEmptyAndInvalidSpans() throws {
+        let fixture = try makeFixture()
+        let base = try lShapedRegion(in: fixture)
+        let cases: [(spans: [GenerationEngine3PhysicalRegionSpan], detail: String)] = [
+            ([], "Colour-addressed region bounding box requires at least one span."),
+            (
+                [GenerationEngine3PhysicalRegionSpan(y: 0, xStart: 0, xEnd: 0)],
+                "Colour-addressed region bounding box span is empty or inverted."
+            ),
+            (
+                [GenerationEngine3PhysicalRegionSpan(y: 0, xStart: 1, xEnd: 0)],
+                "Colour-addressed region bounding box span is empty or inverted."
+            ),
+        ]
+        for side in [BoundingBoxSide.height, .width] {
+            for item in cases {
+                let region = copy(base, spans: item.spans)
+                try expectBoundingBoxRejection(
+                    fixture,
+                    regions: replacingRegion(in: fixture.regions, at: 0, with: region),
+                    side: side,
+                    canonicalValue: "1",
+                    detail: item.detail
+                )
+            }
+        }
+    }
+
+    func testBoundingBoxRejectsOutOfRangeCoordinates() throws {
+        let fixture = try makeFixture()
+        let base = try lShapedRegion(in: fixture)
+        let width = base.rasterWidth
+        let height = base.rasterHeight
+        let cases: [(spans: [GenerationEngine3PhysicalRegionSpan], detail: String)] = [
+            (
+                [GenerationEngine3PhysicalRegionSpan(y: 0, xStart: -1, xEnd: 1)],
+                "Colour-addressed region bounding box span start is outside the region raster."
+            ),
+            (
+                [GenerationEngine3PhysicalRegionSpan(y: 0, xStart: width, xEnd: width + 1)],
+                "Colour-addressed region bounding box span start is outside the region raster."
+            ),
+            (
+                [GenerationEngine3PhysicalRegionSpan(y: 0, xStart: 0, xEnd: width + 1)],
+                "Colour-addressed region bounding box span end is outside the region raster."
+            ),
+            (
+                [GenerationEngine3PhysicalRegionSpan(y: -1, xStart: 0, xEnd: 1)],
+                "Colour-addressed region bounding box span row is outside the region raster."
+            ),
+            (
+                [GenerationEngine3PhysicalRegionSpan(y: height, xStart: 0, xEnd: 1)],
+                "Colour-addressed region bounding box span row is outside the region raster."
+            ),
+        ]
+        for side in [BoundingBoxSide.height, .width] {
+            for item in cases {
+                let region = copy(base, spans: item.spans)
+                try expectBoundingBoxRejection(
+                    fixture,
+                    regions: replacingRegion(in: fixture.regions, at: 0, with: region),
+                    side: side,
+                    canonicalValue: "1",
+                    detail: item.detail
+                )
+            }
+        }
+    }
+
+    func testBoundingBoxRejectsOverlappingSpans() throws {
+        let fixture = try makeFixture()
+        let base = try lShapedRegion(in: fixture)
+        let region = copy(
+            base,
+            spans: [
+                GenerationEngine3PhysicalRegionSpan(y: 0, xStart: 0, xEnd: 2),
+                GenerationEngine3PhysicalRegionSpan(y: 0, xStart: 1, xEnd: 2),
+            ]
+        )
+        for side in [BoundingBoxSide.height, .width] {
+            try expectBoundingBoxRejection(
+                fixture,
+                regions: replacingRegion(in: fixture.regions, at: 0, with: region),
+                side: side,
+                canonicalValue: "2",
+                detail: "Colour-addressed region bounding box spans overlap."
+            )
+        }
+    }
+
+    func testBoundingBoxRejectsNonPositiveRasterDimensions() throws {
+        let fixture = try makeFixture()
+        let base = try lShapedRegion(in: fixture)
+        for side in [BoundingBoxSide.height, .width] {
+            for region in [
+                copy(base, rasterWidth: 0),
+                copy(base, rasterHeight: -1),
+            ] {
+                try expectBoundingBoxRejection(
+                    fixture,
+                    regions: replacingRegion(in: fixture.regions, at: 0, with: region),
+                    side: side,
+                    canonicalValue: "2",
+                    detail: "Physical region raster dimensions do not match the physical region collection."
+                )
+            }
+        }
+    }
+
+    func testBoundingBoxRejectsStoredBoundsThatDisagreeWithSpans() throws {
+        let fixture = try makeFixture()
+        let region = try lShapedRegion(in: fixture)
+        let altered = copy(
+            region,
+            bounds: GenerationEngine3PhysicalRegionBounds(
+                minX: region.bounds.minX,
+                minY: region.bounds.minY,
+                maxX: region.bounds.maxX + 1,
+                maxY: region.bounds.maxY
+            )
+        )
+        XCTAssertEqual(altered.spans, region.spans)
+        for side in [BoundingBoxSide.height, .width] {
+            try expectBoundingBoxRejection(
+                fixture,
+                regions: replacingRegion(in: fixture.regions, at: 0, with: altered),
+                side: side,
+                canonicalValue: "2",
+                detail: "Colour-addressed region bounding box disagrees with the stored region bounds."
+            )
+        }
+    }
+
+    func testBoundingBoxRejectsRegionRasterDimensionsThatDisagreeWithTheRaster() throws {
+        let fixture = try makeFixture()
+        let region = try lShapedRegion(in: fixture)
+        let widened = copy(region, rasterWidth: region.rasterWidth + 1)
+        let relineaged = copy(
+            region,
+            lineage: copy(region.lineage, width: region.lineage.width + 1)
+        )
+        for side in [BoundingBoxSide.height, .width] {
+            try expectBoundingBoxRejection(
+                fixture,
+                regions: replacingRegion(in: fixture.regions, at: 0, with: widened),
+                side: side,
+                canonicalValue: "2",
+                detail: "Physical region raster dimensions do not match the physical region collection."
+            )
+            try expectBoundingBoxRejection(
+                fixture,
+                regions: replacingRegion(in: fixture.regions, at: 0, with: relineaged),
+                side: side,
+                canonicalValue: "2",
+                detail: "Physical region lineage does not match the physical region collection."
+            )
+        }
+    }
+
+    func testBoundingBoxRejectsWrongScope() throws {
+        let fixture = try makeFixture()
+        let region = try lShapedRegion(in: fixture)
+        let other = try onePixelRegion(in: fixture)
+        let colourScope = try proposal(
+            fixture,
+            scope: .colour(region.colourIdentity),
+            measurementPolicyIdentifier: BoundingBoxSide.width.measurementPolicyIdentifier,
+            featureIdentifier: BoundingBoxSide.width.featureIdentifier,
+            canonicalValue: "2"
+        )
+        let relationship = try GenerationEngine3ColourAddressedEvidenceScope.resolvingRegionRelationship(
+            region.identity,
+            other.identity
+        )
+        let relationshipScope = try proposal(
+            fixture,
+            scope: relationship,
+            measurementPolicyIdentifier: BoundingBoxSide.height.measurementPolicyIdentifier,
+            featureIdentifier: BoundingBoxSide.height.featureIdentifier,
+            canonicalValue: "2"
+        )
+        for record in [colourScope, relationshipScope] {
+            let records = [record]
+            let before = records
+            let regionsBefore = fixture.regions
+            let rasterBefore = fixture.raster
+            XCTAssertThrowsError(try build(fixture, records: records)) { error in
+                let contract = error as? GenerationEngine3ContractError
+                XCTAssertEqual(contract?.domain, .visualAnalysis)
+                XCTAssertEqual(contract?.kind, .contractUnmet)
+                XCTAssertEqual(
+                    contract?.detail,
+                    "Colour-addressed evidence scope is not permitted for the approved measurement."
+                )
+            }
+            XCTAssertEqual(records, before)
+            XCTAssertEqual(fixture.regions, regionsBefore)
+            XCTAssertEqual(fixture.raster, rasterBefore)
+        }
+    }
+
+    func testBoundingBoxAreaIsNotAnApprovedFeature() throws {
+        let fixture = try makeFixture()
+        let region = try lShapedRegion(in: fixture)
+        let record = try proposal(
+            fixture,
+            scope: .region(region.identity),
+            measurementPolicyIdentifier: "ge3.colour-addressed.region-bounding-box-area.v1",
+            featureIdentifier: "regionBoundingBoxArea",
+            canonicalValue: "4"
+        )
+        let records = [record]
+        let before = records
+        let regionsBefore = fixture.regions
+        XCTAssertThrowsError(try build(fixture, records: records)) { error in
+            let contract = error as? GenerationEngine3ContractError
+            XCTAssertEqual(contract?.domain, .visualAnalysis)
+            XCTAssertEqual(contract?.kind, .contractUnmet)
+            XCTAssertEqual(
+                contract?.detail,
+                "Colour-addressed evidence feature is not in the approved measurement catalogue."
+            )
+        }
+        XCTAssertEqual(records, before)
+        XCTAssertEqual(fixture.regions, regionsBefore)
+        XCTAssertNil(
+            GenerationEngine3ColourAddressedFeatureRegistry.entry(for: record.feature)
+        )
+    }
+
+    func testBoundingBoxRejectsIncorrectCanonicalStrings() throws {
+        let fixture = try makeFixture()
+        let region = try lShapedRegion(in: fixture)
+        let regions = fixture.regions
+        let rejected = ["02", " 2", "2 ", "+2", "2px", "3", "4", "0"]
+        for side in [BoundingBoxSide.height, .width] {
+            for canonicalValue in rejected {
+                try expectBoundingBoxRejection(
+                    fixture,
+                    regions: regions,
+                    side: side,
+                    canonicalValue: canonicalValue,
+                    detail: "Colour-addressed evidence canonical value does not match the feature verifier."
+                )
+            }
+        }
+    }
+
+    func testBoundingBoxRejectsDuplicateIdentities() throws {
+        let fixture = try makeFixture()
+        let region = try lShapedRegion(in: fixture)
+        let first = try boundingBoxRecord(
+            fixture,
+            region: region,
+            side: .width,
+            canonicalValue: "2"
+        )
+        let second = try boundingBoxRecord(
+            fixture,
+            region: region,
+            side: .width,
+            canonicalValue: "1"
+        )
+        XCTAssertEqual(first.key, second.key)
+        XCTAssertNotEqual(first, second)
+        let records = [first, second]
+        let before = records
+        let regionsBefore = fixture.regions
+        let rasterBefore = fixture.raster
+        XCTAssertThrowsError(try build(fixture, records: records)) { error in
+            let contract = error as? GenerationEngine3ContractError
+            XCTAssertEqual(contract?.domain, .visualAnalysis)
+            XCTAssertEqual(contract?.kind, .contractUnmet)
+            XCTAssertEqual(
+                contract?.detail,
+                "Colour-addressed evidence identity is duplicated."
+            )
+        }
+        XCTAssertEqual(records, before)
+        XCTAssertEqual(fixture.regions, regionsBefore)
+        XCTAssertEqual(fixture.raster, rasterBefore)
+    }
+
     // MARK: - Fixtures
 
     private struct Fixture {
@@ -1063,10 +1622,18 @@ final class GenerationEngine3ColourAddressedEvidenceTests: XCTestCase {
     }
 
     private func makeFixture() throws -> Fixture {
+        try makeFixture(pixels: try frequencyPixels(), width: 2, height: 2)
+    }
+
+    private func makeFixture(
+        pixels: [GenerationEngine3PhysicalRGB],
+        width: Int,
+        height: Int
+    ) throws -> Fixture {
         let (raster, regions, palette) = try materialize(
-            pixels: try frequencyPixels(),
-            width: 2,
-            height: 2
+            pixels: pixels,
+            width: width,
+            height: height
         )
         let citationIndex = try GenerationEngine3PhysicalColourCitationBuilder.build(
             palette: palette,
@@ -1307,7 +1874,9 @@ final class GenerationEngine3ColourAddressedEvidenceTests: XCTestCase {
 
     private func copy(
         _ lineage: GenerationEngine3PhysicalRegionLineage,
-        encodedByteCount: Int
+        width: Int? = nil,
+        height: Int? = nil,
+        encodedByteCount: Int? = nil
     ) -> GenerationEngine3PhysicalRegionLineage {
         GenerationEngine3PhysicalRegionLineage(
             sourceIdentity: lineage.sourceIdentity,
@@ -1316,10 +1885,10 @@ final class GenerationEngine3ColourAddressedEvidenceTests: XCTestCase {
             palettePassIdentity: lineage.palettePassIdentity,
             decoderImplementationIdentity: lineage.decoderImplementationIdentity,
             sourceColourInterpretation: lineage.sourceColourInterpretation,
-            width: lineage.width,
-            height: lineage.height,
+            width: width ?? lineage.width,
+            height: height ?? lineage.height,
             pixelCount: lineage.pixelCount,
-            encodedByteCount: encodedByteCount
+            encodedByteCount: encodedByteCount ?? lineage.encodedByteCount
         )
     }
 
@@ -1328,6 +1897,7 @@ final class GenerationEngine3ColourAddressedEvidenceTests: XCTestCase {
         identity: GenerationEngine3PhysicalRegionIdentity? = nil,
         colourIdentity: GenerationEngine3PhysicalColourIdentity? = nil,
         pixelCount: UInt64? = nil,
+        bounds: GenerationEngine3PhysicalRegionBounds? = nil,
         centroid: GenerationEngine3PhysicalRegionCentroid? = nil,
         spans: [GenerationEngine3PhysicalRegionSpan]? = nil,
         rasterWidth: Int? = nil,
@@ -1340,7 +1910,7 @@ final class GenerationEngine3ColourAddressedEvidenceTests: XCTestCase {
             colourIdentity: colourIdentity ?? region.colourIdentity,
             paintNumber: region.paintNumber,
             pixelCount: pixelCount ?? region.pixelCount,
-            bounds: region.bounds,
+            bounds: bounds ?? region.bounds,
             centroid: centroid ?? region.centroid,
             spans: spans ?? region.spans,
             rasterWidth: rasterWidth ?? region.rasterWidth,
@@ -1408,6 +1978,132 @@ final class GenerationEngine3ColourAddressedEvidenceTests: XCTestCase {
             featureIdentifier: "regionPixelCount",
             canonicalValue: canonicalValue ?? String(spanDerivedCount(region))
         )
+    }
+
+    private enum BoundingBoxSide {
+        case width
+        case height
+
+        var featureIdentifier: String {
+            switch self {
+            case .width:
+                return "regionBoundingBoxWidth"
+            case .height:
+                return "regionBoundingBoxHeight"
+            }
+        }
+
+        var measurementPolicyIdentifier: String {
+            switch self {
+            case .width:
+                return "ge3.colour-addressed.region-bounding-box-width.v1"
+            case .height:
+                return "ge3.colour-addressed.region-bounding-box-height.v1"
+            }
+        }
+    }
+
+    private func lShapedRegion(
+        in fixture: Fixture
+    ) throws -> GenerationEngine3PhysicalRegion {
+        let region = try XCTUnwrap(fixture.regions.regions.first { spanDerivedCount($0) == 3 })
+        XCTAssertEqual(fixture.regions.regions[0].identity, region.identity)
+        return region
+    }
+
+    private func onePixelRegion(
+        in fixture: Fixture
+    ) throws -> GenerationEngine3PhysicalRegion {
+        try XCTUnwrap(fixture.regions.regions.first { spanDerivedCount($0) == 1 })
+    }
+
+    private func boundingBoxRecord(
+        _ fixture: Fixture,
+        region: GenerationEngine3PhysicalRegion,
+        side: BoundingBoxSide,
+        canonicalValue: String
+    ) throws -> GenerationEngine3ColourAddressedEvidence {
+        try proposal(
+            fixture,
+            scope: .region(region.identity),
+            measurementPolicyIdentifier: side.measurementPolicyIdentifier,
+            featureIdentifier: side.featureIdentifier,
+            canonicalValue: canonicalValue
+        )
+    }
+
+    /// Height, then width, then pixel count when supplied. That is identity order.
+    private func extentRecords(
+        _ fixture: Fixture,
+        region: GenerationEngine3PhysicalRegion,
+        width: String,
+        height: String,
+        pixelCount: String? = nil
+    ) throws -> [GenerationEngine3ColourAddressedEvidence] {
+        let heightRecord = try boundingBoxRecord(
+            fixture,
+            region: region,
+            side: .height,
+            canonicalValue: height
+        )
+        let widthRecord = try boundingBoxRecord(
+            fixture,
+            region: region,
+            side: .width,
+            canonicalValue: width
+        )
+        XCTAssertLessThan(heightRecord.key, widthRecord.key)
+        var records = [heightRecord, widthRecord]
+        if let pixelCount {
+            let countRecord = try regionPixelCountRecord(
+                fixture,
+                region: region,
+                canonicalValue: pixelCount
+            )
+            XCTAssertLessThan(widthRecord.key, countRecord.key)
+            records.append(countRecord)
+        }
+        return records
+    }
+
+    private func expectBoundingBoxRejection(
+        _ fixture: Fixture,
+        regions: GenerationEngine3PhysicalRegions,
+        side: BoundingBoxSide,
+        canonicalValue: String,
+        detail: String,
+        file: StaticString = #filePath,
+        line: UInt = #line
+    ) throws {
+        let region = try XCTUnwrap(regions.regions.first, file: file, line: line)
+        let record = try boundingBoxRecord(
+            fixture,
+            region: region,
+            side: side,
+            canonicalValue: canonicalValue
+        )
+        let regionsBefore = regions
+        let rasterBefore = fixture.raster
+        let paletteBefore = fixture.palette
+        let citationsBefore = fixture.citationIndex
+        do {
+            _ = try build(fixture, records: [record], regions: regions)
+            XCTFail(
+                "Validation produced an index for an invalid bounding box.",
+                file: file,
+                line: line
+            )
+        } catch {
+            let contract = error as? GenerationEngine3ContractError
+            XCTAssertEqual(contract?.domain, .visualAnalysis, file: file, line: line)
+            XCTAssertEqual(contract?.kind, .contractUnmet, file: file, line: line)
+            XCTAssertEqual(contract?.detail, detail, file: file, line: line)
+        }
+        XCTAssertEqual(regions, regionsBefore, file: file, line: line)
+        XCTAssertEqual(fixture.raster, rasterBefore, file: file, line: line)
+        XCTAssertEqual(fixture.palette, paletteBefore, file: file, line: line)
+        XCTAssertEqual(fixture.citationIndex, citationsBefore, file: file, line: line)
+        XCTAssertEqual(record.canonicalValue, canonicalValue, file: file, line: line)
     }
 
     private func expectRegionPixelCountRejection(

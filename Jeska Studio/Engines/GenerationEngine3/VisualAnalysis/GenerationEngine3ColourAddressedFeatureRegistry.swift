@@ -155,7 +155,9 @@ nonisolated enum GenerationEngine3ColourAddressedFeatureRegistry {
     ///
     /// The only way to admit a feature is to add an entry to this constant.
     static let entries: [Entry] = [
-        regionPixelCountEntry()
+        regionPixelCountEntry(),
+        regionBoundingBoxWidthEntry(),
+        regionBoundingBoxHeightEntry()
     ]
 
     /// Span-derived count of pixel positions named by one region's spans.
@@ -303,6 +305,304 @@ nonisolated enum GenerationEngine3ColourAddressedFeatureRegistry {
         ) else {
             preconditionFailure(
                 "Region pixel-count registry entry rejected its constant identifiers."
+            )
+        }
+        return entry
+    }
+
+    /// Inclusive pixel width derived from one region's span endpoints.
+    ///
+    /// Uses the same span gates as region pixel count. Does not call that
+    /// verifier and does not read its stored count.
+    private struct RegionBoundingBoxWidthVerifier: GenerationEngine3ColourAddressedMeasurementVerifier {
+        func recompute(
+            scope: GenerationEngine3ColourAddressedEvidenceScope,
+            raster: GenerationEngine3PhysicalRaster,
+            palette: GenerationEngine3PhysicalPalette,
+            regions: GenerationEngine3PhysicalRegions,
+            citationIndex: GenerationEngine3PhysicalColourCitationIndex
+        ) throws -> GenerationEngine3ColourAddressedRecomputedMeasurement {
+            _ = (palette, citationIndex)
+            let box = try GenerationEngine3ColourAddressedFeatureRegistry.spanDerivedBoundingBox(
+                scope: scope,
+                raster: raster,
+                regions: regions
+            )
+            return GenerationEngine3ColourAddressedRecomputedMeasurement(
+                canonicalValue: String(box.width),
+                assessment: .verified
+            )
+        }
+    }
+
+    /// Inclusive pixel height derived from one region's span endpoints.
+    ///
+    /// Uses the same span gates as region pixel count. Does not call that
+    /// verifier and does not read its stored count.
+    private struct RegionBoundingBoxHeightVerifier: GenerationEngine3ColourAddressedMeasurementVerifier {
+        func recompute(
+            scope: GenerationEngine3ColourAddressedEvidenceScope,
+            raster: GenerationEngine3PhysicalRaster,
+            palette: GenerationEngine3PhysicalPalette,
+            regions: GenerationEngine3PhysicalRegions,
+            citationIndex: GenerationEngine3PhysicalColourCitationIndex
+        ) throws -> GenerationEngine3ColourAddressedRecomputedMeasurement {
+            _ = (palette, citationIndex)
+            let box = try GenerationEngine3ColourAddressedFeatureRegistry.spanDerivedBoundingBox(
+                scope: scope,
+                raster: raster,
+                regions: regions
+            )
+            return GenerationEngine3ColourAddressedRecomputedMeasurement(
+                canonicalValue: String(box.height),
+                assessment: .verified
+            )
+        }
+    }
+
+    /// Span-derived inclusive pixel box.
+    ///
+    /// `minX` is the minimum `xStart`. `maxX` is the maximum `xEnd - 1`.
+    /// `minY` and `maxY` are the minimum and maximum span rows. Width and
+    /// height add one to each inclusive extent. Stored pixel count, centroid,
+    /// span count, raster pixels, label-map labels, and geometry are not read.
+    /// The supplied span array is not reordered.
+    private struct SpanDerivedBoundingBox {
+        let width: UInt64
+        let height: UInt64
+    }
+
+    private static func spanDerivedBoundingBox(
+        scope: GenerationEngine3ColourAddressedEvidenceScope,
+        raster: GenerationEngine3PhysicalRaster,
+        regions: GenerationEngine3PhysicalRegions
+    ) throws -> SpanDerivedBoundingBox {
+        guard case let .region(identity) = scope else {
+            throw GenerationEngine3ContractError(
+                domain: .visualAnalysis,
+                kind: .contractUnmet,
+                detail: "Colour-addressed region bounding box requires a region scope."
+            )
+        }
+        let matched = regions.regions.filter { $0.identity == identity }
+        guard matched.count == 1, let region = matched.first else {
+            throw GenerationEngine3ContractError(
+                domain: .visualAnalysis,
+                kind: .contractUnmet,
+                detail: "Colour-addressed region bounding box does not resolve exactly one region."
+            )
+        }
+        try requireBoundingBoxRasterDomain(region, raster: raster)
+        let extrema = try spanDerivedExtrema(of: region)
+        guard extrema.minX == region.bounds.minX,
+              extrema.minY == region.bounds.minY,
+              extrema.maxX == region.bounds.maxX,
+              extrema.maxY == region.bounds.maxY
+        else {
+            throw GenerationEngine3ContractError(
+                domain: .visualAnalysis,
+                kind: .contractUnmet,
+                detail: "Colour-addressed region bounding box disagrees with the stored region bounds."
+            )
+        }
+        return SpanDerivedBoundingBox(
+            width: try inclusiveExtent(min: extrema.minX, max: extrema.maxX),
+            height: try inclusiveExtent(min: extrema.minY, max: extrema.maxY)
+        )
+    }
+
+    private static func requireBoundingBoxRasterDomain(
+        _ region: GenerationEngine3PhysicalRegion,
+        raster: GenerationEngine3PhysicalRaster
+    ) throws {
+        guard region.rasterWidth > 0, region.rasterHeight > 0 else {
+            throw GenerationEngine3ContractError(
+                domain: .visualAnalysis,
+                kind: .contractUnmet,
+                detail: "Colour-addressed region bounding box requires a positive raster domain."
+            )
+        }
+        guard region.rasterWidth == raster.width,
+              region.rasterHeight == raster.height,
+              region.lineage.width == raster.width,
+              region.lineage.height == raster.height,
+              region.rasterWidth == region.lineage.width,
+              region.rasterHeight == region.lineage.height
+        else {
+            throw GenerationEngine3ContractError(
+                domain: .visualAnalysis,
+                kind: .contractUnmet,
+                detail: "Colour-addressed region bounding box raster dimensions disagree with the supplied raster and region lineage."
+            )
+        }
+    }
+
+    private struct SpanDerivedExtrema {
+        let minX: Int
+        let minY: Int
+        let maxX: Int
+        let maxY: Int
+    }
+
+    private static func spanDerivedExtrema(
+        of region: GenerationEngine3PhysicalRegion
+    ) throws -> SpanDerivedExtrema {
+        let width = region.rasterWidth
+        let height = region.rasterHeight
+        guard !region.spans.isEmpty else {
+            throw GenerationEngine3ContractError(
+                domain: .visualAnalysis,
+                kind: .contractUnmet,
+                detail: "Colour-addressed region bounding box requires at least one span."
+            )
+        }
+
+        var coveredByRow: [Int: [(start: Int, end: Int)]] = [:]
+        var minX: Int?
+        var minY: Int?
+        var maxX: Int?
+        var maxY: Int?
+        for span in region.spans {
+            guard span.y >= 0, span.y < height else {
+                throw GenerationEngine3ContractError(
+                    domain: .visualAnalysis,
+                    kind: .contractUnmet,
+                    detail: "Colour-addressed region bounding box span row is outside the region raster."
+                )
+            }
+            guard span.xStart >= 0, span.xStart < width else {
+                throw GenerationEngine3ContractError(
+                    domain: .visualAnalysis,
+                    kind: .contractUnmet,
+                    detail: "Colour-addressed region bounding box span start is outside the region raster."
+                )
+            }
+            guard span.xEnd > span.xStart else {
+                throw GenerationEngine3ContractError(
+                    domain: .visualAnalysis,
+                    kind: .contractUnmet,
+                    detail: "Colour-addressed region bounding box span is empty or inverted."
+                )
+            }
+            guard span.xEnd <= width else {
+                throw GenerationEngine3ContractError(
+                    domain: .visualAnalysis,
+                    kind: .contractUnmet,
+                    detail: "Colour-addressed region bounding box span end is outside the region raster."
+                )
+            }
+            let difference = span.xEnd.subtractingReportingOverflow(span.xStart)
+            guard !difference.overflow, difference.partialValue > 0 else {
+                throw GenerationEngine3ContractError(
+                    domain: .visualAnalysis,
+                    kind: .contractUnmet,
+                    detail: "Colour-addressed region bounding box span length overflowed."
+                )
+            }
+            guard UInt64(exactly: difference.partialValue) != nil else {
+                throw GenerationEngine3ContractError(
+                    domain: .visualAnalysis,
+                    kind: .contractUnmet,
+                    detail: "Colour-addressed region bounding box span length overflowed."
+                )
+            }
+            let row = coveredByRow[span.y] ?? []
+            for existing in row where span.xStart < existing.end && existing.start < span.xEnd {
+                throw GenerationEngine3ContractError(
+                    domain: .visualAnalysis,
+                    kind: .contractUnmet,
+                    detail: "Colour-addressed region bounding box spans overlap."
+                )
+            }
+            coveredByRow[span.y] = row + [(start: span.xStart, end: span.xEnd)]
+
+            let inclusiveMaxX = span.xEnd.subtractingReportingOverflow(1)
+            guard !inclusiveMaxX.overflow else {
+                throw GenerationEngine3ContractError(
+                    domain: .visualAnalysis,
+                    kind: .contractUnmet,
+                    detail: "Colour-addressed region bounding box coordinate overflowed."
+                )
+            }
+            minX = min(minX ?? span.xStart, span.xStart)
+            maxX = max(maxX ?? inclusiveMaxX.partialValue, inclusiveMaxX.partialValue)
+            minY = min(minY ?? span.y, span.y)
+            maxY = max(maxY ?? span.y, span.y)
+        }
+
+        guard let minX, let minY, let maxX, let maxY else {
+            throw GenerationEngine3ContractError(
+                domain: .visualAnalysis,
+                kind: .contractUnmet,
+                detail: "Colour-addressed region bounding box requires at least one span."
+            )
+        }
+        return SpanDerivedExtrema(minX: minX, minY: minY, maxX: maxX, maxY: maxY)
+    }
+
+    private static func inclusiveExtent(min: Int, max: Int) throws -> UInt64 {
+        let delta = max.subtractingReportingOverflow(min)
+        guard !delta.overflow else {
+            throw GenerationEngine3ContractError(
+                domain: .visualAnalysis,
+                kind: .contractUnmet,
+                detail: "Colour-addressed region bounding box dimension overflowed."
+            )
+        }
+        let sum = delta.partialValue.addingReportingOverflow(1)
+        guard !sum.overflow else {
+            throw GenerationEngine3ContractError(
+                domain: .visualAnalysis,
+                kind: .contractUnmet,
+                detail: "Colour-addressed region bounding box dimension overflowed."
+            )
+        }
+        guard sum.partialValue > 0 else {
+            throw GenerationEngine3ContractError(
+                domain: .visualAnalysis,
+                kind: .contractUnmet,
+                detail: "Colour-addressed region bounding box dimension is zero."
+            )
+        }
+        guard let magnitude = UInt64(exactly: sum.partialValue) else {
+            throw GenerationEngine3ContractError(
+                domain: .visualAnalysis,
+                kind: .contractUnmet,
+                detail: "Colour-addressed region bounding box dimension overflowed."
+            )
+        }
+        return magnitude
+    }
+
+    private static func regionBoundingBoxWidthEntry() -> Entry {
+        guard let entry = try? Entry(
+            feature: GenerationEngine3ColourAddressedEvidence.Feature(
+                measurementPolicyIdentifier: "ge3.colour-addressed.region-bounding-box-width.v1",
+                featureIdentifier: "regionBoundingBoxWidth"
+            ),
+            permittedScopes: [.region],
+            certainty: .verified,
+            verifier: RegionBoundingBoxWidthVerifier()
+        ) else {
+            preconditionFailure(
+                "Region bounding-box width registry entry rejected its constant identifiers."
+            )
+        }
+        return entry
+    }
+
+    private static func regionBoundingBoxHeightEntry() -> Entry {
+        guard let entry = try? Entry(
+            feature: GenerationEngine3ColourAddressedEvidence.Feature(
+                measurementPolicyIdentifier: "ge3.colour-addressed.region-bounding-box-height.v1",
+                featureIdentifier: "regionBoundingBoxHeight"
+            ),
+            permittedScopes: [.region],
+            certainty: .verified,
+            verifier: RegionBoundingBoxHeightVerifier()
+        ) else {
+            preconditionFailure(
+                "Region bounding-box height registry entry rejected its constant identifiers."
             )
         }
         return entry
