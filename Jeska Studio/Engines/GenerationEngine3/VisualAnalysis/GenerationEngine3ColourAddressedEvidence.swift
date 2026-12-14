@@ -21,7 +21,7 @@ nonisolated struct GenerationEngine3ColourAddressedEvidence: Sendable, Hashable,
     /// Domain that owns colour-addressed evidence.
     static let owningDomain: GenerationEngine3Domain = .visualAnalysis
 
-    /// Policy-and-feature pair. The approved set is empty in this milestone.
+    /// Policy-and-feature pair. Admission is the registry entry, not this type.
     struct Feature: Hashable, Sendable {
         let measurementPolicyIdentifier: String
         let featureIdentifier: String

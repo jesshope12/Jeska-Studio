@@ -49,9 +49,10 @@ nonisolated struct GenerationEngine3ColourAddressedEvidenceIndex: Sendable, Hash
 
 /// Validates colour-addressed evidence against live physical evidence.
 ///
-/// The approved feature registry is empty. An empty record list is a valid
-/// index. Any feature request fails closed. This type does not sort, fill,
-/// or repair a record list into success, and it does not write a facet.
+/// The approved feature registry admits span-derived region pixel count.
+/// An empty record list is a valid index. Any other feature request fails
+/// closed. This type does not sort, fill, or repair a record list into
+/// success, and it does not write a facet.
 nonisolated enum GenerationEngine3ColourAddressedEvidenceBuilder {
     /// Domain that owns colour-addressed validation.
     static let owningDomain: GenerationEngine3Domain = .visualAnalysis
@@ -59,18 +60,18 @@ nonisolated enum GenerationEngine3ColourAddressedEvidenceBuilder {
     /// Approved measurement features.
     ///
     /// Derived from `GenerationEngine3ColourAddressedFeatureRegistry.entries`.
-    /// Empty while that registry is empty. This is not a second admission list.
+    /// This is not a second admission list.
     static var approvedFeatures: Set<GenerationEngine3ColourAddressedEvidence.Feature> {
         GenerationEngine3ColourAddressedFeatureRegistry.approvedFeatures
     }
 
     /// Validates `records` against the live raster, palette, regions, and citation index.
     ///
-    /// An empty list succeeds when those passes share `context` lineage. A
-    /// non-empty list fails closed while the feature catalogue is empty.
-    /// Endpoint, duplicate, and order failures are reported before that
-    /// catalogue rejection. `records` is not reordered. The returned value is
-    /// an index, not a structural collection.
+    /// An empty list succeeds when those passes share `context` lineage.
+    /// Endpoint, duplicate, and order failures are reported before catalogue
+    /// rejection. An admitted record must match the verifier's recomputed
+    /// value. `records` is not reordered. The returned value is an index, not
+    /// a structural collection.
     static func build(
         records: [GenerationEngine3ColourAddressedEvidence] = [],
         context: GenerationEngine3ColourAddressedEvidenceContext,
@@ -414,9 +415,8 @@ nonisolated enum GenerationEngine3ColourAddressedEvidenceBuilder {
 
     /// Checks scope, verified assessment, and recomputed value for one admitted entry.
     ///
-    /// The registry is empty, so lookup fails before this runs. The verifier
-    /// does not receive the supplied canonical text. A mismatch is rejected
-    /// and the record is not rewritten.
+    /// The verifier does not receive the supplied canonical text. A mismatch
+    /// is rejected and the record is not rewritten.
     private static func admit(
         _ record: GenerationEngine3ColourAddressedEvidence,
         entry: GenerationEngine3ColourAddressedFeatureRegistry.Entry,

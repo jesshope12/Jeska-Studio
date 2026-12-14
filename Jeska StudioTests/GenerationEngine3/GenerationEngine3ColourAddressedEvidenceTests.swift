@@ -2,8 +2,8 @@
 //  GenerationEngine3ColourAddressedEvidenceTests.swift
 //  Jeska StudioTests
 //
-//  E3.74K / E3.74L.1A/B / E3.74L.2 — colour-addressed visual evidence contract.
-//  Synthetic physical palette and region fixtures only. No measurement feature.
+//  E3.74K / E3.74L.1A/B / E3.74L.2 / E3.74L.3 — colour-addressed visual evidence.
+//  Synthetic physical fixtures. One span-derived region pixel-count measurement.
 //
 
 import Foundation
@@ -13,17 +13,25 @@ import XCTest
 final class GenerationEngine3ColourAddressedEvidenceTests: XCTestCase {
     private typealias Support = GenerationEngine3PhysicalRasterTestSupport
 
-    func testEmptyRegistryDerivesAnEmptyApprovedFeatureSet() {
-        XCTAssertTrue(GenerationEngine3ColourAddressedFeatureRegistry.entries.isEmpty)
+    func testRegistryAdmitsOnlyTheRegionPixelCountMeasurement() {
+        let entries = GenerationEngine3ColourAddressedFeatureRegistry.entries
+        XCTAssertEqual(entries.count, 1)
+        let entry = entries[0]
+        XCTAssertEqual(entry.feature.featureIdentifier, "regionPixelCount")
+        XCTAssertEqual(
+            entry.feature.measurementPolicyIdentifier,
+            "ge3.colour-addressed.region-pixel-count.v1"
+        )
+        XCTAssertEqual(entry.permittedScopes, [.region])
+        XCTAssertEqual(entry.certainty, .verified)
         XCTAssertEqual(
             GenerationEngine3ColourAddressedFeatureRegistry.approvedFeatures,
-            Set(GenerationEngine3ColourAddressedFeatureRegistry.entries.map(\.feature))
+            Set(entries.map(\.feature))
         )
         XCTAssertEqual(
             GenerationEngine3ColourAddressedEvidenceBuilder.approvedFeatures,
             GenerationEngine3ColourAddressedFeatureRegistry.approvedFeatures
         )
-        XCTAssertTrue(GenerationEngine3ColourAddressedEvidenceBuilder.approvedFeatures.isEmpty)
         XCTAssertEqual(
             GenerationEngine3ColourAddressedFeatureRegistry.owningDomain,
             .visualAnalysis
@@ -36,7 +44,6 @@ final class GenerationEngine3ColourAddressedEvidenceTests: XCTestCase {
 
     func testEmptyBuildIsValidatedAndDeterministic() throws {
         let fixture = try makeFixture()
-        XCTAssertTrue(GenerationEngine3ColourAddressedEvidenceBuilder.approvedFeatures.isEmpty)
 
         let first = try build(fixture)
         let second = try build(fixture)
@@ -564,7 +571,6 @@ final class GenerationEngine3ColourAddressedEvidenceTests: XCTestCase {
             XCTAssertEqual(region.rasterWidth, lineage.width)
             XCTAssertEqual(region.rasterHeight, lineage.height)
         }
-        XCTAssertTrue(GenerationEngine3ColourAddressedFeatureRegistry.entries.isEmpty)
 
         let rasterBefore = fixture.raster
         let paletteBefore = fixture.palette
@@ -580,6 +586,308 @@ final class GenerationEngine3ColourAddressedEvidenceTests: XCTestCase {
         XCTAssertEqual(fixture.palette, paletteBefore)
         XCTAssertEqual(fixture.regions, regionsBefore)
         XCTAssertEqual(fixture.citationIndex, citationsBefore)
+    }
+
+    func testMaterializedRegionPixelCountMatchesSpanLengths() throws {
+        let fixture = try makeFixture()
+        let region = fixture.regions.regions[0]
+        let count = spanDerivedCount(region)
+        XCTAssertGreaterThan(count, 0)
+        let record = try regionPixelCountRecord(fixture, region: region)
+        let spansBefore = region.spans
+        let index = try build(fixture, records: [record])
+
+        XCTAssertEqual(index.count, 1)
+        XCTAssertEqual(index.records, [record])
+        XCTAssertEqual(record.canonicalValue, String(count))
+        XCTAssertEqual(record.assessment, .verified)
+        XCTAssertFalse(record.canonicalValue.hasPrefix("0"))
+        XCTAssertEqual(region.spans, spansBefore)
+    }
+
+    func testRegionPixelCountIgnoresStoredRegionCount() throws {
+        let fixture = try makeFixture()
+        let region = fixture.regions.regions[0]
+        let count = spanDerivedCount(region)
+        let altered = copy(region, pixelCount: region.pixelCount &+ 100)
+        XCTAssertNotEqual(altered.pixelCount, count)
+        XCTAssertEqual(altered.spans, region.spans)
+        let regions = replacingRegion(in: fixture.regions, at: 0, with: altered)
+        let record = try regionPixelCountRecord(fixture, region: altered)
+        let index = try build(fixture, records: [record], regions: regions)
+
+        XCTAssertEqual(index.records, [record])
+        XCTAssertEqual(record.canonicalValue, String(count))
+        XCTAssertEqual(regions.regions[0].pixelCount, altered.pixelCount)
+        XCTAssertEqual(regions.regions[0].spans, altered.spans)
+
+        let storedText = try regionPixelCountRecord(
+            fixture,
+            region: altered,
+            canonicalValue: String(altered.pixelCount)
+        )
+        XCTAssertThrowsError(try build(fixture, records: [storedText], regions: regions)) { error in
+            let contract = error as? GenerationEngine3ContractError
+            XCTAssertEqual(contract?.kind, .contractUnmet)
+            XCTAssertTrue(
+                contract?.detail.contains("does not match the feature verifier") == true
+            )
+        }
+        XCTAssertEqual(regions.regions[0], altered)
+    }
+
+    func testRegionPixelCountIgnoresCentroidCount() throws {
+        let fixture = try makeFixture()
+        let region = fixture.regions.regions[0]
+        let count = spanDerivedCount(region)
+        let centroid = GenerationEngine3PhysicalRegionCentroid(
+            sumX: region.centroid.sumX,
+            sumY: region.centroid.sumY,
+            pixelCount: region.centroid.pixelCount &+ 50
+        )
+        let altered = copy(region, centroid: centroid)
+        XCTAssertNotEqual(altered.centroid.pixelCount, count)
+        let regions = replacingRegion(in: fixture.regions, at: 0, with: altered)
+        let record = try regionPixelCountRecord(fixture, region: altered)
+        let index = try build(fixture, records: [record], regions: regions)
+
+        XCTAssertEqual(index.records, [record])
+        XCTAssertEqual(record.canonicalValue, String(count))
+
+        let centroidText = try regionPixelCountRecord(
+            fixture,
+            region: altered,
+            canonicalValue: String(altered.centroid.pixelCount)
+        )
+        XCTAssertThrowsError(try build(fixture, records: [centroidText], regions: regions)) { error in
+            let contract = error as? GenerationEngine3ContractError
+            XCTAssertEqual(contract?.kind, .contractUnmet)
+        }
+        XCTAssertEqual(regions.regions[0].centroid, centroid)
+        XCTAssertEqual(regions.regions[0].spans, region.spans)
+    }
+
+    func testAdjacentSpansAreAcceptedForRegionPixelCount() throws {
+        let fixture = try makeFixture()
+        let region = fixture.regions.regions[0]
+        XCTAssertGreaterThanOrEqual(region.rasterWidth, 2)
+        let spans = [
+            GenerationEngine3PhysicalRegionSpan(y: 0, xStart: 0, xEnd: 1),
+            GenerationEngine3PhysicalRegionSpan(y: 0, xStart: 1, xEnd: 2),
+        ]
+        XCTAssertEqual(spans[0].xEnd, spans[1].xStart)
+        let altered = copy(region, spans: spans)
+        let regions = replacingRegion(in: fixture.regions, at: 0, with: altered)
+        let record = try regionPixelCountRecord(fixture, region: altered)
+        let index = try build(fixture, records: [record], regions: regions)
+
+        XCTAssertEqual(record.canonicalValue, "2")
+        XCTAssertEqual(index.records, [record])
+        XCTAssertEqual(regions.regions[0].spans, spans)
+    }
+
+    func testSpanPermutationProducesTheSameRegionPixelCount() throws {
+        let fixture = try makeFixture()
+        let region = fixture.regions.regions[0]
+        let forward = [
+            GenerationEngine3PhysicalRegionSpan(y: 0, xStart: 0, xEnd: 1),
+            GenerationEngine3PhysicalRegionSpan(y: 1, xStart: 0, xEnd: 1),
+        ]
+        let reversed = Array(forward.reversed())
+        XCTAssertNotEqual(forward.map(\.y), reversed.map(\.y))
+        let altered = copy(region, spans: reversed)
+        let regions = replacingRegion(in: fixture.regions, at: 0, with: altered)
+        let record = try regionPixelCountRecord(fixture, region: altered)
+        let index = try build(fixture, records: [record], regions: regions)
+
+        XCTAssertEqual(record.canonicalValue, "2")
+        XCTAssertEqual(index.records, [record])
+        XCTAssertEqual(regions.regions[0].spans.map(\.y), reversed.map(\.y))
+    }
+
+    func testRegionPixelCountRestoresAndRevalidates() throws {
+        let fixture = try makeFixture()
+        let region = fixture.regions.regions[0]
+        let record = try regionPixelCountRecord(fixture, region: region)
+        let index = try build(fixture, records: [record])
+        let structural = try GenerationEngine3ColourAddressedEvidenceCollection(
+            context: fixture.context,
+            records: index.records
+        )
+        let decoded = try JSONDecoder().decode(
+            GenerationEngine3ColourAddressedEvidenceCollection.self,
+            from: JSONEncoder().encode(structural)
+        )
+        let revalidated = try revalidate(decoded, fixture: fixture)
+
+        XCTAssertEqual(revalidated, index)
+        XCTAssertEqual(revalidated.records, [record])
+        XCTAssertEqual(decoded, structural)
+    }
+
+    func testChangedSpansFailRegionPixelCountRevalidation() throws {
+        let fixture = try makeFixture()
+        let region = fixture.regions.regions[0]
+        let record = try regionPixelCountRecord(fixture, region: region)
+        let structural = try GenerationEngine3ColourAddressedEvidenceCollection(
+            context: fixture.context,
+            records: [record]
+        )
+        let before = structural
+        let replacementCount: UInt64 = spanDerivedCount(region) == 1 ? 2 : 1
+        let staleSpans = [
+            GenerationEngine3PhysicalRegionSpan(
+                y: 0,
+                xStart: 0,
+                xEnd: Int(replacementCount)
+            ),
+        ]
+        XCTAssertNotEqual(spanDerivedCount(copy(region, spans: staleSpans)), spanDerivedCount(region))
+        let regions = replacingRegion(
+            in: fixture.regions,
+            at: 0,
+            with: copy(region, spans: staleSpans)
+        )
+        XCTAssertThrowsError(
+            try GenerationEngine3ColourAddressedEvidenceBuilder.revalidate(
+                structural,
+                raster: fixture.raster,
+                palette: fixture.palette,
+                regions: regions,
+                citationIndex: fixture.citationIndex
+            )
+        ) { error in
+            let contract = error as? GenerationEngine3ContractError
+            XCTAssertEqual(contract?.kind, .contractUnmet)
+        }
+        XCTAssertEqual(structural, before)
+        XCTAssertEqual(structural.records, [record])
+    }
+
+    func testEmptyEvidenceStillProducesEmptyIndex() throws {
+        let fixture = try makeFixture()
+        XCTAssertEqual(GenerationEngine3ColourAddressedFeatureRegistry.entries.count, 1)
+        let index = try build(fixture, records: [])
+
+        XCTAssertTrue(index.isEmpty)
+        XCTAssertEqual(index.records, [])
+        XCTAssertEqual(index.context, fixture.context)
+    }
+
+    func testRegionPixelCountRejectsEmptySpans() throws {
+        let fixture = try makeFixture()
+        let region = copy(fixture.regions.regions[0], spans: [])
+        try expectRegionPixelCountRejection(
+            fixture,
+            regions: replacingRegion(in: fixture.regions, at: 0, with: region),
+            detail: "Colour-addressed region pixel count requires at least one span."
+        )
+    }
+
+    func testRegionPixelCountRejectsZeroLengthSpan() throws {
+        let fixture = try makeFixture()
+        let region = copy(
+            fixture.regions.regions[0],
+            spans: [GenerationEngine3PhysicalRegionSpan(y: 0, xStart: 0, xEnd: 0)]
+        )
+        try expectRegionPixelCountRejection(
+            fixture,
+            regions: replacingRegion(in: fixture.regions, at: 0, with: region),
+            detail: "Colour-addressed region pixel count span is empty or inverted."
+        )
+    }
+
+    func testRegionPixelCountRejectsInvertedSpan() throws {
+        let fixture = try makeFixture()
+        let region = copy(
+            fixture.regions.regions[0],
+            spans: [GenerationEngine3PhysicalRegionSpan(y: 0, xStart: 1, xEnd: 0)]
+        )
+        try expectRegionPixelCountRejection(
+            fixture,
+            regions: replacingRegion(in: fixture.regions, at: 0, with: region),
+            detail: "Colour-addressed region pixel count span is empty or inverted."
+        )
+    }
+
+    func testRegionPixelCountRejectsOutOfRangeXStart() throws {
+        let fixture = try makeFixture()
+        let width = fixture.regions.regions[0].rasterWidth
+        let negative = copy(
+            fixture.regions.regions[0],
+            spans: [GenerationEngine3PhysicalRegionSpan(y: 0, xStart: -1, xEnd: 1)]
+        )
+        try expectRegionPixelCountRejection(
+            fixture,
+            regions: replacingRegion(in: fixture.regions, at: 0, with: negative),
+            detail: "Colour-addressed region pixel count span start is outside the region raster."
+        )
+        let atWidth = copy(
+            fixture.regions.regions[0],
+            spans: [
+                GenerationEngine3PhysicalRegionSpan(y: 0, xStart: width, xEnd: width + 1),
+            ]
+        )
+        try expectRegionPixelCountRejection(
+            fixture,
+            regions: replacingRegion(in: fixture.regions, at: 0, with: atWidth),
+            detail: "Colour-addressed region pixel count span start is outside the region raster."
+        )
+    }
+
+    func testRegionPixelCountRejectsXEndBeyondWidth() throws {
+        let fixture = try makeFixture()
+        let width = fixture.regions.regions[0].rasterWidth
+        let region = copy(
+            fixture.regions.regions[0],
+            spans: [
+                GenerationEngine3PhysicalRegionSpan(y: 0, xStart: 0, xEnd: width + 1),
+            ]
+        )
+        try expectRegionPixelCountRejection(
+            fixture,
+            regions: replacingRegion(in: fixture.regions, at: 0, with: region),
+            detail: "Colour-addressed region pixel count span end is outside the region raster."
+        )
+    }
+
+    func testRegionPixelCountRejectsOutOfRangeY() throws {
+        let fixture = try makeFixture()
+        let height = fixture.regions.regions[0].rasterHeight
+        let negative = copy(
+            fixture.regions.regions[0],
+            spans: [GenerationEngine3PhysicalRegionSpan(y: -1, xStart: 0, xEnd: 1)]
+        )
+        try expectRegionPixelCountRejection(
+            fixture,
+            regions: replacingRegion(in: fixture.regions, at: 0, with: negative),
+            detail: "Colour-addressed region pixel count span row is outside the region raster."
+        )
+        let atHeight = copy(
+            fixture.regions.regions[0],
+            spans: [GenerationEngine3PhysicalRegionSpan(y: height, xStart: 0, xEnd: 1)]
+        )
+        try expectRegionPixelCountRejection(
+            fixture,
+            regions: replacingRegion(in: fixture.regions, at: 0, with: atHeight),
+            detail: "Colour-addressed region pixel count span row is outside the region raster."
+        )
+    }
+
+    func testRegionPixelCountRejectsOverlappingSpans() throws {
+        let fixture = try makeFixture()
+        let region = copy(
+            fixture.regions.regions[0],
+            spans: [
+                GenerationEngine3PhysicalRegionSpan(y: 0, xStart: 0, xEnd: 2),
+                GenerationEngine3PhysicalRegionSpan(y: 0, xStart: 1, xEnd: 2),
+            ]
+        )
+        try expectRegionPixelCountRejection(
+            fixture,
+            regions: replacingRegion(in: fixture.regions, at: 0, with: region),
+            detail: "Colour-addressed region pixel count spans overlap."
+        )
     }
 
     func testRasterInterpretationPolicyMismatchFailsClosed() throws {
@@ -1019,7 +1327,11 @@ final class GenerationEngine3ColourAddressedEvidenceTests: XCTestCase {
         _ region: GenerationEngine3PhysicalRegion,
         identity: GenerationEngine3PhysicalRegionIdentity? = nil,
         colourIdentity: GenerationEngine3PhysicalColourIdentity? = nil,
+        pixelCount: UInt64? = nil,
+        centroid: GenerationEngine3PhysicalRegionCentroid? = nil,
+        spans: [GenerationEngine3PhysicalRegionSpan]? = nil,
         rasterWidth: Int? = nil,
+        rasterHeight: Int? = nil,
         lineage: GenerationEngine3PhysicalRegionLineage? = nil
     ) -> GenerationEngine3PhysicalRegion {
         GenerationEngine3PhysicalRegion(
@@ -1027,12 +1339,12 @@ final class GenerationEngine3ColourAddressedEvidenceTests: XCTestCase {
             label: region.label,
             colourIdentity: colourIdentity ?? region.colourIdentity,
             paintNumber: region.paintNumber,
-            pixelCount: region.pixelCount,
+            pixelCount: pixelCount ?? region.pixelCount,
             bounds: region.bounds,
-            centroid: region.centroid,
-            spans: region.spans,
+            centroid: centroid ?? region.centroid,
+            spans: spans ?? region.spans,
             rasterWidth: rasterWidth ?? region.rasterWidth,
-            rasterHeight: region.rasterHeight,
+            rasterHeight: rasterHeight ?? region.rasterHeight,
             lineage: lineage ?? region.lineage
         )
     }
@@ -1068,6 +1380,71 @@ final class GenerationEngine3ColourAddressedEvidenceTests: XCTestCase {
             regions: records,
             labelMap: regions.labelMap
         )
+    }
+
+    private func spanDerivedCount(
+        _ region: GenerationEngine3PhysicalRegion
+    ) -> UInt64 {
+        region.spans.reduce(UInt64(0)) { partial, span in
+            let length = span.xEnd.subtractingReportingOverflow(span.xStart)
+            guard !length.overflow, length.partialValue > 0,
+                  let magnitude = UInt64(exactly: length.partialValue)
+            else {
+                return partial
+            }
+            return partial + magnitude
+        }
+    }
+
+    private func regionPixelCountRecord(
+        _ fixture: Fixture,
+        region: GenerationEngine3PhysicalRegion,
+        canonicalValue: String? = nil
+    ) throws -> GenerationEngine3ColourAddressedEvidence {
+        try proposal(
+            fixture,
+            scope: .region(region.identity),
+            measurementPolicyIdentifier: "ge3.colour-addressed.region-pixel-count.v1",
+            featureIdentifier: "regionPixelCount",
+            canonicalValue: canonicalValue ?? String(spanDerivedCount(region))
+        )
+    }
+
+    private func expectRegionPixelCountRejection(
+        _ fixture: Fixture,
+        regions: GenerationEngine3PhysicalRegions,
+        detail: String,
+        file: StaticString = #filePath,
+        line: UInt = #line
+    ) throws {
+        let region = try XCTUnwrap(regions.regions.first, file: file, line: line)
+        let record = try regionPixelCountRecord(
+            fixture,
+            region: region,
+            canonicalValue: "1"
+        )
+        let regionsBefore = regions
+        let rasterBefore = fixture.raster
+        let paletteBefore = fixture.palette
+        let citationsBefore = fixture.citationIndex
+        do {
+            _ = try build(fixture, records: [record], regions: regions)
+            XCTFail(
+                "Validation produced an index for an invalid span set.",
+                file: file,
+                line: line
+            )
+        } catch {
+            let contract = error as? GenerationEngine3ContractError
+            XCTAssertEqual(contract?.domain, .visualAnalysis, file: file, line: line)
+            XCTAssertEqual(contract?.kind, .contractUnmet, file: file, line: line)
+            XCTAssertEqual(contract?.detail, detail, file: file, line: line)
+        }
+        XCTAssertEqual(regions, regionsBefore, file: file, line: line)
+        XCTAssertEqual(fixture.raster, rasterBefore, file: file, line: line)
+        XCTAssertEqual(fixture.palette, paletteBefore, file: file, line: line)
+        XCTAssertEqual(fixture.citationIndex, citationsBefore, file: file, line: line)
+        XCTAssertEqual(record.canonicalValue, "1", file: file, line: line)
     }
 
     private func makeRun(

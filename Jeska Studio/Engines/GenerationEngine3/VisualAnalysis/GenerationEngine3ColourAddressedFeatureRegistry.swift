@@ -5,8 +5,8 @@
 //  Generation Engine 3 — central admission list for colour-addressed
 //  measurements.
 //
-//  One constant array. Empty. An entry is added only by editing that array
-//  in this file. There is no insertion method and no self-registration.
+//  One constant array. An entry is added only by editing that array in this
+//  file. There is no insertion method and no self-registration.
 //
 
 import Foundation
@@ -153,13 +153,164 @@ nonisolated enum GenerationEngine3ColourAddressedFeatureRegistry {
 
     /// Approved measurements, in review order.
     ///
-    /// Empty by contract. The only way to admit a feature is to add an entry
-    /// to this constant. No feature identifier is declared here.
-    static let entries: [Entry] = []
+    /// The only way to admit a feature is to add an entry to this constant.
+    static let entries: [Entry] = [
+        regionPixelCountEntry()
+    ]
+
+    /// Span-derived count of pixel positions named by one region's spans.
+    ///
+    /// Lengths are half-open and summed into `UInt64`. The stored region
+    /// count, centroid count, raster pixels, and label-map labels are not
+    /// read. Overlapping spans are rejected. The stored span array is not
+    /// reordered.
+    private struct RegionPixelCountVerifier: GenerationEngine3ColourAddressedMeasurementVerifier {
+        func recompute(
+            scope: GenerationEngine3ColourAddressedEvidenceScope,
+            raster: GenerationEngine3PhysicalRaster,
+            palette: GenerationEngine3PhysicalPalette,
+            regions: GenerationEngine3PhysicalRegions,
+            citationIndex: GenerationEngine3PhysicalColourCitationIndex
+        ) throws -> GenerationEngine3ColourAddressedRecomputedMeasurement {
+            _ = (raster, palette, citationIndex)
+            guard case let .region(identity) = scope else {
+                throw GenerationEngine3ContractError(
+                    domain: .visualAnalysis,
+                    kind: .contractUnmet,
+                    detail: "Colour-addressed region pixel count requires a region scope."
+                )
+            }
+            let matched = regions.regions.filter { $0.identity == identity }
+            guard matched.count == 1, let region = matched.first else {
+                throw GenerationEngine3ContractError(
+                    domain: .visualAnalysis,
+                    kind: .contractUnmet,
+                    detail: "Colour-addressed region pixel count does not resolve exactly one region."
+                )
+            }
+            let total = try spanLengthSum(of: region)
+            guard total > 0 else {
+                throw GenerationEngine3ContractError(
+                    domain: .visualAnalysis,
+                    kind: .contractUnmet,
+                    detail: "Colour-addressed region pixel count is zero."
+                )
+            }
+            return GenerationEngine3ColourAddressedRecomputedMeasurement(
+                canonicalValue: String(total),
+                assessment: .verified
+            )
+        }
+
+        private func spanLengthSum(
+            of region: GenerationEngine3PhysicalRegion
+        ) throws -> UInt64 {
+            let width = region.rasterWidth
+            let height = region.rasterHeight
+            guard width > 0, height > 0 else {
+                throw GenerationEngine3ContractError(
+                    domain: .visualAnalysis,
+                    kind: .contractUnmet,
+                    detail: "Colour-addressed region pixel count requires a positive raster domain."
+                )
+            }
+            guard !region.spans.isEmpty else {
+                throw GenerationEngine3ContractError(
+                    domain: .visualAnalysis,
+                    kind: .contractUnmet,
+                    detail: "Colour-addressed region pixel count requires at least one span."
+                )
+            }
+
+            var coveredByRow: [Int: [(start: Int, end: Int)]] = [:]
+            var total: UInt64 = 0
+            for span in region.spans {
+                guard span.y >= 0, span.y < height else {
+                    throw GenerationEngine3ContractError(
+                        domain: .visualAnalysis,
+                        kind: .contractUnmet,
+                        detail: "Colour-addressed region pixel count span row is outside the region raster."
+                    )
+                }
+                guard span.xStart >= 0, span.xStart < width else {
+                    throw GenerationEngine3ContractError(
+                        domain: .visualAnalysis,
+                        kind: .contractUnmet,
+                        detail: "Colour-addressed region pixel count span start is outside the region raster."
+                    )
+                }
+                guard span.xEnd > span.xStart else {
+                    throw GenerationEngine3ContractError(
+                        domain: .visualAnalysis,
+                        kind: .contractUnmet,
+                        detail: "Colour-addressed region pixel count span is empty or inverted."
+                    )
+                }
+                guard span.xEnd <= width else {
+                    throw GenerationEngine3ContractError(
+                        domain: .visualAnalysis,
+                        kind: .contractUnmet,
+                        detail: "Colour-addressed region pixel count span end is outside the region raster."
+                    )
+                }
+                let difference = span.xEnd.subtractingReportingOverflow(span.xStart)
+                guard !difference.overflow, difference.partialValue > 0 else {
+                    throw GenerationEngine3ContractError(
+                        domain: .visualAnalysis,
+                        kind: .contractUnmet,
+                        detail: "Colour-addressed region pixel count span length overflowed."
+                    )
+                }
+                guard let length = UInt64(exactly: difference.partialValue) else {
+                    throw GenerationEngine3ContractError(
+                        domain: .visualAnalysis,
+                        kind: .contractUnmet,
+                        detail: "Colour-addressed region pixel count span length overflowed."
+                    )
+                }
+                let row = coveredByRow[span.y] ?? []
+                for existing in row where span.xStart < existing.end && existing.start < span.xEnd {
+                    throw GenerationEngine3ContractError(
+                        domain: .visualAnalysis,
+                        kind: .contractUnmet,
+                        detail: "Colour-addressed region pixel count spans overlap."
+                    )
+                }
+                coveredByRow[span.y] = row + [(start: span.xStart, end: span.xEnd)]
+                let summed = total.addingReportingOverflow(length)
+                guard !summed.overflow else {
+                    throw GenerationEngine3ContractError(
+                        domain: .visualAnalysis,
+                        kind: .contractUnmet,
+                        detail: "Colour-addressed region pixel count overflowed."
+                    )
+                }
+                total = summed.partialValue
+            }
+            return total
+        }
+    }
+
+    private static func regionPixelCountEntry() -> Entry {
+        guard let entry = try? Entry(
+            feature: GenerationEngine3ColourAddressedEvidence.Feature(
+                measurementPolicyIdentifier: "ge3.colour-addressed.region-pixel-count.v1",
+                featureIdentifier: "regionPixelCount"
+            ),
+            permittedScopes: [.region],
+            certainty: .verified,
+            verifier: RegionPixelCountVerifier()
+        ) else {
+            preconditionFailure(
+                "Region pixel-count registry entry rejected its constant identifiers."
+            )
+        }
+        return entry
+    }
 
     /// Admission set derived from `entries`.
     ///
-    /// Not a second list. An empty registry produces an empty set.
+    /// Not a second list.
     static var approvedFeatures: Set<GenerationEngine3ColourAddressedEvidence.Feature> {
         Set(entries.map(\.feature))
     }
