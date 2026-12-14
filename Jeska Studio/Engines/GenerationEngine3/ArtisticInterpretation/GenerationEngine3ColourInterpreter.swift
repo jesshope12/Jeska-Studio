@@ -6,7 +6,8 @@
 //
 //  Transforms deterministic Colour Visual Evidence into deterministic
 //  Colour Artistic Findings. Reads VisualEvidenceCollection and Canonical
-//  Artwork Model identity only.
+//  Artwork Model identity. A supplied colour-addressed evidence index is
+//  lineage-checked only; measurement values are not copied into findings.
 //
 //  Does not interpret spatial domains, create Artistic Intent, create
 //  Artwork Plans, generate palettes, merge or reduce colours, assign paint
@@ -40,6 +41,7 @@ nonisolated struct GenerationEngine3ColourInterpreter: GenerationEngine3Subsyste
     @discardableResult
     static func interpret(
         evidence: GenerationEngine3VisualEvidenceCollection,
+        colourAddressedEvidence: GenerationEngine3ColourAddressedEvidenceIndex? = nil,
         policy: GenerationEngine3ColourInterpretationPolicy = .default,
         interpretationPassIdentity: GenerationEngine3ArtisticInterpretationPassIdentity,
         into run: inout GenerationEngine3Run,
@@ -72,6 +74,20 @@ nonisolated struct GenerationEngine3ColourInterpreter: GenerationEngine3Subsyste
                 into: &run
             )
             return .rejected(error)
+        }
+
+        if let colourAddressedEvidence,
+           let lineageError = GenerationEngine3ColourAddressedEvidenceRunLineage.mismatch(
+               index: colourAddressedEvidence,
+               run: run
+           ) {
+            try recordRejection(
+                lineageError,
+                using: recorder,
+                diagnostics: &diagnostics,
+                into: &run
+            )
+            return .rejected(lineageError)
         }
 
         if let eligibilityError = policy.evaluateEligibility(

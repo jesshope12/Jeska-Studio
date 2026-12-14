@@ -73,8 +73,11 @@ nonisolated struct GenerationEngine3StudioPipelineRecord: Sendable, Equatable, C
 nonisolated final class GenerationEngine3StudioPipelineObservation: @unchecked Sendable {
     private(set) var record = GenerationEngine3StudioPipelineRecord()
     private(set) var stageNanoseconds: [String: UInt64] = [:]
+    /// Stage names in the order `runStage` recorded them, including a stage that threw.
+    private(set) var stageOrder: [String] = []
 
     func addNanoseconds(_ stage: String, _ nanoseconds: UInt64) {
+        stageOrder.append(stage)
         stageNanoseconds[stage] = nanoseconds
     }
 

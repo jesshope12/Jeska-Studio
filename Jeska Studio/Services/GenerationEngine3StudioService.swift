@@ -164,6 +164,30 @@ nonisolated struct GenerationEngine3StudioService: GenerationEngine3StudioGenera
             return validatedRegions
         }
         let regions = validatedRegions.regions
+        let citationIndex = try runStage("colourCitations", observation: observation) {
+            try GenerationEngine3PhysicalColourCitationBuilder.build(
+                palette: palette,
+                regions: regions
+            )
+        }
+        let colourAddressedEvidence = try runStage("colourAddressedEvidence", observation: observation) {
+            let context = GenerationEngine3ColourAddressedEvidenceContext(
+                analysisPassIdentity: identities.colourAddressedAnalysisPass,
+                sourceIdentity: palette.rasterBinding.sourceIdentity,
+                runIdentity: palette.runIdentity,
+                configurationIdentity: palette.configurationIdentity,
+                palettePassIdentity: palette.passIdentity,
+                regionPassIdentity: regions.passIdentity
+            )
+            return try GenerationEngine3ColourAddressedEvidenceBuilder.build(
+                records: [],
+                context: context,
+                raster: decodedSource.raster,
+                palette: palette,
+                regions: regions,
+                citationIndex: citationIndex
+            )
+        }
         let geometries = try runStage("geometry", observation: observation) {
             let geometries = try GenerationEngine3PhysicalGeometryMaterializer.materialize(
                 from: validatedRegions,
@@ -228,7 +252,8 @@ nonisolated struct GenerationEngine3StudioService: GenerationEngine3StudioGenera
                 provider: provider,
                 run: identities.makeSourcedRun(),
                 passIdentities: identities.passIdentities,
-                physicalPublication: physicalPublication
+                physicalPublication: physicalPublication,
+                colourAddressedEvidence: colourAddressedEvidence
             )
             observation?.recordPublication(composition.publicationExportContract)
             return composition
@@ -300,6 +325,7 @@ private struct StudioIdentities: Sendable {
     let passIdentities: GenerationEngine3RuntimePassIdentities
     let palettePass: GenerationEngine3PhysicalPalettePassIdentity
     let regionPass: GenerationEngine3PhysicalRegionPassIdentity
+    let colourAddressedAnalysisPass: GenerationEngine3ColourAddressedAnalysisPassIdentity
     let geometryPass: GenerationEngine3PhysicalGeometryPassIdentity
     let annotationPass: GenerationEngine3PhysicalAnnotationPassIdentity
     let qualityPass: GenerationEngine3PhysicalQualityPassIdentity
@@ -351,6 +377,9 @@ private struct StudioIdentities: Sendable {
             ),
             regionPass: GenerationEngine3PhysicalRegionPassIdentity(
                 "studio-v3-physical-region:\(token)"
+            ),
+            colourAddressedAnalysisPass: GenerationEngine3ColourAddressedAnalysisPassIdentity(
+                "studio-v3-colour-addressed:\(token)"
             ),
             geometryPass: GenerationEngine3PhysicalGeometryPassIdentity(
                 "studio-v3-physical-geometry:\(token)"

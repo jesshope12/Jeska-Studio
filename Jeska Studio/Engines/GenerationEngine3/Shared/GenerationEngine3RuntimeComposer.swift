@@ -114,7 +114,8 @@ nonisolated enum GenerationEngine3RuntimeComposer {
         provider: Provider,
         run: GenerationEngine3Run,
         passIdentities: GenerationEngine3RuntimePassIdentities,
-        physicalPublication: GenerationEngine3PhysicalPublicationRequest? = nil
+        physicalPublication: GenerationEngine3PhysicalPublicationRequest? = nil,
+        colourAddressedEvidence: GenerationEngine3ColourAddressedEvidenceIndex? = nil
     ) throws -> GenerationEngine3RuntimeCompositionResult {
         var run = run
         var diagnostics = GenerationEngine3DiagnosticCollector(
@@ -374,6 +375,7 @@ nonisolated enum GenerationEngine3RuntimeComposer {
             try publicationStage("semantic.structuralInterpretation") {
                 try GenerationEngine3StructuralInterpreter.interpret(
                     evidence: visualEvidenceCollection,
+                    colourAddressedEvidence: colourAddressedEvidence,
                     interpretationPassIdentity: passIdentities.artisticInterpretation,
                     into: &run,
                     findingCollection: &artisticFindings,
@@ -390,6 +392,7 @@ nonisolated enum GenerationEngine3RuntimeComposer {
         let colourInterpretation = try publicationStage("semantic.colourInterpretation") {
             try GenerationEngine3ColourInterpreter.interpret(
                 evidence: visualEvidenceCollection,
+                colourAddressedEvidence: colourAddressedEvidence,
                 interpretationPassIdentity: passIdentities.artisticInterpretation,
                 into: &run,
                 findingCollection: &artisticFindings,
@@ -406,6 +409,7 @@ nonisolated enum GenerationEngine3RuntimeComposer {
         let spatialInterpretation = try publicationStage("semantic.spatialInterpretation") {
             try GenerationEngine3SpatialInterpreter.interpret(
                 evidence: visualEvidenceCollection,
+                colourAddressedEvidence: colourAddressedEvidence,
                 interpretationPassIdentity: passIdentities.artisticInterpretation,
                 into: &run,
                 findingCollection: &artisticFindings,
