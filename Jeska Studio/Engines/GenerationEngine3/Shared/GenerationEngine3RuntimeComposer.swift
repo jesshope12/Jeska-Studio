@@ -423,14 +423,16 @@ nonisolated enum GenerationEngine3RuntimeComposer {
             operation: "Spatial Interpretation"
         )
 
-        // Empty association beside the evidence index. The result is not
-        // part of Artistic Intent or the composition result.
-        _ = try GenerationEngine3ArtisticFindingEvidenceAssociationBuilder.build(
-            collection: try GenerationEngine3ArtisticFindingEvidenceAssociationCollection(),
-            findings: artisticFindings,
-            colourAddressedEvidence: colourAddressedEvidence,
-            run: run
-        )
+        // Validated association beside the evidence index. Planning receives
+        // both read-only. Neither value is part of Artistic Intent or the
+        // composition result.
+        let findingEvidenceAssociations =
+            try GenerationEngine3ArtisticFindingEvidenceAssociationBuilder.build(
+                collection: try GenerationEngine3ArtisticFindingEvidenceAssociationCollection(),
+                findings: artisticFindings,
+                colourAddressedEvidence: colourAddressedEvidence,
+                run: run
+            )
 
         let intentResult = try publicationStage("semantic.artisticIntentAssembly") {
             try GenerationEngine3ArtisticIntentAssembler.assemble(
@@ -460,6 +462,8 @@ nonisolated enum GenerationEngine3RuntimeComposer {
         let preservation = try publicationStage("semantic.preservationPlanning") {
             try GenerationEngine3PreservationPlanner.plan(
                 intent: artisticIntent.intent,
+                associations: findingEvidenceAssociations,
+                colourAddressedEvidence: colourAddressedEvidence,
                 planningPassIdentity: passIdentities.artworkPlanning,
                 into: &run,
                 decisionCollection: &planningDecisions,
@@ -477,6 +481,8 @@ nonisolated enum GenerationEngine3RuntimeComposer {
             try GenerationEngine3SimplificationPlanner.plan(
                 intent: artisticIntent.intent,
                 preservationPlanning: preservationPlanning,
+                associations: findingEvidenceAssociations,
+                colourAddressedEvidence: colourAddressedEvidence,
                 planningPassIdentity: passIdentities.artworkPlanning,
                 into: &run,
                 decisionCollection: &planningDecisions,
@@ -495,6 +501,8 @@ nonisolated enum GenerationEngine3RuntimeComposer {
                 intent: artisticIntent.intent,
                 preservationPlanning: preservationPlanning,
                 simplificationPlanning: simplificationPlanning,
+                associations: findingEvidenceAssociations,
+                colourAddressedEvidence: colourAddressedEvidence,
                 planningPassIdentity: passIdentities.artworkPlanning,
                 into: &run,
                 decisionCollection: &planningDecisions,
@@ -514,6 +522,8 @@ nonisolated enum GenerationEngine3RuntimeComposer {
                 preservationPlanning: preservationPlanning,
                 simplificationPlanning: simplificationPlanning,
                 detailPlanning: detailPlanning,
+                associations: findingEvidenceAssociations,
+                colourAddressedEvidence: colourAddressedEvidence,
                 planningPassIdentity: passIdentities.artworkPlanning,
                 into: &run,
                 decisionCollection: &planningDecisions,

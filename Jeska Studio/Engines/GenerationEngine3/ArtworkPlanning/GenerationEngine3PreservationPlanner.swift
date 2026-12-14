@@ -5,8 +5,8 @@
 //  Generation Engine 3 — Preservation Planning subsystem entrypoint.
 //
 //  Transforms deterministic Artistic Intent into deterministic Preservation
-//  Planning Decisions. Reads Artistic Intent and Canonical Artwork Model
-//  identity only.
+//  Planning Decisions. Optional association and evidence indexes are
+//  validated read-only and do not change proposals.
 //
 //  Does not simplify artwork, determine detail density, build regions,
 //  modify geometry, assemble a full Artwork Plan, write non-owned facets,
@@ -39,6 +39,8 @@ nonisolated struct GenerationEngine3PreservationPlanner: GenerationEngine3Subsys
     @discardableResult
     static func plan(
         intent: GenerationEngine3ArtisticIntent,
+        associations: GenerationEngine3ArtisticFindingEvidenceAssociationIndex? = nil,
+        colourAddressedEvidence: GenerationEngine3ColourAddressedEvidenceIndex? = nil,
         policy: GenerationEngine3PreservationPlanningPolicy = .default,
         planningPassIdentity: GenerationEngine3ArtworkPlanningPassIdentity,
         into run: inout GenerationEngine3Run,
@@ -85,6 +87,31 @@ nonisolated struct GenerationEngine3PreservationPlanner: GenerationEngine3Subsys
                 into: &run
             )
             return .rejected(eligibilityError)
+        }
+
+        // Evidence consumption is validated and discarded. Proposal generation
+        // remains Artistic Intent only.
+        do {
+            _ = try GenerationEngine3ArtworkPlanningEvidenceConsumption.admit(
+                associations: associations,
+                colourAddressedEvidence: colourAddressedEvidence,
+                intent: intent,
+                planningContext: decisionCollection.context,
+                run: run
+            )
+        } catch {
+            let contractError = (error as? GenerationEngine3ContractError) ?? GenerationEngine3ContractError(
+                domain: .artworkPlanning,
+                kind: .contractUnmet,
+                detail: "Preservation Planning evidence consumption failed closed: \(error.localizedDescription)"
+            )
+            try recordRejection(
+                contractError,
+                using: recorder,
+                diagnostics: &diagnostics,
+                into: &run
+            )
+            return .rejected(contractError)
         }
 
         let proposals: [GenerationEngine3PreservationPlanningDecisionProposal]

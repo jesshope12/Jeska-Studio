@@ -6,8 +6,8 @@
 //
 //  Transforms deterministic Artistic Intent into deterministic Detail Planning
 //  Decisions while respecting Preservation and Simplification Planning.
-//  Reads Artistic Intent, upstream Planning records, and Canonical Artwork
-//  Model identity only.
+//  Optional association and evidence indexes are validated read-only and
+//  do not change proposals.
 //
 //  Does not determine region density, build regions, modify geometry,
 //  assemble a full Artwork Plan, write non-owned facets, advance lifecycle,
@@ -46,6 +46,8 @@ nonisolated struct GenerationEngine3DetailPlanner: GenerationEngine3Subsystem {
         intent: GenerationEngine3ArtisticIntent,
         preservationPlanning: GenerationEngine3PreservationPlanning,
         simplificationPlanning: GenerationEngine3SimplificationPlanning,
+        associations: GenerationEngine3ArtisticFindingEvidenceAssociationIndex? = nil,
+        colourAddressedEvidence: GenerationEngine3ColourAddressedEvidenceIndex? = nil,
         policy: GenerationEngine3DetailPlanningPolicy = .default,
         planningPassIdentity: GenerationEngine3ArtworkPlanningPassIdentity,
         into run: inout GenerationEngine3Run,
@@ -94,6 +96,31 @@ nonisolated struct GenerationEngine3DetailPlanner: GenerationEngine3Subsystem {
                 into: &run
             )
             return .rejected(eligibilityError)
+        }
+
+        // Evidence consumption is validated and discarded. Proposal generation
+        // remains Artistic Intent only.
+        do {
+            _ = try GenerationEngine3ArtworkPlanningEvidenceConsumption.admit(
+                associations: associations,
+                colourAddressedEvidence: colourAddressedEvidence,
+                intent: intent,
+                planningContext: decisionCollection.context,
+                run: run
+            )
+        } catch {
+            let contractError = (error as? GenerationEngine3ContractError) ?? GenerationEngine3ContractError(
+                domain: .artworkPlanning,
+                kind: .contractUnmet,
+                detail: "Detail Planning evidence consumption failed closed: \(error.localizedDescription)"
+            )
+            try recordRejection(
+                contractError,
+                using: recorder,
+                diagnostics: &diagnostics,
+                into: &run
+            )
+            return .rejected(contractError)
         }
 
         let proposals: [GenerationEngine3DetailPlanningDecisionProposal]
