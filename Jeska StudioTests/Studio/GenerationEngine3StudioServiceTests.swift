@@ -129,12 +129,15 @@ final class GenerationEngine3StudioServiceTests: XCTestCase {
         XCTAssertFalse(source.contains("GenerationEngine3PhysicalEndToEndSupport"))
         XCTAssertTrue(source.contains("GenerationEngine3RuntimeComposer.compose"))
         XCTAssertTrue(source.contains("colourAddressedEvidence: colourAddressedEvidence"))
+        XCTAssertTrue(source.contains("GenerationEngine3RasterMeasurementPass.measure"))
+        XCTAssertTrue(source.contains("measurements.validate(against: decodedSource)"))
         XCTAssertFalse(source.contains("writePhysicalColourCitationIndex"))
         XCTAssertTrue(source.contains("GenerationEngine3PhysicalExport.assemble"))
         XCTAssertTrue(source.contains("DEVELOPMENT SAFETY GUARD — NOT A PRODUCTION LIMIT."))
         for stage in [
             "source admission",
             "raster",
+            "rasterMeasurement",
             "palette",
             "regions",
             "colourCitations",

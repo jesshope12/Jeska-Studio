@@ -21,6 +21,10 @@ nonisolated struct GenerationEngine3StudioGenerationResult: Sendable {
     let physicalColourCount: Int
     let physicalRegionCount: Int
     let publicationExportContract: GenerationEngine3PublicationExportContract
+    /// Immutable Visual Analysis measurements of the admitted decoded source.
+    /// Retained for later typed consumption. Palette, regions, evidence, and
+    /// export do not read this value in the current production path.
+    let rasterMeasurements: GenerationEngine3RasterMeasurements
 }
 
 /// Studio-side integration failure that is not an Engine 3 domain decision.
@@ -138,6 +142,17 @@ nonisolated struct GenerationEngine3StudioService: GenerationEngine3StudioGenera
         }
         let provider = decoded.0
         let decodedSource = decoded.1
+
+        let rasterMeasurements = try runStage("rasterMeasurement", observation: observation) {
+            let measurements = try GenerationEngine3RasterMeasurementPass.measure(
+                decodedSource: decodedSource,
+                runIdentity: identities.run,
+                configurationIdentity: identities.configuration,
+                passIdentity: identities.rasterMeasurementPass
+            )
+            try measurements.validate(against: decodedSource)
+            return measurements
+        }
 
         let palette = try runStage("palette", observation: observation) {
             let palette = try GenerationEngine3PhysicalPaletteMaterializer.materialize(
@@ -288,7 +303,8 @@ nonisolated struct GenerationEngine3StudioService: GenerationEngine3StudioGenera
             previewImage: preview.previewImage,
             physicalColourCount: palette.colourCount,
             physicalRegionCount: regions.regionCount,
-            publicationExportContract: composition.publicationExportContract
+            publicationExportContract: composition.publicationExportContract,
+            rasterMeasurements: rasterMeasurements
         )
     }
 
@@ -323,6 +339,7 @@ private struct StudioIdentities: Sendable {
     let posture: GenerationEngine3EnginePostureIdentity
     let source: GenerationEngine3SourceIdentity
     let passIdentities: GenerationEngine3RuntimePassIdentities
+    let rasterMeasurementPass: GenerationEngine3RasterMeasurementPassIdentity
     let palettePass: GenerationEngine3PhysicalPalettePassIdentity
     let regionPass: GenerationEngine3PhysicalRegionPassIdentity
     let colourAddressedAnalysisPass: GenerationEngine3ColourAddressedAnalysisPassIdentity
@@ -371,6 +388,9 @@ private struct StudioIdentities: Sendable {
                     "studio-v3-annotate:\(token)"
                 ),
                 publication: GenerationEngine3PublicationPassIdentity("studio-v3-publish:\(token)")
+            ),
+            rasterMeasurementPass: GenerationEngine3RasterMeasurementPassIdentity(
+                "studio-v3-raster-measurement:\(token)"
             ),
             palettePass: GenerationEngine3PhysicalPalettePassIdentity(
                 "studio-v3-physical-palette:\(token)"
