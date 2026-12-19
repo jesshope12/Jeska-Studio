@@ -5,6 +5,10 @@
 //  S1.0 — Studio presentation adapter. Renders preview/lineart bytes from
 //  already-materialized Engine 3 physical authorities. Not an authority.
 //
+//  Fills stay on the pixels that own them. A shared edge or image edge
+//  darkens those pixels; it does not replace them with black. Number badges
+//  are drawn only when the whole badge sits inside the owning region.
+//
 
 import CoreGraphics
 import CoreText
@@ -41,6 +45,13 @@ nonisolated enum GenerationEngine3StudioPreviewRenderer {
         let lineArtData: Data
     }
 
+    /// How far a boundary pixel moves toward black, in 0...255.
+    ///
+    /// One application per pixel. Several exposed sides do not stack, so a
+    /// one-pixel region stays a darkened fill instead of becoming black.
+    static let previewBoundaryDarkening: UInt8 = 32
+    static let lineArtBoundaryDarkening: UInt8 = 180
+
     static func render(
         palette: GenerationEngine3PhysicalPalette,
         regions: GenerationEngine3PhysicalRegions,
@@ -55,7 +66,11 @@ nonisolated enum GenerationEngine3StudioPreviewRenderer {
             regions: regions,
             fillColours: true
         )
-        let previewImage = try drawNumbers(on: filled, annotations: annotations)
+        let previewImage = try drawNumbers(
+            on: filled,
+            regions: regions,
+            annotations: annotations
+        )
         let lineArtImage = try renderPixels(
             palette: palette,
             regions: regions,
@@ -79,7 +94,13 @@ nonisolated enum GenerationEngine3StudioPreviewRenderer {
 
     // MARK: - Pixel presentation
 
-    private static func renderPixels(
+    /// Fills every owned pixel, then darkens pixels that touch a different
+    /// region or the image edge.
+    ///
+    /// The darkened pixel keeps its fill. This is the boundary mark. It is
+    /// not a black replacement of the boundary-owned pixel, and an image-edge
+    /// pixel is not painted solid black.
+    static func renderPixels(
         palette: GenerationEngine3PhysicalPalette,
         regions: GenerationEngine3PhysicalRegions,
         fillColours: Bool
@@ -88,57 +109,76 @@ nonisolated enum GenerationEngine3StudioPreviewRenderer {
         let height = regions.labelMap.height
         let labels = regions.labelMap.rowMajorLabels
         var bytes = [UInt8](repeating: 255, count: width * height * 4)
+        let darkening = fillColours ? previewBoundaryDarkening : lineArtBoundaryDarkening
 
-        func writePixel(index: Int, red: UInt8, green: UInt8, blue: UInt8) {
+        func writePixel(index: Int, red: UInt8, green: UInt8, blue: UInt8, boundary: Bool) {
             let offset = index * 4
-            bytes[offset] = blue
-            bytes[offset + 1] = green
-            bytes[offset + 2] = red
-            bytes[offset + 3] = 255
-        }
-
-        if fillColours {
-            for index in labels.indices {
-                let label = labels[index]
-                guard let region = regions.region(label: label),
-                      let colour = palette.colour(paintNumber: region.paintNumber)
-                else {
-                    continue
-                }
-                writePixel(
-                    index: index,
-                    red: GenerationEngine3PhysicalExportColourProjection.displayByte(
-                        from: colour.rgb.red
-                    ),
-                    green: GenerationEngine3PhysicalExportColourProjection.displayByte(
-                        from: colour.rgb.green
-                    ),
-                    blue: GenerationEngine3PhysicalExportColourProjection.displayByte(
-                        from: colour.rgb.blue
-                    )
-                )
+            if boundary {
+                bytes[offset] = blendTowardBlack(blue, amount: darkening)
+                bytes[offset + 1] = blendTowardBlack(green, amount: darkening)
+                bytes[offset + 2] = blendTowardBlack(red, amount: darkening)
+            } else {
+                bytes[offset] = blue
+                bytes[offset + 1] = green
+                bytes[offset + 2] = red
             }
+            bytes[offset + 3] = 255
         }
 
         for y in 0..<height {
             for x in 0..<width {
                 let index = (y * width) + x
                 let label = labels[index]
-                guard label > 0 else { continue }
-                let rightDiffers = x + 1 < width && labels[index + 1] != label
-                let bottomDiffers = y + 1 < height && labels[index + width] != label
-                let onImageEdge = x == 0 || y == 0 || x == width - 1 || y == height - 1
-                if rightDiffers || bottomDiffers || onImageEdge {
-                    writePixel(index: index, red: 0, green: 0, blue: 0)
+                let boundary = isBoundary(labels: labels, width: width, height: height, x: x, y: y)
+                var red: UInt8 = 255
+                var green: UInt8 = 255
+                var blue: UInt8 = 255
+                if fillColours, label > 0,
+                   let region = regions.region(label: label),
+                   let colour = palette.colour(paintNumber: region.paintNumber)
+                {
+                    red = GenerationEngine3PhysicalExportColourProjection.displayByte(from: colour.rgb.red)
+                    green = GenerationEngine3PhysicalExportColourProjection.displayByte(from: colour.rgb.green)
+                    blue = GenerationEngine3PhysicalExportColourProjection.displayByte(from: colour.rgb.blue)
                 }
+                writePixel(index: index, red: red, green: green, blue: blue, boundary: boundary)
             }
         }
 
         return try makeImage(width: width, height: height, bytes: bytes)
     }
 
-    private static func drawNumbers(
+    /// A pixel is on a boundary when an orthogonal neighbour is outside the
+    /// raster or belongs to a different region. Diagonals are not boundaries.
+    static func isBoundary(
+        labels: [UInt32],
+        width: Int,
+        height: Int,
+        x: Int,
+        y: Int
+    ) -> Bool {
+        let label = labels[(y * width) + x]
+        if x == 0 || y == 0 || x == width - 1 || y == height - 1 {
+            return true
+        }
+        let neighbors = [
+            labels[(y * width) + (x - 1)],
+            labels[(y * width) + (x + 1)],
+            labels[((y - 1) * width) + x],
+            labels[((y + 1) * width) + x]
+        ]
+        return neighbors.contains { $0 != label }
+    }
+
+    /// Integer mix toward black. `amount` 0 keeps `component`; 255 yields 0.
+    static func blendTowardBlack(_ component: UInt8, amount: UInt8) -> UInt8 {
+        let kept = 255 - Int(amount)
+        return UInt8((Int(component) * kept + 127) / 255)
+    }
+
+    static func drawNumbers(
         on image: CGImage,
+        regions: GenerationEngine3PhysicalRegions,
         annotations: GenerationEngine3PhysicalAnnotations
     ) throws -> CGImage {
         let width = image.width
@@ -165,6 +205,7 @@ nonisolated enum GenerationEngine3StudioPreviewRenderer {
         let font = CTFontCreateWithName("Helvetica" as CFString, CGFloat(fontSize), nil)
         let black = CGColor(gray: 0, alpha: 1)
         let white = CGColor(gray: 1, alpha: 1)
+        let labels = regions.labelMap.rowMajorLabels
 
         for annotation in annotations.annotations {
             let text = "\(annotation.paintNumber)" as CFString
@@ -183,8 +224,18 @@ nonisolated enum GenerationEngine3StudioPreviewRenderer {
             var leading: CGFloat = 0
             let lineWidth = CTLineGetTypographicBounds(line, &ascent, &descent, &leading)
             let lineHeight = ascent + descent
-            let contextCenterY = CGFloat(height) - CGFloat(annotation.position.y)
+            guard badgeFits(
+                annotation: annotation,
+                labels: labels,
+                width: width,
+                height: height,
+                textWidth: lineWidth,
+                textHeight: lineHeight
+            ) else {
+                continue
+            }
 
+            let contextCenterY = CGFloat(height) - CGFloat(annotation.position.y)
             context.setFillColor(white)
             context.fillEllipse(
                 in: CGRect(
@@ -209,7 +260,48 @@ nonisolated enum GenerationEngine3StudioPreviewRenderer {
         return preview
     }
 
-    private static func makeImage(width: Int, height: Int, bytes: [UInt8]) throws -> CGImage {
+    /// The badge fits only when its ellipse rectangle lies on pixels owned by
+    /// the annotation's region. A badge larger than the region is omitted.
+    static func badgeFits(
+        annotation: GenerationEngine3PhysicalAnnotation,
+        labels: [UInt32],
+        width: Int,
+        height: Int,
+        textWidth: CGFloat,
+        textHeight: CGFloat
+    ) -> Bool {
+        let pad = 1.0
+        let minX = annotation.position.x - (Double(textWidth) / 2) - pad
+        let minY = annotation.position.y - (Double(textHeight) / 2) - pad
+        let maxX = annotation.position.x + (Double(textWidth) / 2) + pad
+        let maxY = annotation.position.y + (Double(textHeight) / 2) + pad
+        guard minX >= 0, minY >= 0,
+              maxX <= Double(width), maxY <= Double(height),
+              maxX > minX, maxY > minY
+        else {
+            return false
+        }
+
+        let x0 = Int(floor(minX))
+        let y0 = Int(floor(minY))
+        let x1 = min(width, Int(ceil(maxX)))
+        let y1 = min(height, Int(ceil(maxY)))
+        guard x0 < x1, y0 < y1 else { return false }
+
+        for y in y0..<y1 {
+            for x in x0..<x1 {
+                let coversX = Double(x) < maxX && Double(x + 1) > minX
+                let coversY = Double(y) < maxY && Double(y + 1) > minY
+                guard coversX, coversY else { continue }
+                if labels[(y * width) + x] != annotation.regionLabel {
+                    return false
+                }
+            }
+        }
+        return true
+    }
+
+    static func makeImage(width: Int, height: Int, bytes: [UInt8]) throws -> CGImage {
         let colorSpace = CGColorSpaceCreateDeviceRGB()
         let bitmapInfo = CGBitmapInfo.byteOrder32Little.rawValue
             | CGImageAlphaInfo.premultipliedFirst.rawValue
