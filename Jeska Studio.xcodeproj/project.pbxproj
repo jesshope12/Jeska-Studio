@@ -24,7 +24,12 @@
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
 		8B22E0C02FFEE07C002A22CC /* Exceptions for "Jeska Studio" folder in "Jeska Studio" target */ = {
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			additionalCompilerFlagsByRelativePath = {
+				"Engines/GenerationEngine3/Numerics/Vendor/CORE-MATH/cbrt.c" = "-frounding-math -ffp-contract=off -fno-fast-math -ffp-model=strict -fvisibility=hidden";
+				"Engines/GenerationEngine3/Numerics/jeska_ge3_cbrt.c" = "-frounding-math -ffp-contract=off -fno-fast-math -ffp-model=strict";
+			};
 			membershipExceptions = (
+				"Jeska Studio-Bridging-Header.h",
 				Engines/GenerationEngine3/.gitkeep,
 				Engines/GenerationEngine3/Annotation/.gitkeep,
 				Engines/GenerationEngine3/ArtisticInterpretation/.gitkeep,
@@ -41,6 +46,18 @@
 			);
 			target = 8B22E0A52FFEE07C002A22CC /* Jeska Studio */;
 		};
+		8B22E0E12FFEE07C002A22CC /* Exceptions for "Jeska StudioTests" folder in "Jeska StudioTests" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			additionalCompilerFlagsByRelativePath = {
+				"GenerationEngine3/Numerics/jeska_ge3_cbrt_integer_ref.c" = "-frounding-math -ffp-contract=off -fno-fast-math -ffp-model=strict";
+				"GenerationEngine3/Numerics/jeska_ge3_cbrt_mpfr_ref.c" = "-frounding-math -ffp-contract=off -fno-fast-math -ffp-model=strict";
+				"GenerationEngine3/Numerics/jeska_ge3_cbrt_test_support.c" = "-frounding-math -ffp-contract=off -fno-fast-math -ffp-model=strict";
+			};
+			membershipExceptions = (
+				"Jeska StudioTests-Bridging-Header.h",
+			);
+			target = 8B22E0D12FFEE07C002A22CC /* Jeska StudioTests */;
+		};
 /* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
@@ -54,6 +71,9 @@
 		};
 		8B22E0D22FFEE07C002A22CC /* Jeska StudioTests */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				8B22E0E12FFEE07C002A22CC /* Exceptions for "Jeska StudioTests" folder in "Jeska StudioTests" target */,
+			);
 			path = "Jeska StudioTests";
 			sourceTree = "<group>";
 		};
@@ -343,6 +363,10 @@
 				ENABLE_PREVIEWS = YES;
 				ENABLE_USER_SELECTED_FILES = readwrite;
 				GENERATE_INFOPLIST_FILE = YES;
+				HEADER_SEARCH_PATHS = (
+					"$(inherited)",
+					"$(SRCROOT)/Jeska Studio",
+				);
 				INFOPLIST_KEY_CFBundleDisplayName = "Jeska Studio";
 				INFOPLIST_KEY_CFBundleName = "Jeska Studio";
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -359,6 +383,7 @@
 				SWIFT_APPROACHABLE_CONCURRENCY = YES;
 				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
 				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_OBJC_BRIDGING_HEADER = "Jeska Studio/Jeska Studio-Bridging-Header.h";
 				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
 				SWIFT_VERSION = 5.0;
 			};
@@ -376,6 +401,10 @@
 				ENABLE_PREVIEWS = YES;
 				ENABLE_USER_SELECTED_FILES = readwrite;
 				GENERATE_INFOPLIST_FILE = YES;
+				HEADER_SEARCH_PATHS = (
+					"$(inherited)",
+					"$(SRCROOT)/Jeska Studio",
+				);
 				INFOPLIST_KEY_CFBundleDisplayName = "Jeska Studio";
 				INFOPLIST_KEY_CFBundleName = "Jeska Studio";
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -392,6 +421,7 @@
 				SWIFT_APPROACHABLE_CONCURRENCY = YES;
 				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
 				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_OBJC_BRIDGING_HEADER = "Jeska Studio/Jeska Studio-Bridging-Header.h";
 				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
 				SWIFT_VERSION = 5.0;
 			};
@@ -404,8 +434,22 @@
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				GENERATE_INFOPLIST_FILE = YES;
+				HEADER_SEARCH_PATHS = (
+					"$(inherited)",
+					"$(SRCROOT)/Jeska StudioTests",
+					"$(HOME)/.jeska-studio-numerics-deps/include",
+				);
+				LIBRARY_SEARCH_PATHS = (
+					"$(inherited)",
+					"$(HOME)/.jeska-studio-numerics-deps/lib",
+				);
 				MACOSX_DEPLOYMENT_TARGET = 26.5;
 				MARKETING_VERSION = 1.0;
+				OTHER_LDFLAGS = (
+					"$(inherited)",
+					"-lmpfr",
+					"-lgmp",
+				);
 				PRODUCT_BUNDLE_IDENTIFIER = "com.jeska.Jeska-StudioTests";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = macosx;
@@ -413,6 +457,7 @@
 				SWIFT_APPROACHABLE_CONCURRENCY = YES;
 				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
 				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_OBJC_BRIDGING_HEADER = "Jeska StudioTests/Jeska StudioTests-Bridging-Header.h";
 				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
 				SWIFT_VERSION = 5.0;
 				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Jeska Studio.app/Contents/MacOS/Jeska Studio";
@@ -426,8 +471,22 @@
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				GENERATE_INFOPLIST_FILE = YES;
+				HEADER_SEARCH_PATHS = (
+					"$(inherited)",
+					"$(SRCROOT)/Jeska StudioTests",
+					"$(HOME)/.jeska-studio-numerics-deps/include",
+				);
+				LIBRARY_SEARCH_PATHS = (
+					"$(inherited)",
+					"$(HOME)/.jeska-studio-numerics-deps/lib",
+				);
 				MACOSX_DEPLOYMENT_TARGET = 26.5;
 				MARKETING_VERSION = 1.0;
+				OTHER_LDFLAGS = (
+					"$(inherited)",
+					"-lmpfr",
+					"-lgmp",
+				);
 				PRODUCT_BUNDLE_IDENTIFIER = "com.jeska.Jeska-StudioTests";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = macosx;
@@ -435,6 +494,7 @@
 				SWIFT_APPROACHABLE_CONCURRENCY = YES;
 				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
 				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_OBJC_BRIDGING_HEADER = "Jeska StudioTests/Jeska StudioTests-Bridging-Header.h";
 				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
 				SWIFT_VERSION = 5.0;
 				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Jeska Studio.app/Contents/MacOS/Jeska Studio";

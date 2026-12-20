@@ -1,0 +1,3 @@
+label=import black_lms_zero_verified=3 black_l=0x0000000000000000 black_m=0x0000000000000000 black_s=0x0000000000000000
+label=import colours=16777216 lms_positive=50331645 lms_zero=3 lms_invalid=0 lms_total=50331648
+label=import mpfr_compared_positive=50331645 integer_compared_positive=50331645 mpfr_mismatch=0 integer_mismatch=0 production_mismatch=0
