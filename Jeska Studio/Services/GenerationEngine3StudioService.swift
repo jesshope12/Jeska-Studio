@@ -25,6 +25,11 @@ nonisolated struct GenerationEngine3StudioGenerationResult: Sendable {
     /// Retained for later typed consumption. Palette, regions, evidence, and
     /// export do not read this value in the current production path.
     let rasterMeasurements: GenerationEngine3RasterMeasurements
+    /// Immutable unified OKLab perceptual measurements of the admitted decoded
+    /// source. Retained for later typed consumption. Palette, regions, evidence,
+    /// geometry, annotations, quality, publication, preview and export do not
+    /// read this value in the current production path.
+    let perceptualMeasurements: GenerationEngine3OKLabPerceptualMeasurements
 }
 
 /// Studio-side integration failure that is not an Engine 3 domain decision.
@@ -149,6 +154,18 @@ nonisolated struct GenerationEngine3StudioService: GenerationEngine3StudioGenera
                 runIdentity: identities.run,
                 configurationIdentity: identities.configuration,
                 passIdentity: identities.rasterMeasurementPass
+            )
+            try measurements.validate(against: decodedSource)
+            return measurements
+        }
+
+        let perceptualMeasurements = try runStage("oklabPerceptualMeasurement", observation: observation) {
+            let measurements = try GenerationEngine3OKLabPerceptualMeasurementPass.measure(
+                decodedSource: decodedSource,
+                runIdentity: identities.run,
+                configurationIdentity: identities.configuration,
+                oklabPassIdentity: identities.oklabRasterMeasurementPass,
+                differencePassIdentity: identities.oklabDifferenceMeasurementPass
             )
             try measurements.validate(against: decodedSource)
             return measurements
@@ -304,7 +321,8 @@ nonisolated struct GenerationEngine3StudioService: GenerationEngine3StudioGenera
             physicalColourCount: palette.colourCount,
             physicalRegionCount: regions.regionCount,
             publicationExportContract: composition.publicationExportContract,
-            rasterMeasurements: rasterMeasurements
+            rasterMeasurements: rasterMeasurements,
+            perceptualMeasurements: perceptualMeasurements
         )
     }
 
@@ -340,6 +358,8 @@ private struct StudioIdentities: Sendable {
     let source: GenerationEngine3SourceIdentity
     let passIdentities: GenerationEngine3RuntimePassIdentities
     let rasterMeasurementPass: GenerationEngine3RasterMeasurementPassIdentity
+    let oklabRasterMeasurementPass: GenerationEngine3OKLabRasterMeasurementPassIdentity
+    let oklabDifferenceMeasurementPass: GenerationEngine3OKLabDifferenceMeasurementPassIdentity
     let palettePass: GenerationEngine3PhysicalPalettePassIdentity
     let regionPass: GenerationEngine3PhysicalRegionPassIdentity
     let colourAddressedAnalysisPass: GenerationEngine3ColourAddressedAnalysisPassIdentity
@@ -391,6 +411,12 @@ private struct StudioIdentities: Sendable {
             ),
             rasterMeasurementPass: GenerationEngine3RasterMeasurementPassIdentity(
                 "studio-v3-raster-measurement:\(token)"
+            ),
+            oklabRasterMeasurementPass: GenerationEngine3OKLabRasterMeasurementPassIdentity(
+                "studio-v3-oklab-raster:\(token)"
+            ),
+            oklabDifferenceMeasurementPass: GenerationEngine3OKLabDifferenceMeasurementPassIdentity(
+                "studio-v3-oklab-difference:\(token)"
             ),
             palettePass: GenerationEngine3PhysicalPalettePassIdentity(
                 "studio-v3-physical-palette:\(token)"

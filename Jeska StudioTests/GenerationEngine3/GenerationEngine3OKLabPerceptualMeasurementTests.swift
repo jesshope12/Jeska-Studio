@@ -363,8 +363,9 @@ final class GenerationEngine3OKLabPerceptualMeasurementTests: XCTestCase {
         XCTAssertFalse(source.contains("fingerprint"))
 
         let studio = try readUTF8(studioServiceURL())
-        XCTAssertFalse(studio.contains("GenerationEngine3OKLabPerceptualMeasurementPass"))
-        XCTAssertFalse(studio.contains("GenerationEngine3OKLabPerceptualMeasurements"))
+        XCTAssertTrue(studio.contains("GenerationEngine3OKLabPerceptualMeasurementPass.measure"))
+        XCTAssertFalse(studio.contains("oklabField.samples"))
+        XCTAssertFalse(studio.contains("[GenerationEngine3OKLab]("))
         XCTAssertFalse(studio.contains("ge3.oklab-perceptual-measurement.v1"))
 
         let kernel = try readUTF8(kernelSourceURL())

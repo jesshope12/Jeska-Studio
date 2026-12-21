@@ -370,7 +370,7 @@ final class GenerationEngine3OKLabDifferenceMeasurementTests: XCTestCase {
         XCTAssertFalse(source.contains("percentile"))
 
         let studio = try readUTF8(studioServiceURL())
-        XCTAssertFalse(studio.contains("GenerationEngine3OKLabDifferenceMeasurementPass"))
+        XCTAssertFalse(studio.contains("GenerationEngine3OKLabDifferenceMeasurementPass.measure"))
         XCTAssertFalse(studio.contains("ge3.oklab-difference-measurement.v1"))
 
         let kernel = try readUTF8(kernelSourceURL())

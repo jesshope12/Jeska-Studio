@@ -312,7 +312,6 @@ final class GenerationEngine3RasterMeasurementProductionTests: XCTestCase {
         let source = try readUTF8(serviceSourceURL())
         XCTAssertTrue(source.contains("rasterMeasurements: rasterMeasurements"))
         XCTAssertTrue(source.contains("colourAddressedEvidence: colourAddressedEvidence"))
-        XCTAssertFalse(source.contains("rasterMeasurements: rasterMeasurements,"))
         XCTAssertFalse(source.contains("colourAddressedEvidence: rasterMeasurements"))
         XCTAssertFalse(source.contains("physicalPalette: rasterMeasurements"))
         XCTAssertFalse(source.contains("from: rasterMeasurements"))

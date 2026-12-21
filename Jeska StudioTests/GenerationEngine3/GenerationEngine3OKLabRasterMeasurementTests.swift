@@ -260,8 +260,8 @@ final class GenerationEngine3OKLabRasterMeasurementTests: XCTestCase {
         XCTAssertEqual(GenerationEngine3OKLabRasterMeasurements.bytesPerSample, 24)
 
         let studio = try readUTF8(studioServiceURL())
-        XCTAssertFalse(studio.contains("GenerationEngine3OKLabRasterMeasurementPass"))
-        XCTAssertFalse(studio.contains("GenerationEngine3OKLabRasterMeasurements"))
+        XCTAssertFalse(studio.contains("GenerationEngine3OKLabRasterMeasurementPass.measure"))
+        XCTAssertFalse(studio.contains("GenerationEngine3OKLabRasterMeasurements("))
         XCTAssertFalse(studio.contains("ge3.oklab-raster-measurement.v1"))
     }
 

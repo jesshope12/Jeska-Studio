@@ -131,6 +131,7 @@ final class GenerationEngine3StudioServiceTests: XCTestCase {
         XCTAssertTrue(source.contains("colourAddressedEvidence: colourAddressedEvidence"))
         XCTAssertTrue(source.contains("GenerationEngine3RasterMeasurementPass.measure"))
         XCTAssertTrue(source.contains("measurements.validate(against: decodedSource)"))
+        XCTAssertTrue(source.contains("GenerationEngine3OKLabPerceptualMeasurementPass.measure"))
         XCTAssertFalse(source.contains("writePhysicalColourCitationIndex"))
         XCTAssertTrue(source.contains("GenerationEngine3PhysicalExport.assemble"))
         XCTAssertTrue(source.contains("DEVELOPMENT SAFETY GUARD — NOT A PRODUCTION LIMIT."))
@@ -138,6 +139,7 @@ final class GenerationEngine3StudioServiceTests: XCTestCase {
             "source admission",
             "raster",
             "rasterMeasurement",
+            "oklabPerceptualMeasurement",
             "palette",
             "regions",
             "colourCitations",

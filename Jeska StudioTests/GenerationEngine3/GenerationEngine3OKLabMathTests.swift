@@ -300,7 +300,8 @@ final class GenerationEngine3OKLabMathTests: XCTestCase {
                 .appendingPathComponent("Jeska Studio/Services/GenerationEngine3StudioService.swift")
         )
         XCTAssertFalse(studio.contains("GenerationEngine3OKLabMath"))
-        XCTAssertFalse(studio.contains("GenerationEngine3OKLab"))
+        XCTAssertFalse(studio.contains("convertCanonicalNonlinearSRGB"))
+        XCTAssertFalse(studio.contains("convert(canonicalNonlinearSRGB"))
     }
 
     // MARK: - Helpers
